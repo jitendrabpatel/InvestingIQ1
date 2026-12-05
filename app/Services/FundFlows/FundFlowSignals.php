@@ -346,6 +346,176 @@ class FundFlowSignals
         });
     }
 
+    /** Continuous monthly net accumulation by fund house and stock, across that house's schemes. */
+    public function houseBuyingStreaks(?string $category, bool $includePassive, int $minimumMonths = 2, int $periods = 12): array
+    {
+        $months = $this->months()->take(max(1, $periods));
+        if ($months->isEmpty()) {
+            return ['rows' => [], 'months' => 0, 'minimum_months' => $minimumMonths];
+        }
+
+        return $this->remember('house-buying-streaks', [$category, $includePassive, $minimumMonths, $periods], function () use ($months, $category, $includePassive, $minimumMonths): array {
+            $buying = "'".implode("','", self::BUYING)."'";
+            $selling = "'".implode("','", self::SELLING)."'";
+            $grouped = $this->scope($months->pluck('value')->all(), $category, $includePassive)
+                ->whereNotNull('amc')->where('amc', '!=', '')
+                ->select('holding_month', 'amc', 'stock_key')
+                ->selectRaw('MAX(stock_name) AS stock_name, MAX(stock_id) AS stock_id')
+                ->selectRaw('SUM(previous_shares * split_factor) AS previous_shares, SUM(shares) AS shares, SUM(share_change) AS share_change')
+                ->selectRaw('SUM(flow_value_cr) AS flow_value_cr, COUNT(*) AS schemes')
+                ->selectRaw("SUM(CASE WHEN action IN ({$buying}) THEN 1 ELSE 0 END) AS buyers")
+                ->selectRaw("SUM(CASE WHEN action IN ({$selling}) THEN 1 ELSE 0 END) AS sellers")
+                ->groupBy('holding_month', 'amc', 'stock_key')->get();
+
+            $byStock = [];
+            foreach ($grouped as $item) {
+                $byStock[$item->amc][$item->stock_key][$item->holding_month] = $item;
+            }
+            $latestMonth = $months->first()['value'];
+            $rows = [];
+            foreach ($byStock as $house => $stocks) {
+                foreach ($stocks as $key => $history) {
+                    $streak = 0;
+                    $growth = 1.0;
+                    $latest = null;
+                    foreach ($months as $month) {
+                        $item = $history[$month['value']] ?? null;
+                        $base = (float) ($item->previous_shares ?? 0);
+                        $pct = $item && $base > 0 ? (float) $item->share_change / $base * 100 : null;
+                        if ($item === null || $pct === null || $pct < FundFlowBuilder::HOLD_THRESHOLD_PCT || (int) $item->buyers <= (int) $item->sellers) {
+                            break;
+                        }
+                        $latest ??= $item;
+                        $streak++;
+                        $growth *= 1 + $pct / 100;
+                    }
+                    if ($streak < $minimumMonths || $latest === null) {
+                        continue;
+                    }
+                    $rows[] = [
+                        'amc' => $house, 'stock_key' => $key, 'stock_name' => $latest->stock_name,
+                        'stock_id' => $latest->stock_id ? (int) $latest->stock_id : null,
+                        'streak' => $streak, 'cumulative_pct' => round(($growth - 1) * 100, 1),
+                        'buyers' => (int) $latest->buyers, 'sellers' => (int) $latest->sellers,
+                        'schemes' => (int) $latest->schemes, 'flow_value_cr' => round((float) $latest->flow_value_cr, 2),
+                        'latest_month' => $latestMonth,
+                    ];
+                }
+            }
+            usort($rows, fn (array $a, array $b): int => [$b['streak'], $b['buyers'], $b['cumulative_pct']] <=> [$a['streak'], $a['buyers'], $a['cumulative_pct']]);
+            return ['rows' => $this->withStockDetails(array_slice($rows, 0, 250)), 'months' => $months->count(), 'minimum_months' => $minimumMonths];
+        });
+    }
+
+    /** Compare monthly stock accumulation across every fund house, grouped by scheme category. */
+    public function stockHouseMatrix(bool $includePassive, ?string $month = null, string $search = ''): array
+    {
+        $month ??= $this->months()->first()['value'] ?? null;
+        if ($month === null) {
+            return ['groups' => [], 'rows' => [], 'periods' => 0, 'month' => null];
+        }
+
+        $scope = $this->scope([$month], null, $includePassive)->whereNotNull('amc')->where('amc', '!=', '');
+        $buying = "'".implode("','", self::BUYING)."'";
+        $selling = "'".implode("','", self::SELLING)."'";
+        $records = (clone $scope)
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $nested) => $nested
+                ->where('stock_name', 'like', '%'.$search.'%')
+                ->orWhere('stock_key', 'like', '%'.$search.'%')
+                ->orWhereIn('stock_id', Stock::query()->select('id')->where('symbol', 'like', '%'.$search.'%'))))
+            ->select('amc', 'category', 'stock_key')->selectRaw('MAX(stock_name) AS stock_name, MAX(stock_id) AS stock_id')
+            ->selectRaw('SUM(previous_shares * split_factor) AS previous_shares, SUM(shares) AS current_shares')
+            ->selectRaw('SUM(flow_value_cr) AS flow_value_cr')
+            ->selectRaw("SUM(CASE WHEN action IN ({$buying}) THEN 1 ELSE 0 END) AS buyers")
+            ->selectRaw("SUM(CASE WHEN action IN ({$selling}) THEN 1 ELSE 0 END) AS sellers")
+            ->groupBy('amc', 'category', 'stock_key')->get();
+
+        $entries = [];
+        foreach ($records as $item) {
+            $buyers = (int) $item->buyers;
+            $sellers = (int) $item->sellers;
+            if ($buyers === 0 && $sellers === 0) {
+                continue;
+            }
+            $category = $item->category ?: 'Uncategorized';
+            $base = (float) $item->previous_shares;
+            $entries[] = [
+                'category' => $category,
+                'stock_key' => $item->stock_key,
+                'stock_name' => $item->stock_name,
+                'stock_id' => $item->stock_id ? (int) $item->stock_id : null,
+                'amc' => $item->amc,
+                'stance' => $buyers > 0 && $sellers > 0 ? 'mixed' : ($buyers > 0 ? 'buying' : 'selling'),
+                'change_pct' => $base > 0 ? round(((float) $item->current_shares - $base) / $base * 100, 1) : null,
+                'buyers' => $buyers,
+                'sellers' => $sellers,
+                'flow_value_cr' => round((float) $item->flow_value_cr, 2),
+            ];
+        }
+
+        usort($entries, fn (array $a, array $b): int => [($b['buyers'] > 0), $b['flow_value_cr']] <=> [($a['buyers'] > 0), $a['flow_value_cr']]);
+        $entries = array_slice($entries, 0, 500);
+        $stockKeys = array_values(array_unique(array_column($entries, 'stock_key')));
+        $groups = [];
+        foreach ($entries as $entry) {
+            $category = $entry['category'];
+            $groups[$category]['category'] = $category;
+            $groups[$category]['rows'][$entry['stock_key']] ??= [
+                'stock_key' => $entry['stock_key'], 'stock_name' => $entry['stock_name'], 'stock_id' => $entry['stock_id'],
+                'houses' => [], 'favorites' => 0, 'flow_value_cr' => 0.0,
+            ];
+            $groups[$category]['rows'][$entry['stock_key']]['houses'][$entry['amc']] = [
+                'stance' => $entry['stance'], 'change_pct' => $entry['change_pct'], 'buyers' => $entry['buyers'],
+                'sellers' => $entry['sellers'], 'flow_value_cr' => $entry['flow_value_cr'], 'buying_schemes' => [], 'selling_schemes' => [],
+            ];
+            $groups[$category]['rows'][$entry['stock_key']]['favorites'] += $entry['buyers'] > 0 ? 1 : 0;
+            $groups[$category]['rows'][$entry['stock_key']]['flow_value_cr'] += $entry['flow_value_cr'];
+        }
+        ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
+        if ($stockKeys !== []) {
+            $houses = array_values(array_unique(array_column($entries, 'amc')));
+            $schemeRows = $this->scope([$month], null, $includePassive)
+                ->whereIn('amc', $houses)->whereIn('stock_key', $stockKeys)
+                ->whereIn('action', [...self::BUYING, ...self::SELLING])
+                ->select('amc', 'stock_key', 'scheme_name', 'category', 'action')->distinct()->get();
+            foreach ($schemeRows as $scheme) {
+                $category = $scheme->category ?: 'Uncategorized';
+                if (! isset($groups[$category]['rows'][$scheme->stock_key]['houses'][$scheme->amc])) {
+                    continue;
+                }
+                $bucket = in_array($scheme->action, self::BUYING, true) ? 'buying_schemes' : 'selling_schemes';
+                $groups[$category]['rows'][$scheme->stock_key]['houses'][$scheme->amc][$bucket][] = [
+                    'scheme_name' => $scheme->scheme_name, 'category' => $category,
+                ];
+            }
+        }
+
+        $flatRows = [];
+        foreach ($groups as $category => $group) {
+            foreach ($group['rows'] as $row) {
+                $flatRows[] = ['_category' => $category, ...$row];
+            }
+        }
+        $flatRows = $this->withStockDetails($flatRows);
+        $rowsByCategory = [];
+        foreach ($flatRows as $row) {
+            $category = $row['_category'];
+            unset($row['_category']);
+            $rowsByCategory[$category][] = $row;
+        }
+
+        $allRows = [];
+        foreach ($groups as $category => &$group) {
+            $group['houses'] = collect($group['rows'])->flatMap(fn (array $row): array => array_keys($row['houses']))->unique()->sort()->values()->all();
+            $group['rows'] = $rowsByCategory[$category] ?? [];
+            usort($group['rows'], fn (array $a, array $b): int => [$b['favorites'], $b['flow_value_cr']] <=> [$a['favorites'], $a['flow_value_cr']]);
+            array_push($allRows, ...$group['rows']);
+        }
+        unset($group);
+
+        return ['groups' => array_values($groups), 'rows' => $allRows, 'stock_count' => count($stockKeys), 'periods' => 1, 'month' => $month];
+    }
+
     /**
      * How many schemes hold each stock now compared with a few months ago. A rising holder count from
      * a small base often comes before wider institutional interest.
@@ -790,7 +960,8 @@ class FundFlowSignals
             ->keyBy('id');
 
         return array_map(function (array $row) use ($stocks): array {
-            $stock = $row['stock_id'] ? $stocks->get($row['stock_id']) : null;
+            $stockId = $row['stock_id'] ?? null;
+            $stock = $stockId ? $stocks->get($stockId) : null;
 
             return $row + [
                 'symbol' => $stock?->symbol,

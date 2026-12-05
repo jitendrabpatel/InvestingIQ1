@@ -27,12 +27,14 @@ class FundFlowSignalController extends Controller
         'streaks' => 'Accumulation streaks',
         'breadth' => 'Ownership breadth',
         'sectors' => 'Sector shifts',
+        'house-streaks' => 'Fund-house buying streaks',
+        'matrix' => 'Stock × fund-house matrix',
     ];
 
     /**
      * Views in the advanced tier (fund_flow_signals_advanced); the others come with fund_flow_signals.
      */
-    public const ADVANCED_VIEWS = ['basket', 'streaks', 'breadth'];
+    public const ADVANCED_VIEWS = ['basket', 'streaks', 'breadth', 'house-streaks', 'matrix'];
 
     /**
      * Each view's two directions, first one is the default.
@@ -44,6 +46,8 @@ class FundFlowSignalController extends Controller
         'streaks' => ['up' => 'Accumulating', 'down' => 'Distributing'],
         'breadth' => ['rising' => 'More holders', 'falling' => 'Fewer holders'],
         'sectors' => ['in' => 'Money flowing in', 'out' => 'Money flowing out'],
+        'house-streaks' => ['buying' => 'Continuous buying'],
+        'matrix' => ['buying' => 'Most fund-house favorites'],
     ];
 
     public function index(Request $request, FundFlowSignals $signals): View|RedirectResponse
@@ -51,6 +55,7 @@ class FundFlowSignalController extends Controller
         $months = $signals->months();
         $amcs = $signals->amcs();
         $categories = $signals->categories();
+        $matrixYears = $months->map(fn (array $item): string => substr($item['date'], 0, 4))->unique()->values();
         $maxPeriods = max(1, $months->count());
 
         $validated = $request->validate([
@@ -63,6 +68,10 @@ class FundFlowSignalController extends Controller
             'side' => ['nullable', 'string'],
             'passive' => ['nullable', 'boolean'],
             'listings' => ['nullable', 'boolean'],
+            'min_months' => ['nullable', 'integer', 'min:2', 'max:'.$maxPeriods],
+            'matrix_month' => ['nullable', Rule::in($months->pluck('date')->all())],
+            'matrix_year' => ['nullable', Rule::in($matrixYears->all())],
+            'stock_search' => ['nullable', 'string', 'max:100'],
         ], [
             'amcs.max' => 'Choose up to '.FundFlowSignals::MAX_BASKET_HOUSES.' fund houses.',
         ]);
@@ -79,11 +88,16 @@ class FundFlowSignalController extends Controller
         }
         $side = array_key_exists($validated['side'] ?? '', self::SIDES[$view]) ? $validated['side'] : array_key_first(self::SIDES[$view]);
         $category = ($validated['category'] ?? 'ALL') === 'ALL' ? null : $validated['category'];
-        $selectedAmcs = array_values(array_unique($validated['amcs'] ?? []));
+        $selectedAmcs = $view === 'matrix' ? [] : array_values(array_unique($validated['amcs'] ?? []));
         $periods = (int) ($validated['periods'] ?? min(3, $maxPeriods));
         $includePassive = (bool) ($validated['passive'] ?? false);
         $includeListings = (bool) ($validated['listings'] ?? false);
         $month = $months->firstWhere('date', $validated['month'] ?? null) ?? $months->first();
+        $matrixMonth = $months->firstWhere('date', $validated['matrix_month'] ?? null) ?? $months->first();
+        if (isset($validated['matrix_year']) && substr($matrixMonth['date'] ?? '', 0, 4) !== $validated['matrix_year']) {
+            $matrixMonth = $months->first(fn (array $item): bool => str_starts_with($item['date'], $validated['matrix_year'])) ?? $matrixMonth;
+        }
+        $stockSearch = trim((string) ($validated['stock_search'] ?? ''));
 
         $result = match (true) {
             $month === null => ['rows' => []],
@@ -92,6 +106,8 @@ class FundFlowSignalController extends Controller
             $view === 'entries' => $signals->entriesAndExits($month['value'], $category, $includePassive, $side, $includeListings),
             $view === 'streaks' => $signals->streaks($category, $includePassive, $side),
             $view === 'sectors' => $signals->sectorShifts($periods, $category, $includePassive, $selectedAmcs, $side),
+            $view === 'house-streaks' => $signals->houseBuyingStreaks($category, $includePassive, (int) ($validated['min_months'] ?? 2), $periods),
+            $view === 'matrix' => $signals->stockHouseMatrix($includePassive, $matrixMonth['value'] ?? null, $stockSearch),
             default => $signals->breadth($periods, $category, $includePassive, $side, $includeListings),
         };
 
@@ -105,12 +121,16 @@ class FundFlowSignalController extends Controller
             'result' => $result,
             'months' => $months,
             'month' => $month,
+            'matrixMonth' => $matrixMonth,
+            'matrixYears' => $matrixYears,
+            'stockSearch' => $stockSearch,
             'amcs' => $amcs,
             'categories' => $categories,
             'category' => $category ?? 'ALL',
             'selectedAmcs' => $selectedAmcs,
             'periods' => $periods,
             'maxPeriods' => $maxPeriods,
+            'minMonths' => (int) ($validated['min_months'] ?? 2),
             'includePassive' => $includePassive,
             'includeListings' => $includeListings,
             'suggestedBasket' => $amcs->intersect(['HDFC Mutual Fund', 'PPFAS Mutual Fund', 'ICICI Prudential Mutual Fund', 'Helios Mutual Fund', 'Nippon India Mutual Fund'])->values()->all(),

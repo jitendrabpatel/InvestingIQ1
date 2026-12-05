@@ -4,6 +4,7 @@
 
 @php
     $rows = $result['rows'] ?? [];
+    $rowCount = $view === 'matrix' ? ($result['stock_count'] ?? count($rows)) : count($rows);
     $crore = fn (float $value): string => ($value > 0 ? '+' : ($value < 0 ? '−' : '')).'₹'.number_format(abs($value), abs($value) >= 100 ? 0 : 1).' cr';
     $percent = fn (?float $value): string => $value === null ? '—' : ($value > 0 ? '+' : '').number_format($value, 1).'%';
     $tone = fn (float $value): string => $value > 0 ? 'text-emerald-700 dark:text-emerald-400' : ($value < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-500');
@@ -22,8 +23,10 @@
         'streaks' => 'Stocks that funds kept adding to (or cutting) month after month, up to the latest month. Persistent buying usually reflects a lasting change of view, not a one-off trade.',
         'breadth' => 'How many schemes hold each stock now compared with a few months ago. More holders from a small base often comes before wider institutional interest.',
         'sectors' => 'Where fund money is moving between sectors, month by month. Leave the fund houses blank for all active funds, or pick up to five to see where those managers are rotating.',
+        'house-streaks' => 'Shows stocks where schemes under the same fund house have increased their combined shareholding every month. The streak breaks when a month is missing or the house stops accumulating. Holdings are monthly disclosures, so this is delayed data, not live trading.',
+        'matrix' => 'Compare all available fund houses stock by stock for one reported month versus the prior month. Search stocks and expand a house cell to see the schemes buying or selling that stock, with each scheme’s category. Holdings are monthly disclosures, not live trading.',
     ];
-    $filterBase = ['view' => $view, 'category' => $category, 'passive' => $includePassive ? 1 : null, 'listings' => $includeListings ? 1 : null, 'month' => $month['date'] ?? null, 'periods' => $periods, 'amcs' => $selectedAmcs];
+    $filterBase = ['view' => $view, 'category' => $category, 'passive' => $includePassive ? 1 : null, 'listings' => $includeListings ? 1 : null, 'month' => $month['date'] ?? null, 'matrix_month' => $matrixMonth['date'] ?? null, 'stock_search' => $stockSearch, 'periods' => $periods, 'amcs' => $selectedAmcs];
     $fieldClass = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200';
     $labelClass = 'block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400';
 
@@ -118,15 +121,17 @@
             @endif
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label class="space-y-1">
-                    <span class="{{ $labelClass }}">Scheme category</span>
-                    <select name="category" class="{{ $fieldClass }}">
-                        <option value="ALL">All active categories</option>
-                        @foreach($categories as $option)
-                            <option value="{{ $option }}" @selected($category === $option)>{{ $option }}</option>
-                        @endforeach
-                    </select>
-                </label>
+                @if($view !== 'matrix')
+                    <label class="space-y-1">
+                        <span class="{{ $labelClass }}">Scheme category</span>
+                        <select name="category" class="{{ $fieldClass }}">
+                            <option value="ALL">All active categories</option>
+                            @foreach($categories as $option)
+                                <option value="{{ $option }}" @selected($category === $option)>{{ $option }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
                 @if(in_array($view, ['unusual', 'entries'], true))
                     <label class="space-y-1">
                         <span class="{{ $labelClass }}">Month</span>
@@ -137,12 +142,42 @@
                         </select>
                     </label>
                 @endif
-                @if(in_array($view, ['basket', 'breadth', 'sectors'], true))
+                @if(in_array($view, ['basket', 'breadth', 'sectors', 'house-streaks'], true))
                     <label class="space-y-1">
                         <span class="{{ $labelClass }}">Look back</span>
                         <select name="periods" class="{{ $fieldClass }}">
                             @for($option = 1; $option <= $maxPeriods; $option++)
                                 <option value="{{ $option }}" @selected($periods === $option)>{{ $option === 1 ? 'Latest month' : "Last {$option} months" }}</option>
+                            @endfor
+                        </select>
+                    </label>
+                @endif
+                @if($view === 'matrix')
+                    <label class="space-y-1">
+                        <span class="{{ $labelClass }}">Search stock</span>
+                        <input type="search" name="stock_search" value="{{ $stockSearch }}" data-instrument-suggestions="stock" autocomplete="off" maxlength="100" placeholder="Type a symbol or company name" class="{{ $fieldClass }}">
+                    </label>
+                    <label class="space-y-1">
+                        <span class="{{ $labelClass }}">Year</span>
+                        <select id="matrix-year" name="matrix_year" class="{{ $fieldClass }}">
+                            @foreach($matrixYears as $yearOption)<option value="{{ $yearOption }}" @selected(substr($matrixMonth['date'] ?? '', 0, 4) === $yearOption)>{{ $yearOption }}</option>@endforeach
+                        </select>
+                    </label>
+                    <label class="space-y-1">
+                        <span class="{{ $labelClass }}">Month</span>
+                        <select id="matrix-month" name="matrix_month" class="{{ $fieldClass }}">
+                            @foreach($months as $option)
+                                <option value="{{ $option['date'] }}" data-year="{{ substr($option['date'], 0, 4) }}" @selected(($matrixMonth['date'] ?? null) === $option['date'])>{{ \Carbon\Carbon::parse($option['date'])->format('F') }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
+                @if($view === 'house-streaks')
+                    <label class="space-y-1">
+                        <span class="{{ $labelClass }}">Minimum buying streak</span>
+                        <select name="min_months" class="{{ $fieldClass }}">
+                            @for($option = 2; $option <= $maxPeriods; $option++)
+                                <option value="{{ $option }}" @selected($minMonths === $option)>{{ $option }} consecutive months</option>
                             @endfor
                         </select>
                     </label>
@@ -170,15 +205,15 @@
                    @if($side === $key) aria-current="true" @endif
                    class="rounded-full px-3 py-1 text-xs font-bold {{ $side === $key ? ($loop->first ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : 'border border-slate-300 text-slate-600 hover:border-slate-500 dark:border-slate-700 dark:text-slate-300' }}">{{ $label }}</a>
             @endforeach
-            <span class="text-xs text-slate-500 dark:text-slate-400">{{ number_format(count($rows)) }} {{ \Illuminate\Support\Str::plural($view === 'sectors' ? 'sector' : 'stock', count($rows)) }}</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">{{ number_format($rowCount) }} {{ \Illuminate\Support\Str::plural($view === 'sectors' ? 'sector' : 'stock', $rowCount) }}</span>
         </div>
 
         @if($view === 'basket' && $selectedAmcs === [])
             <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">
-                Choose fund houses above to see where they agree.
+                Choose one or more fund houses above to see where they agree.
                 @if($suggestedBasket !== [])
-                    <a href="{{ route('mutual-funds.signals', ['view' => 'basket', 'amcs' => $suggestedBasket, 'category' => $categories->contains('Small Cap') ? 'Small Cap' : 'ALL']) }}" class="ml-1 font-bold text-indigo-700 hover:underline dark:text-indigo-300">
-                        Try {{ collect($suggestedBasket)->map($shortHouse)->join(', ', ' and ') }}{{ $categories->contains('Small Cap') ? ' in small caps' : '' }} →
+                    <a href="{{ route('mutual-funds.signals', ['view' => $view, 'amcs' => $suggestedBasket, 'category' => $view === 'basket' && $categories->contains('Small Cap') ? 'Small Cap' : 'ALL']) }}" class="ml-1 font-bold text-indigo-700 hover:underline dark:text-indigo-300">
+                        Try {{ collect($suggestedBasket)->map($shortHouse)->join(', ', ' and ') }}{{ $view === 'basket' && $categories->contains('Small Cap') ? ' in small caps' : '' }} →
                     </a>
                 @endif
             </div>
@@ -188,6 +223,12 @@
             @else
                 @include('mutual_funds._signals_sectors')
             @endif
+        @elseif($view === 'matrix')
+            @if(($result['groups'] ?? []) === [])
+                <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">No buying or selling activity matches this month and search.</div>
+            @else
+                @include('mutual_funds._signals_matrix')
+            @endif
         @elseif($rows === [])
             <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">No stocks match these filters.</div>
         @else
@@ -195,7 +236,16 @@
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                         <th class="min-w-56 px-4 py-3">Stock</th>
-                        @if($view === 'basket')
+            @if($view === 'matrix')
+                            <th class="px-4 py-3 text-center">Houses buying</th>
+                            @foreach($result['houses'] as $house)<th class="min-w-32 px-3 py-3 text-center">{{ $shortHouse($house) }}</th>@endforeach
+                        @elseif($view === 'house-streaks')
+                            <th class="min-w-40 px-4 py-3">Fund house</th>
+                            <th class="px-4 py-3 text-center">Buying streak</th>
+                            <th class="px-4 py-3 text-center">Buying / selling schemes</th>
+                            <th class="px-4 py-3 text-right">Cumulative share change</th>
+                            <th class="px-4 py-3 text-right">Latest net flow</th>
+                        @elseif($view === 'basket')
                             <th class="px-4 py-3 text-center">Agreement</th>
                             @foreach($result['houses'] as $house)
                                 <th class="px-3 py-3 text-center">{{ $shortHouse($house) }}</th>
@@ -247,7 +297,36 @@
                                 @endif
                             </td>
 
-                            @if($view === 'basket')
+                            @if($view === 'matrix')
+                                <td class="px-4 py-3 text-center font-mono font-extrabold text-emerald-700 dark:text-emerald-400" data-label="Houses buying">{{ $row['favorites'] }} / {{ count($result['houses']) }}</td>
+                                @foreach($result['houses'] as $house)
+                                    @php($cell = $row['houses'][$house] ?? null)
+                                    <td class="px-3 py-3 text-center" data-label="{{ $shortHouse($house) }}">
+                                        @if($cell)
+                                            <span class="inline-flex flex-col rounded-lg px-2 py-1 text-[11px] font-bold {{ $cell['stance'] === 'buying' ? $stanceClasses['Buying'] : ($cell['stance'] === 'selling' ? $stanceClasses['Selling'] : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300') }}">{{ $cell['stance'] === 'mixed' ? 'Buying & selling' : ucfirst($cell['stance']) }}<span class="font-mono font-semibold opacity-80">{{ $percent($cell['change_pct']) }}</span></span>
+                                            @if($cell['buying_schemes'] !== [] || $cell['selling_schemes'] !== [])
+                                                <details class="mt-1 text-left">
+                                                    <summary class="cursor-pointer rounded px-1 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10">{{ count($cell['buying_schemes']) }} buy · {{ count($cell['selling_schemes']) }} sell schemes</summary>
+                                                    <div class="mt-1 min-w-48 rounded-lg border border-slate-200 bg-white p-2 text-left text-[10px] dark:border-slate-700 dark:bg-slate-900">
+                                                        @if($cell['buying_schemes'] !== [])<strong class="text-emerald-700 dark:text-emerald-400">Buying</strong><ul class="mb-2 mt-1 list-inside list-disc space-y-0.5">@foreach($cell['buying_schemes'] as $scheme)<li>{{ $scheme['scheme_name'] }} <span class="text-slate-500">({{ $scheme['category'] ?: 'Uncategorized' }})</span></li>@endforeach</ul>@endif
+                                                        @if($cell['selling_schemes'] !== [])<strong class="text-rose-700 dark:text-rose-400">Selling</strong><ul class="mt-1 list-inside list-disc space-y-0.5">@foreach($cell['selling_schemes'] as $scheme)<li>{{ $scheme['scheme_name'] }} <span class="text-slate-500">({{ $scheme['category'] ?: 'Uncategorized' }})</span></li>@endforeach</ul>@endif
+                                                    </div>
+                                                </details>
+                                            @endif
+                                        @endif
+                                    </td>
+                                @endforeach
+                            @elseif($view === 'house-streaks')
+                                <td class="px-4 py-3 font-semibold" data-label="Fund house">{{ $shortHouse($row['amc']) }}</td>
+                                <td class="px-4 py-3 text-center font-mono font-extrabold text-emerald-700 dark:text-emerald-400" data-label="Buying streak">{{ $row['streak'] }} months</td>
+                                <td class="px-4 py-3 text-center font-mono text-xs" data-label="Buying / selling schemes">
+                                    <button type="button" {!! $schemes($row, 'bought', $row['latest_month'], $row['latest_month'], [$row['amc']]) !!} class="{{ $countButton }} font-bold text-emerald-700 dark:text-emerald-400">{{ $row['buyers'] }} buy</button> ·
+                                    <button type="button" {!! $schemes($row, 'sold', $row['latest_month'], $row['latest_month'], [$row['amc']]) !!} class="{{ $countButton }} font-bold text-rose-700 dark:text-rose-400">{{ $row['sellers'] }} sell</button>
+                                    <div class="text-[10px] text-slate-500">{{ $row['schemes'] }} schemes</div>
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-xs font-bold {{ $tone($row['cumulative_pct']) }}" data-label="Cumulative share change">{{ $percent($row['cumulative_pct']) }}</td>
+                                <td class="px-4 py-3 text-right font-mono text-xs font-bold {{ $tone($row['flow_value_cr']) }}" data-label="Latest net flow">{{ $crore($row['flow_value_cr']) }}</td>
+                            @elseif($view === 'basket')
                                 <td class="px-4 py-3 text-center" data-label="Agreement">
                                     <button type="button" {!! $schemes($row, $side === 'selling' ? 'sold' : 'bought', $windowFrom, $latestDate, $result['houses']) !!} class="{{ $countButton }}">
                                         <span class="font-mono text-sm font-extrabold {{ $side === 'selling' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400' }}">{{ $side === 'selling' ? $row['selling'] : $row['buying'] }} of {{ count($result['houses']) }}</span>
@@ -335,6 +414,22 @@
 
 @push('scripts')
 <script>
+(() => {
+    const year = document.getElementById('matrix-year');
+    const month = document.getElementById('matrix-month');
+    if (!year || !month) { return; }
+    const syncMonths = () => {
+        const options = [...month.options];
+        options.forEach((option) => { option.hidden = option.dataset.year !== year.value; });
+        if (month.selectedOptions[0]?.dataset.year !== year.value) {
+            month.value = options.find((option) => option.dataset.year === year.value)?.value ?? '';
+        }
+    };
+    year.addEventListener('change', syncMonths);
+    month.addEventListener('change', () => { year.value = month.selectedOptions[0]?.dataset.year ?? year.value; syncMonths(); });
+    syncMonths();
+})();
+
 (() => {
     const endpoint = @json(route('mutual-funds.signals.schemes'));
     const includePassive = @json($includePassive);
