@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Daily52wHigh;
 use App\Models\DailyVolumeGainer;
-use App\Models\OhlcvBar;
 use App\Models\Stock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -273,43 +272,49 @@ class ArchiveMarketDataService
         }
 
         $quotes = [];
-        foreach ([
-            [Daily52wHigh::query()->whereIn('stock_id', $stockIds)->orderByDesc('trade_date')->get(['stock_id', 'trade_date', 'ltp']), '52W archive'],
-            [DailyVolumeGainer::query()->whereIn('stock_id', $stockIds)->orderByDesc('trade_date')->get(['stock_id', 'trade_date', 'ltp']), 'Volume archive'],
-        ] as [$snapshots, $source]) {
-            foreach ($snapshots as $snapshot) {
-                $price = (float) $snapshot->ltp;
-                if ($price <= 0) {
-                    continue;
+        $sources = [
+            ['daily_52w_highs', 'trade_date', 'ltp', '52W archive'],
+            ['daily_volume_gainers', 'trade_date', 'ltp', 'Volume archive'],
+            ['ohlcv_bars', 'bar_date', 'close', 'OHLCV close'],
+        ];
+
+        foreach (array_chunk($stockIds, 500) as $stockIdsChunk) {
+            foreach ($sources as [$table, $dateColumn, $priceColumn, $source]) {
+                $latestDates = DB::table($table)
+                    ->select('stock_id')
+                    ->selectRaw("MAX({$dateColumn}) AS latest_date")
+                    ->whereIn('stock_id', $stockIdsChunk)
+                    ->whereNotNull($priceColumn)
+                    ->where($priceColumn, '>', 0)
+                    ->groupBy('stock_id');
+
+                $snapshots = DB::table($table.' as snapshots')
+                    ->joinSub($latestDates, 'latest_dates', function ($join) use ($dateColumn): void {
+                        $join->on('snapshots.stock_id', '=', 'latest_dates.stock_id')
+                            ->on('snapshots.'.$dateColumn, '=', 'latest_dates.latest_date');
+                    })
+                    ->get([
+                        'snapshots.stock_id',
+                        'snapshots.'.$dateColumn.' as price_date',
+                        'snapshots.'.$priceColumn.' as price',
+                    ]);
+
+                foreach ($snapshots as $snapshot) {
+                    $price = (float) $snapshot->price;
+                    if ($price <= 0) {
+                        continue;
+                    }
+
+                    $stockId = (int) $snapshot->stock_id;
+                    $priceDate = substr((string) $snapshot->price_date, 0, 10);
+                    $existing = $quotes[$stockId] ?? null;
+                    $isOhlcv = $source === 'OHLCV close';
+                    if ($existing === null || $priceDate > $existing['price_date'] || ($isOhlcv && $priceDate === $existing['price_date'])) {
+                        $quotes[$stockId] = ['price' => $price, 'price_date' => $priceDate, 'source' => $source];
+                    } elseif ($priceDate === $existing['price_date'] && $existing['source'] !== $source) {
+                        $quotes[$stockId]['source'] = '52W / volume archive';
+                    }
                 }
-
-                $stockId = (int) $snapshot->stock_id;
-                $priceDate = substr((string) $snapshot->trade_date, 0, 10);
-                $existing = $quotes[$stockId] ?? null;
-                if ($existing === null || $priceDate > $existing['price_date']) {
-                    $quotes[$stockId] = ['price' => $price, 'price_date' => $priceDate, 'source' => $source];
-                } elseif ($priceDate === $existing['price_date'] && $existing['source'] !== $source) {
-                    $quotes[$stockId]['source'] = '52W / volume archive';
-                }
-            }
-        }
-
-        $bars = OhlcvBar::query()
-            ->whereIn('stock_id', $stockIds)
-            ->orderByDesc('bar_date')
-            ->get(['stock_id', 'bar_date', 'close']);
-
-        foreach ($bars as $bar) {
-            $price = (float) $bar->close;
-            if ($price <= 0) {
-                continue;
-            }
-
-            $stockId = (int) $bar->stock_id;
-            $priceDate = substr((string) $bar->bar_date, 0, 10);
-            $existing = $quotes[$stockId] ?? null;
-            if ($existing === null || $priceDate >= $existing['price_date']) {
-                $quotes[$stockId] = ['price' => $price, 'price_date' => $priceDate, 'source' => 'OHLCV close'];
             }
         }
 

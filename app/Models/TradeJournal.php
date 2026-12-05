@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,7 @@ class TradeJournal extends Model
     protected $table = 'trade_journal';
 
     protected $fillable = [
+        'user_id',
         'stock_id',
         'entry_date',
         'entry_price',
@@ -42,5 +44,22 @@ class TradeJournal extends Model
     public function stock(): BelongsTo
     {
         return $this->belongsTo(Stock::class);
+    }
+
+    /**
+     * Users see their own journal rows; admins can also review legacy rows with no owner.
+     *
+     * @param  Builder<TradeJournal>  $query
+     * @return Builder<TradeJournal>
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $query->where(function (Builder $query) use ($user): void {
+            $query->where('user_id', $user->getKey());
+
+            if ($user->isAdmin()) {
+                $query->orWhereNull('user_id');
+            }
+        });
     }
 }

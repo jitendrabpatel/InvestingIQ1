@@ -6,6 +6,7 @@ use App\Models\Stock;
 use App\Models\TradeJournal;
 use App\Services\ArchiveMarketDataService;
 use App\Services\FeatureAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -17,13 +18,15 @@ class TradeJournalController extends Controller
      */
     public function index(Request $request, ArchiveMarketDataService $marketData): View
     {
+        $user = $request->user();
+        $journal = fn (): Builder => TradeJournal::query()->visibleTo($user);
         $statusFilter = $request->get('status', 'ALL');
         $validated = $request->validate([
             'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
         $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
-        $query = TradeJournal::with('stock.marketIndices');
+        $query = $journal()->with('stock.marketIndices');
 
         if ($marketCategory !== 'ALL') {
             $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($marketCategory));
@@ -54,17 +57,17 @@ class TradeJournalController extends Controller
         }
 
         // Performance Statistics
-        $totalTrades = TradeJournal::count();
-        $openTrades = TradeJournal::where('status', 'OPEN')->count();
-        $wonTrades = TradeJournal::where('status', 'WON')->count();
-        $lostTrades = TradeJournal::where('status', 'LOST')->count();
+        $totalTrades = $journal()->count();
+        $openTrades = $journal()->where('status', 'OPEN')->count();
+        $wonTrades = $journal()->where('status', 'WON')->count();
+        $lostTrades = $journal()->where('status', 'LOST')->count();
         $closedTrades = $wonTrades + $lostTrades;
 
         $winRate = $closedTrades > 0 ? round(($wonTrades / $closedTrades) * 100, 1) : 0;
-        $totalPnl = TradeJournal::whereIn('status', ['WON', 'LOST', 'CLOSED'])->sum('pnl');
+        $totalPnl = $journal()->whereIn('status', ['WON', 'LOST', 'CLOSED'])->sum('pnl');
 
-        $grossProfit = TradeJournal::where('pnl', '>', 0)->sum('pnl');
-        $grossLoss = abs(TradeJournal::where('pnl', '<', 0)->sum('pnl'));
+        $grossProfit = $journal()->where('pnl', '>', 0)->sum('pnl');
+        $grossLoss = abs($journal()->where('pnl', '<', 0)->sum('pnl'));
         $profitFactor = $grossLoss > 0 ? round($grossProfit / $grossLoss, 2) : ($grossProfit > 0 ? 99.9 : 0.0);
         $marketCategories = Stock::MARKET_CATEGORIES;
 
@@ -88,9 +91,9 @@ class TradeJournalController extends Controller
      */
     public function store(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user();
         if (! app(FeatureAccess::class)->allows('trade_journal_unlimited', $user)) {
-            $existingCount = TradeJournal::count();
+            $existingCount = $user->tradeJournals()->count();
             if ($existingCount >= 50) {
                 return redirect()->route('pricing.index', ['required_tier' => 'PRO'])
                     ->with('error', '⚡ Starter Journal Limit Reached: Starter tier includes up to 50 trade logs. Upgrade to PRO for unlimited journal logging and CSV analytics.');
@@ -121,7 +124,7 @@ class TradeJournalController extends Controller
             $realizedPnl = ($exitPrice - $validated['entry_price']) * $validated['quantity'];
         }
 
-        TradeJournal::create([
+        $user->tradeJournals()->create([
             'stock_id' => $stock->id,
             'entry_date' => $validated['entry_date'],
             'entry_price' => $validated['entry_price'],
@@ -141,9 +144,9 @@ class TradeJournalController extends Controller
     /**
      * Update/Close an existing trade entry.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int $id)
     {
-        $trade = TradeJournal::findOrFail($id);
+        $trade = TradeJournal::query()->visibleTo($request->user())->findOrFail($id);
 
         $validated = validator($request->all(), [
             'status' => 'required|in:OPEN,WON,LOST,CLOSED',
@@ -172,9 +175,9 @@ class TradeJournalController extends Controller
     /**
      * Delete a trade entry.
      */
-    public function destroy($id)
+    public function destroy(Request $request, int $id)
     {
-        $trade = TradeJournal::findOrFail($id);
+        $trade = TradeJournal::query()->visibleTo($request->user())->findOrFail($id);
         $symbol = $trade->stock->symbol ?? 'Trade';
         $trade->delete();
 

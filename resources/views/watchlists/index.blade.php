@@ -110,7 +110,7 @@
                     {{ $watchlist->stocks_count > 0 ? 'No stocks in this watchlist match the selected market category.' : 'No stocks yet. Add a symbol from the existing stock database to start tracking indicators.' }}
                 </div>
             @else
-                <x-ui.data-table :own-data="true" label="Watchlist stocks" export-name="watchlists-watchlist-stocks">
+                <x-ui.data-table :own-data="true" label="Watchlist stocks" export-name="watchlists-watchlist-stocks" data-mobile-layout="expanded">
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                                 <th class="py-3 px-4">Symbol</th>

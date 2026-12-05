@@ -191,7 +191,7 @@
         @elseif($rows === [])
             <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">No stocks match these filters.</div>
         @else
-            <x-ui.data-table :label="$views[$view]" :caption="$views[$view].' – '.$sides[$side]" :export-name="'fund-flow-'.$view.'-'.$side">
+            <x-ui.data-table :label="$views[$view]" :caption="$views[$view].' – '.$sides[$side]" :export-name="'fund-flow-'.$view.'-'.$side" data-mobile-layout="expanded">
                 <thead>
                     <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                         <th class="min-w-56 px-4 py-3">Stock</th>

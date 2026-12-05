@@ -45,6 +45,11 @@ return [
         'redirect' => '/auth/google/callback',
     ],
 
+    // NSE requests always validate TLS. Set this only when PHP's normal CA store is unavailable.
+    'nse' => [
+        'ca_bundle' => env('NSE_CA_BUNDLE') ?: null,
+    ],
+
     /*
     | Groq (OpenAI-compatible) chat API, used to classify the sentiment of news
     | headlines and exchange announcements.

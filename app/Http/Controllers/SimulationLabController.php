@@ -215,7 +215,7 @@ class SimulationLabController extends Controller
 
         return response()->streamDownload(function () use ($trades): void {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Symbol', 'Entry Date', 'Entry Price', 'Quantity', 'Exit Date', 'Exit Price', 'Exit Reason', 'P&L', 'P&L %', 'Status'], ',', '"', '\\');
+            fputcsv($handle, ['Symbol', 'Entry Date', 'Entry Price', 'Quantity', 'Exit Date', 'Exit Price', 'Exit Reason', 'Gross P&L', 'Gross P&L %', 'Status'], ',', '"', '\\');
             foreach ($trades as $trade) {
                 fputcsv($handle, [
                     $trade['symbol'], $trade['entry_date'], $trade['entry_price'], $trade['quantity'],

@@ -66,7 +66,7 @@
                     <span aria-hidden="true" class="text-lg">☰</span>
                 </button>
                 <div class="flex min-w-0 items-center gap-3">
-                    <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 group">
+                    <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
                         <div class="relative h-10 w-10 shrink-0 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
                             <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
                                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
@@ -87,12 +87,12 @@
                                 </svg>
                             </div>
                         </div>
-                        <div>
-                            <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 font-heading">
+                        <div class="min-w-0">
+                            <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 font-heading whitespace-nowrap">
                                 Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
-                                <span class="hidden rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 sm:inline-flex">NSE Real-Time</span>
+                                <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 md:inline-flex">NSE Data</span>
                             </span>
-                            <span class="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:block">Algorithmic Momentum &amp; Intelligence</span>
+                            <span class="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 md:block">Algorithmic Momentum &amp; Intelligence</span>
                         </div>
                     </a>
                 </div>
@@ -111,7 +111,7 @@
                     <kbd class="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Ctrl K</kbd>
                 </button>
 
-                <div class="ml-auto flex shrink-0 items-center gap-2">
+                    <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <button
                         id="theme-toggle"
                         type="button"
@@ -129,11 +129,11 @@
                     </button>
 
                     @auth
-                        <a href="{{ route('settings.display') }}" class="rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700/60" title="Display settings: text size, font, theme" aria-label="Display settings">
+                        <a href="{{ route('settings.display') }}" class="hidden md:inline-flex rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700/60" title="Display settings: text size, font, theme" aria-label="Display settings">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h10M4 17h7m9-1v4m-2-2h4" /></svg>
                         </a>
                     @endauth
-                    <a href="{{ route('pricing.index') }}" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 sm:inline-block">Plans</a>
+                    <a href="{{ route('pricing.index') }}" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 md:inline-block">Plans</a>
                     @auth
                         @php
                             $userBadge = auth()->user()->getTierBadge();
@@ -141,11 +141,14 @@
                         @unless(auth()->user()->isElite())
                             <a href="{{ route('pricing.index') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 sm:flex">⚡ Upgrade</a>
                         @endunless
-                        <a href="{{ route('profile') }}" class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800">
-                            <span class="text-[10px] font-black px-1.5 py-0.5 rounded-lg {{ $userBadge['bg'] }}">
+                        <a href="{{ route('profile') }}" aria-label="User profile: {{ auth()->user()->name }}" class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800">
+                            <span class="hidden text-[10px] font-black px-1.5 py-0.5 rounded-lg md:inline-flex {{ $userBadge['bg'] }}">
                                 {{ $userBadge['icon'] }} {{ $userBadge['name'] }}
                             </span>
-                            <span class="hidden max-w-[100px] truncate text-xs font-bold text-slate-800 dark:text-slate-200 sm:inline">
+                            <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100 md:hidden" aria-hidden="true">
+                                {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
+                            </span>
+                            <span class="hidden max-w-[100px] truncate text-xs font-bold text-slate-800 dark:text-slate-200 md:inline">
                                 {{ auth()->user()->name }}
                             </span>
                         </a>
@@ -166,7 +169,7 @@
                     <button
                         type="button"
                         onclick="openSystemSyncModal()"
-                        class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:border-indigo-500/50 sm:inline-flex"
+                        class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:border-indigo-500/50 md:inline-flex"
                         title="View Centralized NSE Data Sync Status"
                     >
                         @if($sysMarket['is_trading_day'])
@@ -341,14 +344,24 @@
     <script>
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
+            if (!container) {
+                return;
+            }
+
             const toast = document.createElement('div');
-            const bgClass = type === 'success' 
-                ? 'bg-white dark:bg-slate-900 border-emerald-500/50 text-emerald-800 dark:text-emerald-300' 
-                : 'bg-white dark:bg-slate-900 border-rose-500/50 text-rose-800 dark:text-rose-300';
-            toast.className = `pointer-events-auto p-4 rounded-xl border shadow-2xl flex items-center space-x-3 transition-all transform translate-y-2 opacity-0 duration-300 ${bgClass}`;
-            toast.innerHTML = `
-                <div class="text-sm font-medium">${message}</div>
-            `;
+            const toastClasses = {
+                success: 'bg-white dark:bg-slate-900 border-emerald-500/50 text-emerald-800 dark:text-emerald-300',
+                info: 'bg-white dark:bg-slate-900 border-sky-500/50 text-sky-800 dark:text-sky-300',
+                error: 'bg-white dark:bg-slate-900 border-rose-500/50 text-rose-800 dark:text-rose-300',
+            };
+            const normalizedType = Object.hasOwn(toastClasses, type) ? type : 'success';
+            toast.className = `pointer-events-auto p-4 rounded-xl border shadow-2xl flex items-center space-x-3 transition-all transform translate-y-2 opacity-0 duration-300 ${toastClasses[normalizedType]}`;
+            toast.setAttribute('role', normalizedType === 'error' ? 'alert' : 'status');
+            toast.setAttribute('aria-live', normalizedType === 'error' ? 'assertive' : 'polite');
+            const content = document.createElement('div');
+            content.className = 'text-sm font-medium';
+            content.textContent = String(message ?? '');
+            toast.appendChild(content);
             container.appendChild(toast);
             setTimeout(() => {
                 toast.classList.remove('translate-y-2', 'opacity-0');
@@ -763,7 +776,7 @@
             document.querySelectorAll('table:not(#matrix-table) thead').forEach((head) => {
                 const table = head.closest('table');
                 const headerRow = head.rows[0];
-                if (!table || !headerRow) {
+                if (!table || !headerRow || table.closest('[data-data-table]')?.dataset.clientSort === 'false') {
                     return;
                 }
 

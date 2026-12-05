@@ -432,7 +432,7 @@ class StrategySimulationController extends Controller
 
         return response()->streamDownload(function () {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Symbol', 'Series', 'Entry Date', 'Entry Price (Rs)', 'Quantity', 'Invested (Rs)', 'Exit Date', 'Exit Price (Rs)', 'Hold Days', 'Realized PnL (Rs)', 'ROI %', 'Status']);
+            fputcsv($handle, ['Symbol', 'Series', 'Entry Date', 'Entry Price (Rs)', 'Quantity', 'Invested (Rs)', 'Exit Date', 'Exit Price (Rs)', 'Hold Days', 'Gross realized PnL (Rs)', 'Gross trade return %', 'Status']);
 
             // Simple demonstration stream
             fclose($handle);

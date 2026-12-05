@@ -158,7 +158,7 @@
 
     <!-- Re-Emergence Stocks Table -->
     <div class="glass-panel rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl">
-        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates">
+        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates" data-mobile-layout="expanded">
                 <thead class="sticky top-0 z-20 shadow-md">
                     <tr class="bg-slate-900 text-white uppercase text-[11px] font-bold tracking-wider divide-x divide-slate-800">
                         <th class="py-3 px-3 text-center">#</th>

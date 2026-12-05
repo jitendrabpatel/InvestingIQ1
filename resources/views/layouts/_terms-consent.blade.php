@@ -1,7 +1,7 @@
 {{-- Terms of use pop-up: shown at the start of every visit until accepted (TermsController). It cannot be dismissed without a choice. --}}
 @if(\App\Http\Controllers\TermsController::needsConsent(request()) && ! request()->routeIs('terms.show'))
-    <div id="terms-consent" class="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="terms-consent-title" aria-describedby="terms-consent-summary">
-        <section class="my-auto w-full max-w-2xl rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+    <div id="terms-consent" class="fixed inset-0 z-[90] box-border flex max-w-full items-center justify-center overflow-x-hidden overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="terms-consent-title" aria-describedby="terms-consent-summary">
+        <section class="my-auto box-border w-full min-w-0 max-w-2xl rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
             <header class="border-b border-slate-200 px-6 py-5 dark:border-slate-800">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Before you continue</div>
                 <h2 id="terms-consent-title" class="mt-1 text-xl font-black text-slate-900 dark:text-white">Terms of use &amp; disclaimer</h2>

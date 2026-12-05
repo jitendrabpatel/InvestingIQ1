@@ -207,6 +207,8 @@
                 <x-ui.data-table
                     label="52-week high stock results"
                     caption="Stocks reaching a 52-week high on the selected trading date"
+                    data-mobile-layout="expanded"
+                    :sortable="false"
                     :export-name="'52-week-highs-'.$selectedDate"
                 >
                         <thead>

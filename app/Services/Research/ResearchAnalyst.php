@@ -122,7 +122,7 @@ class ResearchAnalyst
     }
 
     /**
-     * Value per share for each scenario from the model's assumptions and the real share count.
+     * Value per share from scenario assumptions and provider market capitalization/current price.
      *
      * @param  array<int, array<string, mixed>>  $scenarios
      * @param  array<string, mixed>  $facts

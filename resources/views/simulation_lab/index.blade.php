@@ -231,7 +231,7 @@
                         <th class="px-4 py-3">Run</th>
                         <th class="px-4 py-3">Setup</th>
                         <th class="px-4 py-3 text-right">Trades</th>
-                        <th class="px-4 py-3 text-right">ROI</th>
+                        <th class="px-4 py-3 text-right">Gross return</th>
                         <th class="px-4 py-3 text-right">Win rate</th>
                         <th class="px-4 py-3 text-right">Credits</th>
                     </tr>
@@ -250,7 +250,7 @@
                                 @if($recent->parameters['target_pct'] !== null) · TP {{ $recent->parameters['target_pct'] }}% @endif
                             </td>
                             <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Trades">{{ number_format($summary['closed_trades'] ?? 0) }}</td>
-                            <td class="px-4 py-3 text-right font-mono tabular-nums {{ ($summary['roi_pct'] ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}" data-label="ROI">{{ ($summary['roi_pct'] ?? 0) >= 0 ? '+' : '' }}{{ $summary['roi_pct'] ?? 0 }}%</td>
+                            <td class="px-4 py-3 text-right font-mono tabular-nums {{ ($summary['roi_pct'] ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}" data-label="Gross return">{{ ($summary['roi_pct'] ?? 0) >= 0 ? '+' : '' }}{{ $summary['roi_pct'] ?? 0 }}%</td>
                             <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Win rate">{{ $summary['win_rate'] ?? 0 }}%</td>
                             <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Credits">{{ $recent->credits_spent }}</td>
                         </tr>

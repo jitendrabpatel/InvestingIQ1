@@ -50,6 +50,7 @@ class ResearchReportBuilder
         $tech = $this->technicals($bars, $nifty);
         $scores = $this->scores($m, $tech, $deep);
         $flags = $this->forensics($m, $f, $docs);
+        $derivedLabels = $this->derivedMetricLabels($m);
         $scenarios = $this->scenarios($m, $peers);
         $verdict = $this->verdict($m, $scores, $scenarios, $tech);
         // The analyst pass writes the summary when it has run; otherwise the short narrator does.
@@ -62,7 +63,7 @@ class ResearchReportBuilder
             ]
             : $this->narrator->write($stock, $m, $scores, $flags, $tech, $deep, $docs);
 
-        $context = compact('stock', 'f', 'm', 'tech', 'scores', 'flags', 'scenarios', 'verdict', 'deep', 'peers', 'narrative', 'docs', 'a', 'analysis');
+        $context = compact('stock', 'f', 'm', 'tech', 'scores', 'flags', 'scenarios', 'verdict', 'deep', 'peers', 'narrative', 'docs', 'a', 'analysis', 'derivedLabels');
 
         return [
             'version' => 1,
@@ -97,7 +98,7 @@ class ResearchReportBuilder
                 ...array_map(fn (array $doc) => ['name' => $doc['title'].' (selected pages read by AI; check the document before relying on it)', 'url' => $doc['url']], array_values($docs)),
                 $analysis !== null ? ['name' => 'Analyst view written by AI ('.$analysis['provider'].', '.Carbon::parse($analysis['created_at'])->format('d M Y').'): judgement and outside context, labelled in the report', 'url' => null] : null,
                 ...array_map(fn (array $source) => ['name' => 'Web: '.$source['title'], 'url' => $source['url']], array_slice($analysis['sources'] ?? [], 0, 10)),
-                ($m['derived_ratios'] ?? false) ? ['name' => 'Market cap, P/E, book value and yields calculated from the published statements and the latest close (the source page left them blank)', 'url' => null] : null,
+                $derivedLabels !== [] ? ['name' => 'Calculated fields: '.implode('; ', $derivedLabels), 'url' => null] : null,
             ])),
             'analyst' => $analysis !== null ? ['provider' => $analysis['provider'], 'created_at' => $analysis['created_at']] : null,
             'sections' => $this->withAnalystView([
@@ -141,11 +142,12 @@ class ResearchReportBuilder
         $tech = $this->technicals($bars, $this->prices->nifty());
         $scores = $this->scores($m, $tech, $deep);
         $flags = $this->forensics($m, $f, $docs);
+        $derivedLabels = $this->derivedMetricLabels($m);
         $recent = fn (array $series, int $n = 8) => array_slice($series, -$n);
         $years = $recent($m['years']);
-        $pat = $this->lastValue($m['pat']);
-        $eps = $this->lastValue($m['eps']);
-        $sharesCr = $pat > 0 && $eps > 0 ? $pat / $eps : (($m['market_cap_cr'] && $m['price']) ? $m['market_cap_cr'] / $m['price'] : null);
+        $sharesCr = $m['market_cap_cr'] !== null && $m['price'] !== null && $m['price'] > 0
+            ? $m['market_cap_cr'] / $m['price']
+            : null;
 
         return array_filter([
             'company' => $f['name'] ?? ($stock->company_name ?: $stock->symbol),
@@ -167,7 +169,10 @@ class ResearchReportBuilder
                 'price_rs' => $m['price'], 'market_cap_cr' => $m['market_cap_cr'], 'pe' => $m['pe'], 'pb' => $m['pb'], 'peg' => $m['peg'],
                 'ev_ebitda' => $m['ev_ebitda'], 'dividend_yield_pct' => $m['dividend_yield'], 'roe_pct' => $m['roe'], 'roce_pct' => $m['roce'],
                 'debt_to_equity' => $m['debt_equity'], 'growth_implied_by_pe_pct' => $m['implied_growth'],
-                'shares_crore' => $sharesCr !== null ? round($sharesCr, 4) : null, 'book_value_per_share_rs' => $m['book_value'],
+                'shares_crore' => $sharesCr !== null ? round($sharesCr, 4) : null,
+                'shares_crore_basis' => $sharesCr !== null ? 'provider market cap divided by latest price' : null,
+                'book_value_per_share_rs' => $m['book_value'],
+                'estimated_fields' => $derivedLabels,
                 'high_52w' => $m['high_52w'], 'low_52w' => $m['low_52w'],
             ],
             'shareholding_pct' => ['periods' => array_slice($m['holding_periods'], -4), 'promoters' => array_slice($m['promoters'], -4), 'fii' => array_slice($m['fii'], -4), 'dii' => array_slice($m['dii'], -4)],
@@ -203,6 +208,24 @@ class ResearchReportBuilder
         }
 
         return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $metrics
+     * @return list<string>
+     */
+    private function derivedMetricLabels(array $metrics): array
+    {
+        return array_map(fn (string $metric): string => match ($metric) {
+            'price' => 'latest close used as price',
+            'pe' => 'P/E calculated from TTM EPS',
+            'pb' => 'P/B calculated from provider book value per share',
+            'roe' => 'ROE calculated from annual profit and average equity',
+            'roce' => 'ROCE filled from the annual ratio table',
+            'high_52w' => '52-week high calculated from 251 price bars',
+            'low_52w' => '52-week low calculated from 251 price bars',
+            default => $metric,
+        }, $metrics['derived_metrics'] ?? []);
     }
 
     /**
@@ -354,7 +377,7 @@ class ResearchReportBuilder
             'market_cap_cr' => $top['market_cap_cr'] ?? null,
             'pe' => $top['pe'] ?? null,
             'book_value' => $top['book_value'] ?? null,
-            'pb' => ($top['book_value'] ?? 0) > 0 && $price ? round($price / $top['book_value'], 2) : null,
+            'pb' => null,
             'roe' => $top['roe'] ?? null,
             'roce' => $top['roce'] ?? null,
             'dividend_yield' => $top['dividend_yield'] ?? null,
@@ -371,10 +394,10 @@ class ResearchReportBuilder
             'interest' => $this->pick($annual, ['Interest']),
             'pbt' => $this->pick($annual, ['Profit before tax']),
             'tax' => $this->pick($annual, ['Tax %']),
-            'sales_ttm' => $ttm['Sales'] ?? $ttm['Revenue'] ?? $last($sales),
-            'ebitda_ttm' => $ttm['Operating Profit'] ?? $ttm['Financing Profit'] ?? $last($ebitda),
-            'pat_ttm' => $ttm['Net Profit'] ?? $last($pat),
-            'eps_ttm' => $ttm['EPS in Rs'] ?? $last($this->pick($annual, ['EPS in Rs'])),
+            'sales_ttm' => $ttm['Sales'] ?? $ttm['Revenue'] ?? null,
+            'ebitda_ttm' => $ttm['Operating Profit'] ?? $ttm['Financing Profit'] ?? null,
+            'pat_ttm' => $ttm['Net Profit'] ?? null,
+            'eps_ttm' => $ttm['EPS in Rs'] ?? null,
             'equity' => $equity,
             'equity_capital' => $byYear($rawCapital, 'balance'),
             'borrowings' => $borrowings,
@@ -401,7 +424,7 @@ class ResearchReportBuilder
             'quarters' => $f['quarters'] ?? ['periods' => [], 'rows' => []],
         ];
 
-        $this->deriveMissingRatios($m, $bars, $last($rawEquity));
+        $this->deriveMissingRatios($m, $bars);
 
         // Leverage uses the most recent balance sheet, including a half-year one.
         $latestEquity = $last($rawEquity);
@@ -426,42 +449,54 @@ class ResearchReportBuilder
     }
 
     /**
-     * Some company pages (often recent listings) leave the headline ratios blank. Work them out from
-     * the published statements and the latest close instead: shares = profit ÷ EPS.
+     * Fill only ratios with inputs from the same period and a defensible denominator.
+     *
+     * @param  list<array{date: string, high: float, low: float, close: float}>  $bars
      */
-    private function deriveMissingRatios(array &$m, array $bars, ?float $latestEquity): void
+    private function deriveMissingRatios(array &$m, array $bars): void
     {
         $m['derived_ratios'] = false;
+        $m['derived_metrics'] = [];
         $lastClose = $bars !== [] ? (float) end($bars)['close'] : null;
         if ($m['price'] === null && $lastClose !== null) {
             $m['price'] = $lastClose;
             $m['derived_ratios'] = true;
+            $m['derived_metrics'][] = 'price';
         }
-        $pat = $this->lastValue($m['pat']);
-        $eps = $this->lastValue($m['eps']);
-        $shares = $pat > 0 && $eps > 0 ? $pat / $eps : null;
-        if ($m['price'] === null || $shares === null) {
-            return;
-        }
-
         $fill = function (string $key, ?float $value) use (&$m): void {
             if ($m[$key] === null && $value !== null) {
                 $m[$key] = $value;
                 $m['derived_ratios'] = true;
+                $m['derived_metrics'][] = $key;
             }
         };
-        $fill('market_cap_cr', round($m['price'] * $shares));
-        $fill('pe', $m['eps_ttm'] > 0 ? round($m['price'] / $m['eps_ttm'], 1) : null);
-        $fill('book_value', $latestEquity > 0 ? round($latestEquity / $shares, 1) : null);
-        $fill('roe', $latestEquity > 0 ? round($pat / $latestEquity * 100, 1) : null);
+        if ($m['price'] !== null && $m['price'] > 0 && $m['eps_ttm'] !== null && $m['eps_ttm'] > 0) {
+            $fill('pe', round($m['price'] / $m['eps_ttm'], 1));
+        }
+
+        $annualProfit = $m['pat'];
+        $annualEquity = $m['equity'];
+        for ($index = min(count($annualProfit), count($annualEquity)) - 1; $index > 0; $index--) {
+            $profit = $annualProfit[$index] ?? null;
+            $endingEquity = $annualEquity[$index] ?? null;
+            $beginningEquity = $annualEquity[$index - 1] ?? null;
+            if ($profit !== null && $endingEquity !== null && $beginningEquity !== null && $endingEquity > 0 && $beginningEquity > 0) {
+                $averageEquity = ($beginningEquity + $endingEquity) / 2;
+                $fill('roe', round($profit / $averageEquity * 100, 1));
+                break;
+            }
+        }
+
         $fill('roce', $this->lastValue($m['roce_series']));
-        $payout = $this->lastValue($m['payout']);
-        $fill('dividend_yield', $payout !== null ? round($payout / 100 * $eps / $m['price'] * 100, 2) : null);
-        $year = array_slice($bars, -250);
-        $fill('high_52w', $year !== [] ? max(array_column($year, 'high')) : null);
-        $fill('low_52w', $year !== [] ? min(array_column($year, 'low')) : null);
-        if ($m['pb'] === null && $m['book_value'] > 0) {
+        if (count($bars) >= 251) {
+            $year = array_slice($bars, -251);
+            $fill('high_52w', max(array_column($year, 'high')));
+            $fill('low_52w', min(array_column($year, 'low')));
+        }
+        if ($m['pb'] === null && $m['price'] !== null && $m['price'] > 0 && $m['book_value'] !== null && $m['book_value'] > 0) {
             $m['pb'] = round($m['price'] / $m['book_value'], 2);
+            $m['derived_ratios'] = true;
+            $m['derived_metrics'][] = 'pb';
         }
     }
 
@@ -527,14 +562,26 @@ class ResearchReportBuilder
         }
         $closes = array_column($bars, 'close');
         $last = (float) end($closes);
-        $year = array_slice($bars, -250);
-        $high = max(array_column($year, 'high'));
-        $low = min(array_column($year, 'low'));
+        $hasFullYear = count($bars) >= 251;
+        $year = $hasFullYear ? array_slice($bars, -251) : [];
+        $high = $year !== [] ? max(array_column($year, 'high')) : null;
+        $low = $year !== [] ? min(array_column($year, 'low')) : null;
         $sma = fn (int $period) => ResearchAnalytics::sma($closes, $period);
-        $ago = fn (array $series, int $sessions) => count($series) > $sessions ? $series[count($series) - 1 - $sessions] : null;
-        $niftyCloses = array_column($nifty, 'close');
-        $stockReturn = ($start = $ago($closes, min(250, count($closes) - 1))) ? ($last / $start - 1) * 100 : null;
-        $niftyReturn = count($niftyCloses) > 250 && ($start = $ago($niftyCloses, 250)) ? ((float) end($niftyCloses) / $start - 1) * 100 : null;
+        $stockByDate = array_column($bars, 'close', 'date');
+        $niftyByDate = array_column($nifty, 'close', 'date');
+        $sharedDates = array_values(array_intersect(array_keys($stockByDate), array_keys($niftyByDate)));
+        sort($sharedDates);
+        $stockReturn = $niftyReturn = null;
+        if (count($sharedDates) >= 251) {
+            $startDate = $sharedDates[count($sharedDates) - 251];
+            $endDate = end($sharedDates);
+            $startStock = (float) $stockByDate[$startDate];
+            $startNifty = (float) $niftyByDate[$startDate];
+            if ($startStock > 0 && $startNifty > 0) {
+                $stockReturn = ((float) $stockByDate[$endDate] / $startStock - 1) * 100;
+                $niftyReturn = ((float) $niftyByDate[$endDate] / $startNifty - 1) * 100;
+            }
+        }
         $volumes = array_column($bars, 'volume');
         $vol20 = array_sum(array_slice($volumes, -20)) / 20;
         $vol100 = array_sum(array_slice($volumes, -100)) / max(1, min(100, count($volumes)));
@@ -551,8 +598,8 @@ class ResearchReportBuilder
             'adx' => ResearchAnalytics::adx($bars),
             'high_52w' => $high,
             'low_52w' => $low,
-            'from_high_pct' => round(($last / $high - 1) * 100, 1),
-            'from_low_pct' => round(($last / $low - 1) * 100, 1),
+            'from_high_pct' => $high !== null && $high > 0 ? round(($last / $high - 1) * 100, 1) : null,
+            'from_low_pct' => $low !== null && $low > 0 ? round(($last / $low - 1) * 100, 1) : null,
             'return_1y' => $stockReturn !== null ? round($stockReturn, 1) : null,
             'nifty_1y' => $niftyReturn !== null ? round($niftyReturn, 1) : null,
             'beta' => ResearchAnalytics::beta(array_column($bars, 'close', 'date'), array_column($nifty, 'close', 'date')),
@@ -920,6 +967,9 @@ class ResearchReportBuilder
             ['Overall score', $s['overall'] !== null ? $s['overall'].' / 10' : '—'],
             ['Technical trend', $t['verdict'] ?? '—'],
         ]];
+        if ($c['derivedLabels'] !== []) {
+            $blocks[] = ['type' => 'paragraph', 'text' => 'Calculated or filled from available inputs: '.implode('; ', $c['derivedLabels']).'. Missing TTM, market-cap, book-value and dividend-yield inputs are left unavailable when a source value is absent.'];
+        }
         if ($v['rating']) {
             $blocks[] = ['type' => 'callout', 'tone' => 'gold', 'admin' => true, 'title' => 'Recommendation (admin only)', 'text' => sprintf('%s · Fair value %s (%+.1f%%) · Horizon 18–24 months · Risk %s', strtoupper($v['rating']), $this->rupee($v['target']), $v['upside_pct'], $v['risk_profile'])];
         }
@@ -1260,13 +1310,13 @@ class ResearchReportBuilder
             ['Price / Book', $this->times($m['pb'])],
             ['Earnings yield', $this->pct($m['earnings_yield'])],
             ['Dividend yield', $this->pct($m['dividend_yield'])],
-            ['Growth the P/E implies (12% cost of equity)', $this->pct($m['implied_growth']).' a year'],
+            ['Illustrative P/E growth rate (12% cost of equity)', $this->pct($m['implied_growth']).' a year'],
         ]]];
         if ($m['implied_growth'] !== null && $m['profit_cagr_3'] !== null) {
-            $blocks[] = ['type' => 'paragraph', 'text' => sprintf('At a P/E of %s the market is pricing in about %s yearly earnings growth for a long time, against %s achieved over the last three years. %s', $this->times($m['pe']), $this->pct($m['implied_growth']), $this->pct($m['profit_cagr_3']), $m['implied_growth'] > $m['profit_cagr_3'] ? 'Expectations are above the track record.' : 'Expectations are within the track record.')];
+            $blocks[] = ['type' => 'paragraph', 'text' => sprintf('Illustration only: at a 12%% cost of equity, this P/E maps to about %s annual growth under the simplified P/E = (1 + growth) ÷ (cost of equity − growth) model. It is not a forecast. The company achieved %s profit growth over the last three years.', $this->pct($m['implied_growth']), $this->pct($m['profit_cagr_3']))];
         }
         $blocks = array_merge($blocks, $this->peerTable($c, true));
-        $blocks[] = ['type' => 'paragraph', 'text' => 'EV is market value plus borrowings (cash is not deducted, as it is not in the summary data), so EV/EBITDA is slightly conservative. A full discounted cash-flow valuation needs management guidance and is not attempted.'];
+        $blocks[] = ['type' => 'paragraph', 'text' => 'EV is a simplified estimate: market value plus borrowings, without deducting cash or adding minority interests. EV/EBITDA is shown only when a TTM operating-profit input is available; verify the provider’s definition before comparing it with other sources. A full discounted cash-flow valuation needs management guidance and is not attempted.'];
 
         return $this->section(15, 'Valuation Analysis', $blocks, 'partial');
     }
@@ -1288,13 +1338,13 @@ class ResearchReportBuilder
                 ['ADX (14)', $t['adx'] !== null ? $t['adx'].($t['adx'] >= 25 ? ' (trending)' : ' (no strong trend)') : '—'],
                 ['52-week high / low', $this->rupee($t['high_52w']).' / '.$this->rupee($t['low_52w'])],
                 ['From 52-week high', $this->pct($t['from_high_pct'])],
-                ['1-year return vs Nifty 50', $this->pct($t['return_1y']).' vs '.$this->pct($t['nifty_1y'])],
+                ['1-year return vs Nifty 50 (matched 251-session window)', $this->pct($t['return_1y']).' vs '.$this->pct($t['nifty_1y'])],
                 ['Beta vs Nifty 50', $t['beta'] ?? '—'],
                 ['Volume (20 days vs 100 days)', $t['volume_trend'] !== null ? $t['volume_trend'].'x' : '—'],
                 ['Support', $t['levels']['support'] === [] ? '—' : implode(' / ', array_map(fn ($v) => $this->rupee($v), $t['levels']['support']))],
                 ['Resistance', $t['levels']['resistance'] === [] ? 'At highs' : implode(' / ', array_map(fn ($v) => $this->rupee($v), $t['levels']['resistance']))],
             ]],
-            ['type' => 'callout', 'tone' => $t['verdict'] === 'Uptrend' ? 'positive' : ($t['verdict'] === 'Downtrend' ? 'negative' : 'neutral'), 'title' => 'Technical trend: '.$t['verdict'], 'text' => "{$t['points']} of 5 trend tests met (above 50-day average, above 200-day average, 50-day above 200-day, RSI between 50 and 72, ADX above 25 in an uptrend). Based on {$t['sessions']} sessions."],
+            ['type' => 'callout', 'tone' => $t['verdict'] === 'Uptrend' ? 'positive' : ($t['verdict'] === 'Downtrend' ? 'negative' : 'neutral'), 'title' => 'Technical trend: '.$t['verdict'], 'text' => "{$t['points']} of 5 trend tests met (above 50-day average, above 200-day average, 50-day above 200-day, RSI between 50 and 72, ADX above 25 in an uptrend). Based on {$t['sessions']} sessions. Historical price adjustments for corporate actions are not confirmed."],
         ]);
     }
 

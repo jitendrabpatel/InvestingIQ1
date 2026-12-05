@@ -22,14 +22,17 @@ class NseScraperService
         'Connection' => 'keep-alive',
     ];
 
-    public function __construct()
+    public function __construct(?Client $client = null)
     {
         $this->cookieJar = new CookieJar;
-        $this->client = new Client([
+
+        $this->client = $client ?? new Client([
             'cookies' => $this->cookieJar,
             'timeout' => 30,
             'connect_timeout' => 15,
-            'verify' => false, // NSE SSL certs sometimes have chain quirks on Windows
+            // Keep certificate validation enabled. Set NSE_CA_BUNDLE only when this
+            // runtime needs an explicit PEM bundle; otherwise Guzzle uses PHP's CA store.
+            'verify' => config('services.nse.ca_bundle') ?: true,
         ]);
     }
 
@@ -166,6 +169,12 @@ class NseScraperService
                     $json = json_decode($body, true);
                     if (json_last_error() === JSON_ERROR_NONE) {
                         $rows = $json['data'] ?? [];
+
+                        if (! is_array($rows) || $rows === []) {
+                            Log::warning("NSE Volume Gainers returned no usable rows on attempt {$attempt}.");
+
+                            continue;
+                        }
 
                         return [
                             'success' => true,

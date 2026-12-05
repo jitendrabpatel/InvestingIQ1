@@ -8,6 +8,7 @@ use App\Models\Stock;
 use App\Services\FeatureAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -42,6 +43,7 @@ class DateMatrixController extends Controller
 
         // 1. Get the list of distinct available trading dates based on the active tab
         $availableDates = $this->getAvailableDates($tab, $days);
+        $recordsByDate = $this->loadMatrixRecords($tab, $availableDates, $search, $category);
 
         // 2. Build the matrix data for the selected dates
         $matrixData = [];
@@ -50,7 +52,15 @@ class DateMatrixController extends Controller
         $maxRows = 0;
 
         foreach ($availableDates as $dateStr) {
-            $columnItems = $this->getColumnItemsForDate($tab, $dateStr, $sort, $search, $category);
+            $columnItems = $this->getColumnItemsForDate(
+                $tab,
+                $dateStr,
+                $sort,
+                $search,
+                $category,
+                $recordsByDate['highs'][$dateStr] ?? collect(),
+                $recordsByDate['volumes'][$dateStr] ?? collect(),
+            );
             $matrixData[$dateStr] = $columnItems;
 
             if (count($columnItems) > $maxRows) {
@@ -154,11 +164,20 @@ class DateMatrixController extends Controller
         $category = $validated['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
         $availableDates = $this->getAvailableDates($tab, $days);
+        $recordsByDate = $this->loadMatrixRecords($tab, $availableDates, '', $category);
         $matrixData = [];
         $maxRows = 0;
 
         foreach ($availableDates as $dateStr) {
-            $columnItems = $this->getColumnItemsForDate($tab, $dateStr, $sort, '', $category);
+            $columnItems = $this->getColumnItemsForDate(
+                $tab,
+                $dateStr,
+                $sort,
+                '',
+                $category,
+                $recordsByDate['highs'][$dateStr] ?? collect(),
+                $recordsByDate['volumes'][$dateStr] ?? collect(),
+            );
             $matrixData[$dateStr] = $columnItems;
             if (count($columnItems) > $maxRows) {
                 $maxRows = count($columnItems);
@@ -216,6 +235,78 @@ class DateMatrixController extends Controller
     }
 
     /**
+     * Load selected dates in a small fixed number of queries instead of querying each day separately.
+     *
+     * @param  list<string>  $dates
+     * @return array{highs: array<string, Collection>, volumes: array<string, Collection>}
+     */
+    private function loadMatrixRecords(string $tab, array $dates, string $search, string $category): array
+    {
+        if ($dates === []) {
+            return ['highs' => [], 'volumes' => []];
+        }
+
+        $includeHighDetails = $tab !== 'vg';
+        $includeVolumeDetails = $tab !== '52wh';
+        $filterSearchInQuery = in_array($tab, ['52wh', 'vg'], true) && $search !== '';
+        $dateFrom = min($dates);
+        $dateUntil = Carbon::parse(max($dates))->addDay()->toDateString();
+
+        $highs = collect();
+        if ($includeHighDetails || $tab === 'vg') {
+            $highQuery = Daily52wHigh::query()
+                ->where('trade_date', '>=', $dateFrom)
+                ->where('trade_date', '<', $dateUntil);
+            if ($includeHighDetails) {
+                $highQuery->with('stock.marketIndices');
+            } else {
+                $highQuery->select(['stock_id', 'trade_date']);
+            }
+            if ($category !== 'ALL') {
+                $highQuery->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
+            }
+            if ($filterSearchInQuery) {
+                $highQuery->whereHas('stock', function ($stockQuery) use ($search): void {
+                    $stockQuery->where('symbol', 'like', "%{$search}%")
+                        ->orWhere('company_name', 'like', "%{$search}%");
+                });
+            }
+            $highs = $highQuery->get();
+        }
+
+        $volumes = collect();
+        if ($includeVolumeDetails || $tab === '52wh') {
+            $volumeQuery = DailyVolumeGainer::query()
+                ->where('trade_date', '>=', $dateFrom)
+                ->where('trade_date', '<', $dateUntil);
+            if ($includeVolumeDetails) {
+                $volumeQuery->with('stock.marketIndices');
+            } else {
+                $volumeQuery->select(['stock_id', 'trade_date']);
+            }
+            if ($includeVolumeDetails && $category !== 'ALL') {
+                $volumeQuery->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
+            }
+            if ($includeVolumeDetails && $filterSearchInQuery) {
+                $volumeQuery->whereHas('stock', function ($stockQuery) use ($search): void {
+                    $stockQuery->where('symbol', 'like', "%{$search}%")
+                        ->orWhere('company_name', 'like', "%{$search}%");
+                });
+            }
+            $volumes = $volumeQuery->get();
+        }
+
+        $groupByDate = static fn (Collection $records): array => $records
+            ->groupBy(static fn (object $record): string => $record->trade_date->toDateString())
+            ->all();
+
+        return [
+            'highs' => $groupByDate($highs),
+            'volumes' => $groupByDate($volumes),
+        ];
+    }
+
+    /**
      * Retrieve and format items for a specific date column.
      */
     private function getColumnItemsForDate(
@@ -223,43 +314,28 @@ class DateMatrixController extends Controller
         string $dateStr,
         string $sort,
         string $search = '',
-        string $category = Stock::DEFAULT_MARKET_CATEGORY
+        string $category = Stock::DEFAULT_MARKET_CATEGORY,
+        ?Collection $highRecords = null,
+        ?Collection $volumeRecords = null,
     ): array {
         if ($tab === '52wh') {
-            return $this->get52whColumn($dateStr, $sort, $search, $category);
+            return $this->get52whColumn($dateStr, $sort, $search, $category, $highRecords ?? collect(), $volumeRecords ?? collect());
         } elseif ($tab === 'vg') {
-            return $this->getVgColumn($dateStr, $sort, $search, $category);
+            return $this->getVgColumn($dateStr, $sort, $search, $category, $highRecords ?? collect(), $volumeRecords ?? collect());
         } else {
-            return $this->getCombinedColumn($dateStr, $sort, $search, $category);
+            return $this->getCombinedColumn($dateStr, $sort, $search, $category, $highRecords ?? collect(), $volumeRecords ?? collect());
         }
     }
 
     /**
      * 52-Week High column items.
      */
-    private function get52whColumn(string $dateStr, string $sort, string $search, string $category): array
+    private function get52whColumn(string $dateStr, string $sort, string $search, string $category, Collection $records, Collection $volumeRecords): array
     {
-        // Get all VG stock IDs on this date for confluence check
-        $vgStockIds = DailyVolumeGainer::whereDate('trade_date', $dateStr)
+        $vgStockIds = $volumeRecords
             ->pluck('stock_id')
             ->flip()
             ->toArray();
-
-        $query = Daily52wHigh::with('stock.marketIndices')
-            ->whereDate('trade_date', $dateStr);
-
-        if ($category !== 'ALL') {
-            $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
-        }
-
-        if ($search !== '') {
-            $query->whereHas('stock', function ($q) use ($search) {
-                $q->where('symbol', 'like', "%{$search}%")
-                    ->orWhere('company_name', 'like', "%{$search}%");
-            });
-        }
-
-        $records = $query->get();
 
         $items = [];
         foreach ($records as $r) {
@@ -314,29 +390,12 @@ class DateMatrixController extends Controller
     /**
      * Volume Gainers column items.
      */
-    private function getVgColumn(string $dateStr, string $sort, string $search, string $category): array
+    private function getVgColumn(string $dateStr, string $sort, string $search, string $category, Collection $highRecords, Collection $records): array
     {
-        // Get all 52W stock IDs on this date for confluence check
-        $high52StockIds = Daily52wHigh::whereDate('trade_date', $dateStr)
+        $high52StockIds = $highRecords
             ->pluck('stock_id')
             ->flip()
             ->toArray();
-
-        $query = DailyVolumeGainer::with('stock.marketIndices')
-            ->whereDate('trade_date', $dateStr);
-
-        if ($category !== 'ALL') {
-            $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
-        }
-
-        if ($search !== '') {
-            $query->whereHas('stock', function ($q) use ($search) {
-                $q->where('symbol', 'like', "%{$search}%")
-                    ->orWhere('company_name', 'like', "%{$search}%");
-            });
-        }
-
-        $records = $query->get();
 
         $items = [];
         foreach ($records as $r) {
@@ -399,20 +458,10 @@ class DateMatrixController extends Controller
     /**
      * Combined Confluence column items (Stocks present on BOTH lists).
      */
-    private function getCombinedColumn(string $dateStr, string $sort, string $search, string $category): array
+    private function getCombinedColumn(string $dateStr, string $sort, string $search, string $category, Collection $high52Records, Collection $vgRecords): array
     {
-        $high52Query = Daily52wHigh::with('stock.marketIndices')->whereDate('trade_date', $dateStr);
-        $volumeQuery = DailyVolumeGainer::with('stock.marketIndices')->whereDate('trade_date', $dateStr);
-        if ($category !== 'ALL') {
-            $high52Query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
-            $volumeQuery->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($category));
-        }
-
-        $high52Records = $high52Query->get()
-            ->keyBy('stock_id');
-
-        $vgRecords = $volumeQuery->get()
-            ->keyBy('stock_id');
+        $high52Records = $high52Records->keyBy('stock_id');
+        $vgRecords = $vgRecords->keyBy('stock_id');
 
         // Find intersecting stock IDs
         $intersectingStockIds = $high52Records->keys()->intersect($vgRecords->keys());

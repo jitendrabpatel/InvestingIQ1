@@ -218,6 +218,7 @@
         <x-ui.data-table
             label="Volume gainer stock results"
             caption="Stocks with detected trading-volume increases on the selected date"
+            data-mobile-layout="expanded"
             :export-name="'volume-gainers-'.$selectedDate"
         >
                 <thead>

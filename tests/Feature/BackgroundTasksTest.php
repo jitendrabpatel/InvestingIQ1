@@ -52,6 +52,8 @@ class BackgroundTasksTest extends TestCase
 
     public function test_admin_sees_system_health_and_can_prepare_mf_trends_and_retry_failed_jobs(): void
     {
+        config(['services.scheduler.web_fallback' => false]);
+
         $admin = User::factory()->create(['role' => 'admin']);
         DB::table('failed_jobs')->insert([
             'uuid' => 'abc-123', 'connection' => 'database', 'queue' => 'default',

@@ -6,6 +6,7 @@ use App\Models\DailySummary;
 use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
 use App\Services\TradingCalendarService;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -58,6 +59,10 @@ class VolumeGainersController extends Controller
         $selectedDate = in_array($requestedDate, $availableDates, true)
             ? $requestedDate
             : ($fallbackDates[0] ?? $availableDates[0] ?? $latestTradingDay);
+        $dateUntil = Carbon::parse($selectedDate)->addDay()->toDateString();
+        $forTradeDate = static fn (Builder $query): Builder => $query
+            ->where('trade_date', '>=', $selectedDate)
+            ->where('trade_date', '<', $dateUntil);
         $dateWasAdjusted = $requestedDate !== null && $requestedDate !== $selectedDate;
         $category = $filters['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
         $applyStockFilters = static function (Builder $query) use (
@@ -86,7 +91,7 @@ class VolumeGainersController extends Controller
         };
 
         $query = $applyStockFilters(
-            DailyVolumeGainer::with('stock.marketIndices')->whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::with('stock.marketIndices'))
         );
 
         if ($search = trim($request->get('search', ''))) {
@@ -123,22 +128,22 @@ class VolumeGainersController extends Controller
         $gainers = $query->paginate(40)->withQueryString();
 
         $totalGainers = $applyStockFilters(
-            DailyVolumeGainer::whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::query())
         )->count();
         $persistentCount = $applyStockFilters(
-            DailyVolumeGainer::whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::query())
         )->where('confidence', '★★★')->count();
         $repeatingCount = $applyStockFilters(
-            DailyVolumeGainer::whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::query())
         )->where('confidence', '★★')->count();
         $topGainer = $applyStockFilters(
-            DailyVolumeGainer::with('stock.marketIndices')->whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::with('stock.marketIndices'))
         )->orderByDesc('week1_change')->first();
         $totalTurnoverLakhs = $applyStockFilters(
-            DailyVolumeGainer::whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::query())
         )->sum('turnover_lakhs');
         $summaryVg = $category === 'ALL'
-            ? DailySummary::whereDate('trade_date', $selectedDate)->where('category', 'VG')->first()
+            ? $forTradeDate(DailySummary::query())->where('category', 'VG')->first()
             : null;
         $categories = Stock::MARKET_CATEGORIES;
 

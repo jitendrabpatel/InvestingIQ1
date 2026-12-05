@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
@@ -167,7 +168,22 @@ class AdminController extends Controller
      */
     public function exportTransactionsCsv(): StreamedResponse
     {
-        $payments = Payment::with('user')->orderBy('created_at', 'desc')->get();
+        $payments = DB::table('payments')
+            ->leftJoin('users', 'users.id', '=', 'payments.user_id')
+            ->orderByDesc('payments.created_at')
+            ->orderByDesc('payments.id')
+            ->select([
+                'payments.gateway_payment_id',
+                'users.name as user_name',
+                'users.email as user_email',
+                'payments.plan_tier',
+                'payments.billing_cycle',
+                'payments.amount',
+                'payments.payment_method',
+                'payments.status',
+                'payments.created_at',
+            ])
+            ->cursor();
 
         $headers = [
             'Content-Type' => 'text/csv',
@@ -181,14 +197,14 @@ class AdminController extends Controller
             foreach ($payments as $p) {
                 fputcsv($handle, [
                     $p->gateway_payment_id,
-                    $p->user?->name ?: 'N/A',
-                    $p->user?->email ?: 'N/A',
+                    $p->user_name ?: 'N/A',
+                    $p->user_email ?: 'N/A',
                     $p->plan_tier,
                     $p->billing_cycle,
                     $p->amount,
                     $p->payment_method,
                     $p->status,
-                    $p->created_at->format('Y-m-d H:i:s'),
+                    Carbon::parse($p->created_at)->format('Y-m-d H:i:s'),
                 ]);
             }
             fclose($handle);

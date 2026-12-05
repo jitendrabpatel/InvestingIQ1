@@ -31,7 +31,8 @@ class ResearchNarrator
             .'Use ONLY the facts in the JSON you are given. Do not add any number, company fact, product, customer, guidance or event that is not in the facts. '
             .'Never recommend buying, selling, holding or a target price, and never say "investors should". Describe, do not advise. '
             .'Plain Indian English, short sentences, rupee crore as "₹ cr". '
-            .'Reply as JSON: {"summary": "4-6 sentences", "thesis": ["3 to 5 one-sentence points, each grounded in a fact"], "variant": "2-3 sentences on where market expectations (price, P/E, implied growth) differ from the record"}.';
+            .'Treat the P/E-based growth figure as a simplified illustration, not a forecast. '
+            .'Reply as JSON: {"summary": "4-6 sentences", "thesis": ["3 to 5 one-sentence points, each grounded in a fact"], "variant": "2-3 sentences on where market expectations (price, P/E, illustrative growth model) differ from the record"}.';
 
         try {
             $reply = $this->groq->chatJson($system, json_encode($facts, JSON_UNESCAPED_UNICODE), 1400);
@@ -77,6 +78,8 @@ class ResearchNarrator
             'profit_growth_3y_pct' => $m['profit_cagr_3'],
             'debt_to_equity' => $m['debt_equity'],
             'growth_implied_by_pe_pct' => $m['implied_growth'],
+            'growth_model_assumption' => $m['implied_growth'] !== null ? 'Illustration only: P/E = (1 + growth) / (12% cost of equity - growth); not a forecast.' : null,
+            'calculated_fields' => $m['derived_metrics'] ?? [],
             'scores_out_of_10' => $scores,
             'forensic_checks' => array_map(fn ($f) => $f['check'].': '.$f['status'], array_filter($flags, fn ($f) => $f['status'] !== ResearchReportBuilder::AWAITING)),
             'technical_trend' => $tech['verdict'] ?? null,

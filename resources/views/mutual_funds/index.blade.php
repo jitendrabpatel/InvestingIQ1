@@ -219,6 +219,7 @@
                 label="Mutual-fund holding trends"
                 caption="Monthly changes in mutual-fund stock holdings"
                 export-name="mutual-fund-holding-trends"
+                data-mobile-layout="expanded"
             >
                     <thead>
                         <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">

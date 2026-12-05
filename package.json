@@ -3,7 +3,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "prebuild": "node -e \"require('node:fs').rmSync('public/hot', { force: true })\"",
+        "build": "npm run prebuild && vite build",
         "dev": "vite"
     },
     "devDependencies": {

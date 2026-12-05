@@ -76,7 +76,10 @@ class FundFlowBuilder
         }
 
         sort($ratios);
-        $median = $ratios[intdiv(count($ratios), 2)];
+        $middle = intdiv(count($ratios), 2);
+        $median = count($ratios) % 2 === 1
+            ? $ratios[$middle]
+            : ($ratios[$middle - 1] + $ratios[$middle]) / 2;
 
         $snapped = null;
         foreach (self::CORPORATE_ACTION_RATIOS as $ratio) {

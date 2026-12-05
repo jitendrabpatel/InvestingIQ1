@@ -44,21 +44,40 @@ sidebarToggle?.addEventListener('click', () => {
 
 const drawer = document.getElementById('mobile-nav-drawer');
 const drawerPanel = drawer?.querySelector('[data-drawer-panel]');
+let drawerReturnFocus;
+const syncBodyScrollLock = () => {
+    const modalOpen = Boolean(document.querySelector('[data-ui-modal]:not(.hidden)'));
+    const mobileDrawerOpen = Boolean(drawer && !drawer.classList.contains('hidden'));
+    const mobileFilterOpen = window.matchMedia('(max-width: 767px)').matches
+        && Boolean(document.querySelector('[data-filter-toggle][aria-expanded="true"]'));
+    document.body.classList.toggle('overflow-hidden', modalOpen || mobileDrawerOpen || mobileFilterOpen);
+};
+
 const setDrawerOpen = (open) => {
     if (!drawer || !drawerPanel) {
         return;
     }
 
+    if (open && !drawer.classList.contains('hidden')) {
+        return;
+    }
+
+    if (open) {
+        drawerReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     drawer.classList.toggle('hidden', !open);
     drawer.setAttribute('aria-hidden', String(!open));
     drawerPanel.classList.toggle('-translate-x-full', !open);
-    document.body.classList.toggle('overflow-hidden', open);
+    syncBodyScrollLock();
     document.querySelectorAll('[data-drawer-open]').forEach((button) => {
         button.setAttribute('aria-expanded', String(open));
     });
 
     if (open) {
         drawerPanel.querySelector('[data-drawer-close]')?.focus();
+    } else {
+        drawerReturnFocus?.focus();
+        drawerReturnFocus = null;
     }
 };
 
@@ -78,10 +97,12 @@ const closeModal = (modal) => {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
     modal.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('overflow-hidden');
+    syncBodyScrollLock();
     const returnFocus = modalReturnFocus.get(modal);
     returnFocus?.setAttribute('aria-expanded', 'false');
-    returnFocus?.focus();
+    if (returnFocus?.isConnected) {
+        returnFocus.focus();
+    }
     modalReturnFocus.delete(modal);
 };
 
@@ -92,12 +113,11 @@ const openModal = (modal, trigger) => {
     modal.setAttribute('aria-hidden', 'false');
     trigger.setAttribute('aria-expanded', 'true');
     document.body.classList.add('overflow-hidden');
-    const searchInput = modal.querySelector('[data-global-search-input]');
-    if (searchInput) {
-        searchInput.focus();
-    } else {
-        modal.querySelector('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')?.focus();
-    }
+    syncBodyScrollLock();
+    const initialFocus = modal.querySelector('[autofocus]')
+        ?? modal.querySelector('[data-global-search-input]')
+        ?? modal.querySelector('section button:not([disabled]), section [href], section input:not([disabled]):not([type="hidden"]), section select:not([disabled]), section textarea:not([disabled]), section [tabindex]:not([tabindex="-1"])');
+    (initialFocus instanceof HTMLElement ? initialFocus : modal).focus();
 };
 
 // Pages can open any x-ui.modal from their own scripts: window.openUiModal('modal-id', triggerElement).
@@ -308,21 +328,91 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
     const panel = filterDrawer.querySelector('[data-filter-panel]');
     const backdrop = filterDrawer.querySelector('[data-filter-backdrop]');
     const closeButton = filterDrawer.querySelector('[data-filter-close]');
+    const originalPanelParent = panel?.parentElement;
+    const originalPanelNextSibling = panel?.nextSibling;
 
-    const setOpen = (open) => {
-        if (window.matchMedia('(min-width: 768px)').matches) {
+    const moveDrawerToViewport = () => {
+        if (panel && backdrop && panel.parentElement !== document.body) {
+            document.body.append(backdrop, panel);
+        }
+    };
+
+    const restoreDrawerToSection = () => {
+        if (!panel || !backdrop || !originalPanelParent) {
             return;
+        }
+
+        if (panel.parentElement === document.body) {
+            const nextSibling = originalPanelNextSibling?.parentNode === originalPanelParent
+                ? originalPanelNextSibling
+                : null;
+            originalPanelParent.insertBefore(panel, nextSibling);
+        }
+
+        if (backdrop.parentElement === document.body) {
+            originalPanelParent.insertBefore(backdrop, panel);
+        }
+    };
+
+    const setOpen = (open, restoreFocus = true) => {
+        const isMobile = window.matchMedia('(max-width: 767px)').matches;
+        if (!isMobile && open) {
+            return;
+        }
+
+        if (open) {
+            moveDrawerToViewport();
         }
 
         panel?.classList.toggle('hidden', !open);
         backdrop?.classList.toggle('hidden', !open);
         toggle?.setAttribute('aria-expanded', String(open));
-        document.body.classList.toggle('overflow-hidden', open);
+        if (open) {
+            panel?.setAttribute('role', 'dialog');
+            panel?.setAttribute('aria-modal', 'true');
+            closeButton?.focus();
+        } else {
+            panel?.setAttribute('role', 'region');
+            panel?.removeAttribute('aria-modal');
+            restoreDrawerToSection();
+            if (restoreFocus && isMobile && toggle?.isConnected) {
+                toggle.focus();
+            }
+        }
+        syncBodyScrollLock();
     };
 
     toggle?.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
     closeButton?.addEventListener('click', () => setOpen(false));
     backdrop?.addEventListener('click', () => setOpen(false));
+    panel?.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab' || toggle?.getAttribute('aria-expanded') !== 'true') {
+            return;
+        }
+
+        const focusable = Array.from(panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+            .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0);
+        if (focusable.length === 0) {
+            event.preventDefault();
+            panel.focus();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
+    window.matchMedia('(min-width: 768px)').addEventListener('change', (event) => {
+        if (event.matches) {
+            setOpen(false, false);
+        }
+    });
 });
 
 const exportCellText = (cell) => {
@@ -424,14 +514,37 @@ document.addEventListener('keydown', (event) => {
         return;
     }
 
-    if (event.key === 'Escape') {
-        setDrawerOpen(false);
-        document.querySelectorAll('[data-ui-modal]:not(.hidden)').forEach((modal) => {
-            closeModal(modal);
-        });
-        document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
-            filterDrawer.querySelector('[data-filter-close]')?.click();
-        });
+    const openModals = Array.from(document.querySelectorAll('[data-ui-modal]:not(.hidden)'));
+    const activeModal = openModals.at(-1);
+    if (activeModal && event.key === 'Tab') {
+        const focusable = Array.from(activeModal.querySelectorAll('section a[href], section button:not([disabled]), section input:not([disabled]):not([type="hidden"]), section select:not([disabled]), section textarea:not([disabled]), section [tabindex]:not([tabindex="-1"])'))
+            .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0);
+        if (focusable.length === 0) {
+            event.preventDefault();
+            activeModal.focus();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+            event.preventDefault();
+            first.focus();
+        }
+    } else if (event.key === 'Escape') {
+        if (activeModal) {
+            closeModal(activeModal);
+        } else {
+            const openFilter = Array.from(document.querySelectorAll('[data-filter-toggle][aria-expanded="true"]')).at(-1);
+            if (openFilter) {
+                openFilter.closest('[data-filter-drawer]')?.querySelector('[data-filter-close]')?.click();
+            } else {
+                setDrawerOpen(false);
+            }
+        }
     }
 });
 
@@ -674,6 +787,41 @@ document.querySelectorAll('[data-data-table] table').forEach((table) => {
         });
     });
 });
+
+/**
+ * Let phone users scan stock identities first, then reveal one stock's metrics on demand.
+ */
+if (document.documentElement.dataset.phoneTables !== 'scroll') {
+    document.querySelectorAll('[data-data-table] .data-table-region[data-mobile-layout="expanded"] table').forEach((table) => {
+        Array.from(table.tBodies).forEach((body) => {
+            Array.from(body.rows).forEach((row) => {
+                const identityCell = row.cells[0];
+                if (!identityCell || row.hasAttribute('data-empty-state')) {
+                    return;
+                }
+
+                const button = document.createElement('button');
+                const identity = identityCell.textContent.trim().split(/\s+/)[0];
+                button.type = 'button';
+                button.className = 'mobile-stock-row-toggle';
+                button.dataset.mobileRowToggle = '';
+                button.setAttribute('aria-expanded', 'false');
+                button.setAttribute('aria-label', `Show details for ${identity || 'this stock'}`);
+                button.textContent = '+';
+                identityCell.append(button);
+                row.dataset.mobileExpanded = 'false';
+
+                button.addEventListener('click', () => {
+                    const isExpanded = row.dataset.mobileExpanded === 'true';
+                    row.dataset.mobileExpanded = String(!isExpanded);
+                    button.setAttribute('aria-expanded', String(!isExpanded));
+                    button.setAttribute('aria-label', `${isExpanded ? 'Show' : 'Hide'} details for ${identity || 'this stock'}`);
+                    button.textContent = isExpanded ? '+' : '−';
+                });
+            });
+        });
+    });
+}
 
 /**
  * Resizable columns for every data table on tablet and desktop. Drag the right edge of a column heading

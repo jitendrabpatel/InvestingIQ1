@@ -47,23 +47,30 @@
         </div>
     </div>
 
-    @if(($summary['estimated_exits'] ?? 0) > 0 && ($summary['exact_exit_pct'] ?? 100) < 90)
+    @if(($summary['no_data_trades'] ?? 0) > 0)
         <div role="note" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
-            <strong>{{ number_format($summary['estimated_exits']) }} exits used a last-known price</strong> because the stock had no closing price on its exit session. Treat these results with caution.
+            <strong>{{ number_format($summary['no_data_trades']) }} trades had no quote on the scheduled exit session</strong> and are excluded from performance metrics. Only same-session prices count as exits.
+        </div>
+    @endif
+    @if(($summary['estimated_exits'] ?? 0) > 0)
+        <div role="note" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+            This saved run contains {{ number_format($summary['estimated_exits']) }} legacy exits priced using an earlier quote. Those historical results include stale-price estimates and should not be compared directly with new runs.
         </div>
     @endif
 
+    <p class="text-xs text-slate-500 dark:text-slate-400">Gross simulated results: transaction costs, taxes, slippage, and corporate-action adjustments are not included. Return on capital is total closed-trade P&amp;L divided by the sum of entry capital across those trades; it is not a portfolio or annualized return.</p>
+
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <x-ui.kpi-card label="Net P&L" :value="$money($summary['total_pnl'])" :trend="$trend($summary['total_pnl'])" />
-        <x-ui.kpi-card label="Return on capital" :value="$signed($summary['roi_pct'], '%')" :trend="$trend($summary['roi_pct'])" description="On capital deployed" />
+        <x-ui.kpi-card label="Gross P&L" :value="$money($summary['total_pnl'])" :trend="$trend($summary['total_pnl'])" />
+        <x-ui.kpi-card label="Gross trade return" :value="$signed($summary['roi_pct'], '%')" :trend="$trend($summary['roi_pct'])" description="P&amp;L ÷ summed entry capital" />
         <x-ui.kpi-card label="Win rate" :value="$summary['win_rate'].'%'" :description="$summary['wins'].' wins · '.$summary['losses'].' losses'" />
-        <x-ui.kpi-card label="Profit factor" :value="$summary['profit_factor']" description="Gross profit ÷ gross loss" />
-        <x-ui.kpi-card label="Max drawdown" :value="$money($summary['max_drawdown_amount'])" trend="negative" description="Sum of all trades" />
+        <x-ui.kpi-card label="Profit factor" :value="($summary['profit_factor_capped'] ?? false) ? '≥'.$summary['profit_factor'] : $summary['profit_factor']" :description="($summary['profit_factor_capped'] ?? false) ? 'No losing trades; display capped at 99.9' : 'Gross profit ÷ gross loss'" />
+        <x-ui.kpi-card label="Max drawdown" :value="$money($summary['max_drawdown_amount'])" trend="negative" description="Realized P&amp;L drawdown (₹)" />
         <x-ui.kpi-card label="Trades" :value="number_format($summary['closed_trades'])" :description="number_format($summary['open_trades']).' open · '.number_format($summary['no_data_trades']).' no price'" />
     </div>
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <x-ui.chart-container class="lg:col-span-2" title="Cumulative P&L" description="Realised profit and loss by exit date, summed across every trade." label="Line chart of cumulative profit and loss" height="h-64"
+        <x-ui.chart-container class="lg:col-span-2" title="Cumulative P&L" description="Gross realized profit and loss by exit date; transaction costs are excluded." label="Line chart of cumulative profit and loss" height="h-64"
             :chart="['type' => 'line', 'data' => ['labels' => array_column($result['equity_curve'], 0), 'datasets' => [['label' => 'Cumulative P&L (₹)', 'data' => array_column($result['equity_curve'], 1), 'borderColor' => '#6366f1', 'backgroundColor' => '#6366f1', 'pointRadius' => 0, 'borderWidth' => 2, 'tension' => 0.25]]], 'options' => ['plugins' => ['legend' => ['display' => false]]]]" />
         <x-ui.chart-container title="How trades ended" description="Share of closed trades by exit reason." label="Doughnut chart of exit reasons" height="h-64"
             :chart="['type' => 'doughnut', 'data' => ['labels' => array_keys($result['exit_reasons']), 'datasets' => [['data' => array_values($result['exit_reasons']), 'backgroundColor' => ['#6366f1', '#e11d48', '#10b981', '#f59e0b', '#06b6d4']]]]]" />
@@ -78,7 +85,7 @@
         <section class="glass-panel rounded-2xl p-5" aria-label="Optimizer results">
             <h2 class="text-sm font-bold text-slate-900 dark:text-white">Optimizer ranking</h2>
             <p class="mb-3 mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {{ count($sweep) }} combinations ranked by reward score (return × profit factor × win-rate edge). The best one is shown above.
+                {{ count($sweep) }} combinations ranked by a custom heuristic (gross trade return × profit factor × win-rate edge). It is not a risk-adjusted return measure. The best one is shown above.
                 A winner here is a hypothesis, not a promise: tuning many settings on one period can overfit.
             </p>
             <x-ui.data-table :own-data="true" label="Optimizer combinations" export-name="simulation-optimizer-{{ $run->id }}">
@@ -87,10 +94,10 @@
                         <th class="px-4 py-3">Hold</th>
                         <th class="px-4 py-3 text-right">Stop-loss</th>
                         <th class="px-4 py-3 text-right">Target</th>
-                        <th class="px-4 py-3 text-right">ROI</th>
+                        <th class="px-4 py-3 text-right">Gross return</th>
                         <th class="px-4 py-3 text-right">Win rate</th>
                         <th class="px-4 py-3 text-right">Profit factor</th>
-                        <th class="px-4 py-3 text-right">Max drawdown</th>
+                        <th class="px-4 py-3 text-right">P&amp;L drawdown (₹)</th>
                         <th class="px-4 py-3 text-right">Score</th>
                         <th class="px-4 py-3 text-center">Use</th>
                     </tr>
@@ -102,10 +109,10 @@
                             <td class="px-4 py-3 font-bold" data-label="Hold">{{ $row['hold'] }} sessions @if($isBest)<span class="ml-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">BEST</span>@endif</td>
                             <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Stop-loss">{{ $row['stop_loss'] !== null ? $row['stop_loss'].'%' : '—' }}</td>
                             <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Target">{{ $row['target'] !== null ? $row['target'].'%' : '—' }}</td>
-                            <td class="px-4 py-3 text-right font-mono tabular-nums {{ $row['summary']['roi_pct'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}" data-label="ROI">{{ $signed($row['summary']['roi_pct'], '%') }}</td>
+                            <td class="px-4 py-3 text-right font-mono tabular-nums {{ $row['summary']['roi_pct'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}" data-label="Gross return">{{ $signed($row['summary']['roi_pct'], '%') }}</td>
                             <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Win rate">{{ $row['summary']['win_rate'] }}%</td>
-                            <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Profit factor">{{ $row['summary']['profit_factor'] }}</td>
-                            <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Max drawdown">{{ $money($row['summary']['max_drawdown_amount']) }}</td>
+                            <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Profit factor">{{ ($row['summary']['profit_factor_capped'] ?? false) ? '≥'.$row['summary']['profit_factor'] : $row['summary']['profit_factor'] }}</td>
+                            <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="P&amp;L drawdown">{{ $money($row['summary']['max_drawdown_amount']) }}</td>
                             <td class="px-4 py-3 text-right font-mono font-bold tabular-nums" data-label="Score">{{ $row['summary']['reward_score'] }}</td>
                             <td class="px-4 py-3 text-center" data-label="Use">
                                 <a class="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-300"
@@ -124,7 +131,7 @@
             {{ number_format($result['signal_count']) }} signals traded.
             @if($result['trades_truncated']) Showing the first {{ number_format(count($result['trades'])) }}; statistics above cover all of them. @endif
         </p>
-        <x-ui.data-table :own-data="true" label="Simulated trades" export-name="simulation-run-{{ $run->id }}-trades">
+            <x-ui.data-table :own-data="true" label="Simulated trades" export-name="simulation-run-{{ $run->id }}-trades" data-mobile-layout="expanded">
             <thead>
                 <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
                     <th class="px-4 py-3">Symbol</th>

@@ -214,7 +214,7 @@
 
     <!-- Candidates -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
-        <x-ui.data-table label="{{ $showPlans ? 'Trade candidates' : 'Breakout screener' }}" export-name="trading-engine-{{ $showPlans ? 'trade-candidates' : 'breakout-screener' }}">
+        <x-ui.data-table label="{{ $showPlans ? 'Trade candidates' : 'Breakout screener' }}" export-name="trading-engine-{{ $showPlans ? 'trade-candidates' : 'breakout-screener' }}" data-mobile-layout="expanded">
             <thead>
                 <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                     @if($showPlans)

@@ -146,13 +146,12 @@
     </div>
 
     @php
-        $strategiesNeedingPrices = collect($strategyResults)->filter(fn ($strat) => $strat['closed_trades'] > 0 && $strat['exact_exit_pct'] < 75);
+        $strategiesNeedingPrices = collect($strategyResults)->filter(fn ($strat) => $strat['no_data_trades'] > 0);
     @endphp
     @if($strategiesNeedingPrices->isNotEmpty())
         <div role="note" class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
             <strong>Price data is incomplete for {{ $strategiesNeedingPrices->count() }} strategies.</strong>
-            Daily prices exist only for stocks that appeared on the 52-week-high or volume-gainer lists. When a stock has no quote on its exit session, the exit uses its
-            <em>last known</em> price (marked ≈), which tends to flatter results because stocks usually leave those lists after falling. Trades with no price after entry show <strong>NO PRICE</strong>.
+            Daily prices exist only for stocks that appeared on the 52-week-high or volume-gainer lists. A trade without a quote on its scheduled exit session is marked <strong>NO PRICE</strong> and excluded from performance metrics; no stale quote is substituted. Results are gross and exclude transaction costs, taxes, slippage, and corporate-action adjustments.
             Run <code class="rounded bg-white/60 px-1 py-0.5 font-mono dark:bg-slate-900/60">php artisan nse:backfill-bhavcopy</code> to load real daily closes and make every exit exact.
         </div>
     @endif
@@ -178,18 +177,18 @@
                     {{ $champion['badge'] }} ranked highest in this sample
                 </h2>
                 <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Based on <strong>{{ number_format($champion['closed_trades']) }} closed trades with observed prices</strong>, this strategy returned <strong>{{ $champion['roi_pct'] }}%</strong> with a <strong>{{ $champion['win_rate'] }}% win rate</strong> and <strong>{{ $champion['profit_factor'] }}x profit factor</strong> in the selected sample.
+                    Based on <strong>{{ number_format($champion['closed_trades']) }} exact-price exits</strong>, this strategy had a gross trade return of <strong>{{ $champion['roi_pct'] }}%</strong> with a <strong>{{ $champion['win_rate'] }}% win rate</strong> and a <strong>{{ ($champion['profit_factor_capped'] ?? false) ? '≥' : '' }}{{ $champion['profit_factor'] }}x profit factor</strong> in the selected sample.
                 </p>
             </div>
 
             <!-- Key Champion Metrics -->
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full md:w-auto flex-shrink-0">
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 text-center shadow-sm">
-                    <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Net P&L</div>
+                    <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Gross P&amp;L</div>
                     <div class="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
                         ₹{{ number_format($champion['total_pnl'], 0) }}
                     </div>
-                    <div class="text-[10px] text-slate-500 mt-0.5">+{{ $champion['roi_pct'] }}% ROI</div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">{{ $champion['roi_pct'] }}% gross trade return</div>
                 </div>
 
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 text-center shadow-sm">
@@ -203,7 +202,7 @@
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 text-center shadow-sm col-span-2 sm:col-span-1">
                     <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Profit Factor</div>
                     <div class="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">
-                        {{ $champion['profit_factor'] }}x
+                        {{ ($champion['profit_factor_capped'] ?? false) ? '≥' : '' }}{{ $champion['profit_factor'] }}x
                     </div>
                     <div class="text-[10px] text-slate-500 mt-0.5">Score: {{ $champion['reward_score'] }}</div>
                 </div>
@@ -265,7 +264,7 @@
                             <div class="text-sm font-extrabold {{ $strat['total_pnl'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
                                 ₹{{ number_format($strat['total_pnl'], 0) }}
                             </div>
-                            <span class="text-[10px] font-medium text-slate-500">ROI: {{ $strat['roi_pct'] }}%</span>
+                            <span class="text-[10px] font-medium text-slate-500">Gross return: {{ $strat['roi_pct'] }}%</span>
                         </div>
 
                         <div>
@@ -273,7 +272,7 @@
                             <div class="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
                                 {{ $strat['win_rate'] }}%
                             </div>
-                            <span class="text-[10px] font-medium text-slate-500">PF: {{ $strat['profit_factor'] }}x</span>
+                            <span class="text-[10px] font-medium text-slate-500">PF: {{ ($strat['profit_factor_capped'] ?? false) ? '≥' : '' }}{{ $strat['profit_factor'] }}x</span>
                         </div>
 
                         <div>
@@ -290,12 +289,6 @@
                                 <span class="block text-[10px] font-medium text-slate-400">
                                     {{ number_format($strat['open_trades']) }} open · {{ number_format($strat['no_data_trades']) }} no price
                                 </span>
-                                @if($strat['estimated_exits'] > 0)
-                                    <span class="block text-[10px] font-medium text-amber-600 dark:text-amber-400"
-                                          title="These exits used the stock's last known price because it had no quote on the exit session.">
-                                        {{ number_format($strat['estimated_exits']) }} estimated exits
-                                    </span>
-                                @endif
                             </div>
                         </div>
                     </div>
@@ -367,7 +360,7 @@
         </div>
 
         <!-- Trade Table -->
-        <x-ui.data-table :own-data="true" label="Simulated trades" export-name="strategy-simulation-simulated-trades">
+        <x-ui.data-table :own-data="true" label="Simulated trades" export-name="strategy-simulation-simulated-trades" data-mobile-layout="expanded">
                 <thead class="bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px] font-bold">
                     <tr>
                         <th class="px-4 py-3">Symbol</th>
@@ -544,7 +537,7 @@
                 <select name="strategy_key" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white">
                     @foreach($strategyResults as $k => $s)
                         <option value="{{ $k }}" {{ $k === $activeStratKey ? 'selected' : '' }}>
-                            {{ $s['name'] }} (ROI: +{{ $s['roi_pct'] }}%, Win Rate: {{ $s['win_rate'] }}%)
+                            {{ $s['name'] }} (gross trade return: {{ $s['roi_pct'] }}%, Win Rate: {{ $s['win_rate'] }}%)
                         </option>
                     @endforeach
                 </select>

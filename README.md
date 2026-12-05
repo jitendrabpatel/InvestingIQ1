@@ -75,7 +75,7 @@ Import downloaded daily 52-week-high and volume-gainer archives from `storage/ap
 php artisan archives:import-json
 ```
 
-The dashboard, volume-gainer views, date matrix, trading candidates, risk calculator, and journal use the imported archive-backed records. Strategy simulations use archived LTP observations, preferring OHLCV bars when available; missing exit-date prices remain open instead of being estimated. Candidate risk levels use an editable 5% reference stop and are not technical recommendations. These archived prices are not live quotes.
+The dashboard, volume-gainer views, date matrix, trading candidates, risk calculator, and journal use the imported archive-backed records. Strategy simulations use archived LTP observations, preferring OHLCV bars when available. Trades without an exact quote on the scheduled exit session are marked `NO_DATA` and excluded from performance metrics. Simulation returns are gross and exclude transaction costs, taxes, slippage, and corporate-action adjustments. Candidate risk levels use an editable 5% reference stop and are not technical recommendations. These archived prices are not live quotes.
 
 The MF matrix summarizes historical portfolio-weight changes; it is not a real-time feed or investment recommendation.
 

@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
  * Outcomes:
  *  - CLOSED:  an exit price was determined.
  *  - OPEN:    the holding period has not yet elapsed in the available data.
- *  - NO_DATA: the holding period elapsed but the stock has no price after entry.
+ *  - NO_DATA: the scheduled exit session has no quote, so there is no observed exit price.
  */
 class StrategyTradeSimulator
 {
@@ -100,7 +100,7 @@ class StrategyTradeSimulator
             return $this->open('Time Horizon');
         }
 
-        return $this->closeAtOrBefore($stockId, $entryIdx, $exitIdx, 'Time Horizon');
+        return $this->closeAtExitSession($stockId, $exitIdx, 'Time Horizon');
     }
 
     /**
@@ -203,7 +203,7 @@ class StrategyTradeSimulator
             return $this->open($horizonReason);
         }
 
-        return $this->closeAtOrBefore($stockId, $entryIdx, $horizonIdx, $horizonReason);
+        return $this->closeAtExitSession($stockId, $horizonIdx, $horizonReason);
     }
 
     private function percentLabel(?float $fraction): string
@@ -212,23 +212,21 @@ class StrategyTradeSimulator
     }
 
     /**
-     * Close on the scheduled session using its price, or the stock's last
-     * known price after entry when that session has no quote.
+     * Close only on the scheduled session when that exact session has a quote.
      *
      * @return array{status: string, exit_date: ?string, exit_price: ?float, exit_reason: string, price_date: ?string, price_basis: ?string}
      */
-    private function closeAtOrBefore(int $stockId, int $entryIdx, int $exitIdx, string $reason): array
+    private function closeAtExitSession(int $stockId, int $exitIdx, string $reason): array
     {
-        for ($idx = $exitIdx; $idx > $entryIdx; $idx--) {
-            $price = $this->prices["{$stockId}_{$this->sessions[$idx]}"] ?? null;
-            if ($price !== null && $price > 0) {
-                return $this->closed($this->sessions[$exitIdx], $price, $reason, $this->sessions[$idx]);
-            }
+        $exitDate = $this->sessions[$exitIdx];
+        $price = $this->prices["{$stockId}_{$exitDate}"] ?? null;
+        if ($price !== null && $price > 0) {
+            return $this->closed($exitDate, $price, $reason, $exitDate);
         }
 
         return [
             'status' => 'NO_DATA',
-            'exit_date' => $this->sessions[$exitIdx],
+            'exit_date' => $exitDate,
             'exit_price' => null,
             'exit_reason' => $reason,
             'price_date' => null,

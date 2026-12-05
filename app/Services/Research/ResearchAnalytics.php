@@ -173,11 +173,12 @@ class ResearchAnalytics
     }
 
     /**
-     * Perpetual earnings growth the current P/E implies at a given cost of equity (Gordon model).
+     * Illustrative growth rate under P/E = (1 + growth) / (cost of equity - growth).
+     * This simplified model is not a forecast and is only valid for a positive P/E and cost of equity.
      */
     public static function impliedGrowth(?float $pe, float $costOfEquity = 0.12): ?float
     {
-        if ($pe === null || $pe <= 0) {
+        if ($pe === null || $pe <= 0 || $costOfEquity <= 0 || $costOfEquity >= 1) {
             return null;
         }
 

@@ -112,6 +112,11 @@ class User extends Authenticatable implements PasskeyUser
         return $this->hasMany(Portfolio::class);
     }
 
+    public function tradeJournals(): HasMany
+    {
+        return $this->hasMany(TradeJournal::class);
+    }
+
     public function portfolioAssetPrices(): HasMany
     {
         return $this->hasMany(PortfolioAssetPrice::class);

@@ -7,6 +7,7 @@ use App\Models\DailySummary;
 use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
 use App\Services\TradingCalendarService;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -59,6 +60,10 @@ class DashboardController extends Controller
         $selectedDate = in_array($requestedDate, $availableDates, true)
             ? $requestedDate
             : ($fallbackDates[0] ?? $availableDates[0] ?? $latestTradingDay);
+        $dateUntil = Carbon::parse($selectedDate)->addDay()->toDateString();
+        $forTradeDate = static fn (Builder $query): Builder => $query
+            ->where('trade_date', '>=', $selectedDate)
+            ->where('trade_date', '<', $dateUntil);
         $dateWasAdjusted = $requestedDate !== null && $requestedDate !== $selectedDate;
         $category = $filters['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
         $applyStockFilters = static function (Builder $query) use (
@@ -87,14 +92,14 @@ class DashboardController extends Controller
         };
 
         $summary52wh = $category === 'ALL'
-            ? DailySummary::whereDate('trade_date', $selectedDate)->where('category', '52WH')->first()
+            ? $forTradeDate(DailySummary::query())->where('category', '52WH')->first()
             : null;
         $summaryVg = $category === 'ALL'
-            ? DailySummary::whereDate('trade_date', $selectedDate)->where('category', 'VG')->first()
+            ? $forTradeDate(DailySummary::query())->where('category', 'VG')->first()
             : null;
 
         $query = $applyStockFilters(
-            Daily52wHigh::with('stock.marketIndices')->whereDate('trade_date', $selectedDate)
+            $forTradeDate(Daily52wHigh::with('stock.marketIndices'))
         );
 
         if ($search = trim($request->get('search', ''))) {
@@ -129,21 +134,21 @@ class DashboardController extends Controller
 
         $records = $query->paginate(40)->withQueryString();
         $topStreaks = $applyStockFilters(
-            Daily52wHigh::with('stock.marketIndices')->whereDate('trade_date', $selectedDate)
+            $forTradeDate(Daily52wHigh::with('stock.marketIndices'))
         )->orderByDesc('consecutive_days')->limit(5)->get();
         $topGainers = $applyStockFilters(
-            Daily52wHigh::with('stock.marketIndices')->whereDate('trade_date', $selectedDate)
+            $forTradeDate(Daily52wHigh::with('stock.marketIndices'))
         )->orderByDesc('p_change')->limit(5)->get();
 
         $total52whCount = $applyStockFilters(
-            Daily52wHigh::whereDate('trade_date', $selectedDate)
+            $forTradeDate(Daily52wHigh::query())
         )->count();
         $new52whCount = $applyStockFilters(
-            Daily52wHigh::whereDate('trade_date', $selectedDate)
+            $forTradeDate(Daily52wHigh::query())
         )->where('is_new', true)->count();
         $continuingCount = $total52whCount - $new52whCount;
         $totalVgCount = $applyStockFilters(
-            DailyVolumeGainer::whereDate('trade_date', $selectedDate)
+            $forTradeDate(DailyVolumeGainer::query())
         )->count();
         $categories = Stock::MARKET_CATEGORIES;
 

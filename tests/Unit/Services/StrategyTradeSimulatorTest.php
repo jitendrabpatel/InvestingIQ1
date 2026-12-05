@@ -53,18 +53,18 @@ class StrategyTradeSimulatorTest extends TestCase
         $this->assertSame('exact', $outcome['price_basis']);
     }
 
-    public function test_missing_exit_quote_falls_back_to_last_known_price_and_is_flagged(): void
+    public function test_missing_exit_quote_is_not_replaced_with_a_stale_price(): void
     {
         $dataDates = ['2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10', '2026-09-11', '2026-09-14'];
         $simulator = $this->simulator($dataDates, ['2026-09-07' => 100.0, '2026-09-10' => 105.0]);
 
         $outcome = $simulator->simulate(1, '2026-09-07', 100.0, 'fixed', 5);
 
-        $this->assertSame('CLOSED', $outcome['status']);
+        $this->assertSame('NO_DATA', $outcome['status']);
         $this->assertSame('2026-09-14', $outcome['exit_date']);
-        $this->assertSame(105.0, $outcome['exit_price']);
-        $this->assertSame('last_known', $outcome['price_basis']);
-        $this->assertSame('2026-09-10', $outcome['price_date']);
+        $this->assertNull($outcome['exit_price']);
+        $this->assertNull($outcome['price_basis']);
+        $this->assertNull($outcome['price_date']);
     }
 
     public function test_elapsed_holding_period_without_any_price_is_no_data_not_open(): void

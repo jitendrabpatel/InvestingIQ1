@@ -11,11 +11,11 @@ class SimulationStatistics
     /**
      * @param  list<array{exit_date: string, pnl: float, pnl_pct: float, invested: float, estimated: bool}>  $closedOutcomes
      * @param  list<array{status: string}>  $trades  Every simulated trade, any status.
-     * @return array<string, int|float>
+     * @return array<string, int|float|bool>
      */
     public function summarize(array $closedOutcomes, array $trades): array
     {
-        // Replay in exit-date order so drawdown follows the real equity curve.
+        // Replay in exit-date order so cumulative realized-P&L drawdown is chronological.
         usort($closedOutcomes, static fn (array $left, array $right): int => strcmp($left['exit_date'], $right['exit_date']));
 
         $totalPnl = $totalInvested = 0.0;
@@ -70,6 +70,7 @@ class SimulationStatistics
             'gross_profit' => round($grossProfit, 2),
             'gross_loss' => round($grossLoss, 2),
             'profit_factor' => $profitFactor,
+            'profit_factor_capped' => $grossLoss === 0.0 && $grossProfit > 0.0,
             'roi_pct' => $roiPct,
             'avg_trade_pnl' => $closedTrades > 0 ? round($totalPnl / $closedTrades, 2) : 0,
             'avg_gain_pct' => $avgGainPct,
@@ -78,7 +79,7 @@ class SimulationStatistics
             'max_win_pct' => round($maxWinPct, 2),
             'max_loss_pct' => round($maxLossPct, 2),
             'max_drawdown_amount' => round($maxDrawdown, 2),
-            // Composite reward = ROI% x profit factor x (win rate / 50).
+            // Custom composite score = gross trade return x profit factor x (win rate / 50).
             'reward_score' => round($roiPct * max(0.1, $profitFactor) * ($winRate / 50), 2),
         ];
     }

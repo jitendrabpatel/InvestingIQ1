@@ -7,7 +7,9 @@ use App\Models\DailyVolumeGainer;
 use App\Models\MarketIndex;
 use App\Models\Stock;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MarketCategoryScreensTest extends TestCase
@@ -45,6 +47,30 @@ class MarketCategoryScreensTest extends TestCase
         // The user's own lists show every board by default, so SME stocks are never silently hidden.
         $this->get(route('portfolio.index'))->assertViewHas('marketCategory', 'ALL');
         $this->get(route('watchlists.index'))->assertViewHas('marketCategory', 'ALL');
+    }
+
+    public function test_stock_list_tables_opt_into_expanded_mobile_cards(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $watchlist = $user->watchlists()->create(['name' => 'Mobile layout']);
+        $watchlist->stocks()->attach(Stock::create(['symbol' => 'MOBILECARD'])->id);
+        $this->actingAs($user);
+
+        $routes = [
+            'dashboard',
+            'volume-gainers.index',
+            'watchlists.index',
+            're-emergence.index',
+            'trading-engine.candidates',
+            'trading-engine.avoid',
+            'trading-engine.patterns',
+        ];
+
+        foreach ($routes as $routeName) {
+            $this->get(route($routeName))
+                ->assertOk()
+                ->assertSee('data-mobile-layout="expanded"', false);
+        }
     }
 
     public function test_dashboard_volume_gainers_and_date_matrix_only_show_main_board_by_default(): void
@@ -107,6 +133,33 @@ class MarketCategoryScreensTest extends TestCase
             ->assertSee('MAINBOARD')
             ->assertSee('INDEXETF')
             ->assertViewHas('category', 'ALL');
+    }
+
+    public function test_date_matrix_loads_a_fixed_number_of_queries_for_seven_dates(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $stock = Stock::create(['symbol' => 'MATRIXPERF', 'company_name' => 'Matrix Performance Ltd', 'series' => 'EQ']);
+        $dates = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24'];
+        foreach ($dates as $date) {
+            Daily52wHigh::create([
+                'stock_id' => $stock->id,
+                'trade_date' => $date,
+                'ltp' => 100,
+                'p_change' => 1,
+            ]);
+        }
+
+        $queryCount = 0;
+        DB::listen(function (QueryExecuted $query) use (&$queryCount): void {
+            $queryCount++;
+        });
+
+        $this->actingAs($admin)
+            ->get(route('date-matrix.index', ['tab' => '52wh', 'days' => 7]))
+            ->assertOk()
+            ->assertViewHas('availableDates', fn (array $availableDates): bool => count($availableDates) === 7);
+
+        $this->assertLessThanOrEqual(15, $queryCount, 'Date Matrix should batch daily records instead of issuing queries for each date.');
     }
 
     public function test_dashboard_displays_official_index_membership_hints(): void
