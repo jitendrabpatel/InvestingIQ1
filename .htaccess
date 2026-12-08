@@ -1,0 +1,12 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Serve everything from the public/ folder (shared hosting: repo lives in public_html)
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Block direct access to sensitive files if mod_rewrite is unavailable
+<FilesMatch "^\.env|composer\.(json|lock)|artisan|package(-lock)?\.json$">
+    Require all denied
+</FilesMatch>
