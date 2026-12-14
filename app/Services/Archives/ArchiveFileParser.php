@@ -32,15 +32,15 @@ class ArchiveFileParser
 
     private const VOLUME_COLUMNS = [
         'symbol' => 'symbol', 'series' => 'series',
-        'companyname' => 'companyName', 'comapnyname' => 'companyName', 'company' => 'companyName', 'security' => 'companyName', 'name' => 'companyName',
-        'volume' => 'volume', 'volumeshares' => 'volume', 'tradedvolume' => 'volume', 'todaysvolume' => 'volume',
-        'week1avgvolume' => 'week1AvgVolume', '1weekavgvolume' => 'week1AvgVolume', '1weekaveragevolume' => 'week1AvgVolume', '1wavgvolume' => 'week1AvgVolume',
-        'week1volchange' => 'week1volChange', '1weekchange' => 'week1volChange', '1weekchangenooftimes' => 'week1volChange', '1weekvolchange' => 'week1volChange', '1wchange' => 'week1volChange',
-        'week2avgvolume' => 'week2AvgVolume', '2weeksavgvolume' => 'week2AvgVolume', '2weekavgvolume' => 'week2AvgVolume', '2weeksaveragevolume' => 'week2AvgVolume',
-        'week2volchange' => 'week2volChange', '2weekschange' => 'week2volChange', '2weekschangenooftimes' => 'week2volChange', '2weekchange' => 'week2volChange',
-        'ltp' => 'ltp', 'lastprice' => 'ltp', 'close' => 'ltp',
-        'pchange' => 'pChange', '%chng' => 'pChange', '%change' => 'pChange', 'pchng' => 'pChange', 'percentchange' => 'pChange',
-        'turnover' => 'turnover', 'turnoverlakhs' => 'turnover', 'turnoverlacs' => 'turnover', 'turnovercr' => 'turnoverCrore', 'turnovercrores' => 'turnoverCrore',
+        'companyname' => 'companyName', 'comapnyname' => 'companyName', 'company' => 'companyName', 'security' => 'companyName', 'securityname' => 'companyName', 'name' => 'companyName',
+        'volume' => 'volume', 'volumeshares' => 'volume', 'tradedvolume' => 'volume', 'todaysvolume' => 'volume', 'todayvolume' => 'volume',
+        'week1avgvolume' => 'week1AvgVolume', '1weekavgvolume' => 'week1AvgVolume', '1weekaveragevolume' => 'week1AvgVolume', '1wavgvolume' => 'week1AvgVolume', 'pastweekaveragevolume' => 'week1AvgVolume',
+        'week1volchange' => 'week1volChange', '1weekchange' => 'week1volChange', '1weekchangenooftimes' => 'week1volChange', '1weekvolchange' => 'week1volChange', '1wchange' => 'week1volChange', 'pastweekchange' => 'week1volChange',
+        'week2avgvolume' => 'week2AvgVolume', '2weeksavgvolume' => 'week2AvgVolume', '2weekavgvolume' => 'week2AvgVolume', '2weeksaveragevolume' => 'week2AvgVolume', 'past2weekaveragevolume' => 'week2AvgVolume',
+        'week2volchange' => 'week2volChange', '2weekschange' => 'week2volChange', '2weekschangenooftimes' => 'week2volChange', '2weekchange' => 'week2volChange', 'past2weekchange' => 'week2volChange',
+        'ltp' => 'ltp', 'lastprice' => 'ltp', 'close' => 'ltp', 'todayltp' => 'ltp',
+        'pchange' => 'pChange', '%chng' => 'pChange', '%change' => 'pChange', 'pchng' => 'pChange', 'percentchange' => 'pChange', 'today%chng' => 'pChange',
+        'turnover' => 'turnover', 'turnoverlakhs' => 'turnover', 'turnoverlacs' => 'turnover', 'turnovercr' => 'turnoverCrore', 'turnovercrores' => 'turnoverCrore', 'todayturnover' => 'turnoverRupees',
     ];
 
     /**
@@ -205,7 +205,7 @@ class ArchiveFileParser
             return null;
         }
         $row['symbol'] = $symbol;
-        foreach (['ltp', 'pChange', 'change', 'new52WHL', 'prev52WHL', 'prevClose', 'week1AvgVolume', 'week1volChange', 'week2AvgVolume', 'week2volChange'] as $numeric) {
+        foreach (['ltp', 'pChange', 'change', 'new52WHL', 'prev52WHL', 'prevClose', 'week1AvgVolume', 'week1volChange', 'week2AvgVolume', 'week2volChange', 'turnoverRupees'] as $numeric) {
             if (array_key_exists($numeric, $row)) {
                 $row[$numeric] = $this->number($row[$numeric]);
             }
@@ -229,12 +229,14 @@ class ArchiveFileParser
     {
         $average = (float) ($row['week1AvgVolume'] ?? 0);
         $multiple = (float) ($row['week1volChange'] ?? 0);
-        $shares = $average > 0 && $multiple > 0
-            ? (int) round($average * $multiple)
-            : $this->quantity($row['volume'] ?? null, $fromJson ? 100000 : 1);
+        $reportedShares = $this->quantity($row['volume'] ?? null, $fromJson ? 100000 : 1);
+        $shares = ! $fromJson && $reportedShares > 0
+            ? (int) round($reportedShares)
+            : ($average > 0 && $multiple > 0 ? (int) round($average * $multiple) : $reportedShares);
         $ltp = (float) ($row['ltp'] ?? 0);
 
         $turnoverLakh = match (true) {
+            isset($row['turnoverRupees']) => round((float) $row['turnoverRupees'] / 100000, 2),
             $shares > 0 && $ltp > 0 => round($shares * $ltp / 100000, 2),
             isset($row['turnoverCrore']) => $this->number($row['turnoverCrore']) * 100,
             isset($row['turnover']) => $this->quantity($row['turnover'], 1, lakhs: true),

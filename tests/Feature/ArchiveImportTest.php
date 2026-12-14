@@ -87,6 +87,17 @@ class ArchiveImportTest extends TestCase
         ])->assertOk()->assertSee('XLCO')->assertSee('500,000');
         $this->actingAs($this->admin)->post(route('archives.import.store'), ['token' => $preview->viewData('token')])->assertRedirect();
         $this->assertSame(500000, (int) DB::table('daily_volume_gainers')->value('volume'));
+
+        $nseCsv = '"SYMBOL","SECURITY NAME","TODAY - VOLUME","TODAY - LTP","TODAY - % CHNG","TODAY - TURNOVER","PAST WEEK - AVERAGE VOLUME","PAST WEEK - CHANGE","PAST 2 WEEK - AVERAGE VOLUME","PAST 2 WEEK - CHANGE"' . "\n"
+            .'"NSEVOL","NSE Volume Co Ltd",16023268,396.7,0.38,6762460026,2702400,5.929271410205925,1637514,9.785115782798613';
+        $preview = $this->actingAs($this->admin)->post(route('archives.import.preview'), [
+            'trade_date' => '2026-11-30',
+            'file_vg' => UploadedFile::fake()->createWithContent('LA-Volume-Gainers-07-Dec-2026.csv', $nseCsv),
+        ])->assertOk()->assertSee('NSEVOL')->assertSee('16,023,268');
+        $this->actingAs($this->admin)->post(route('archives.import.store'), ['token' => $preview->viewData('token')])->assertRedirect();
+        $nseVolume = DB::table('daily_volume_gainers')->join('stocks', 'stocks.id', '=', 'stock_id')->where('symbol', 'NSEVOL')->first();
+        $this->assertSame(16023268, (int) $nseVolume->volume);
+        $this->assertSame(67624.6, (float) $nseVolume->turnover_lakhs);
     }
 
     public function test_filling_in_a_missed_day_recounts_later_streaks(): void
