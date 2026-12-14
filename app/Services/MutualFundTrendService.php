@@ -102,6 +102,7 @@ class MutualFundTrendService
      *     categories: Collection<int, string>,
      *     months: Collection<int, object{holding_month: string, month_label: string}>,
      *     transitions: list<string>,
+     *     oldest_compared: ?string,
      *     stocks: list<array<string, mixed>>,
      *     scheme_count: int,
      *     scheme_name: ?string,
@@ -139,7 +140,9 @@ class MutualFundTrendService
             $newer = $months[$index];
             $older = $months[$index + 1];
             $transitions[] = [
-                'label' => "{$older->month_label} -> {$newer->month_label}",
+                // Each column is named for the month it reports; the cells compare it with the month before.
+                'label' => (string) $newer->month_label,
+                'older_label' => (string) $older->month_label,
                 'older' => $older->holding_month,
                 'newer' => $newer->holding_month,
             ];
@@ -269,6 +272,7 @@ class MutualFundTrendService
             'categories' => $categories,
             'months' => $months,
             'transitions' => array_column($transitions, 'label'),
+            'oldest_compared' => $transitions === [] ? null : $transitions[array_key_last($transitions)]['older_label'],
             'transition_months' => array_column($transitions, null, 'label'),
             'stocks' => $stockRows,
             'scheme_count' => $schemeQuery->count('scheme_name'),
@@ -467,17 +471,17 @@ class MutualFundTrendService
     ): Collection {
         // Comparing two months groups ~160k holdings and takes seconds; holdings only change on import,
         // so each filter combination is computed once and reused until the next import.
-        $cacheKey = 'mutual-funds.transitions.v'.Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1).'.'
+        $cacheKey = 'mutual-funds.transitions.z.v'.Cache::get(self::TRANSITION_CACHE_VERSION_KEY, 1).'.'
             .md5(json_encode([$olderMonth, $newerMonth, $category, $search, $marketCategory, $schemeCode, $amc, $focus]));
-        $compute = fn (): array => Cache::remember($cacheKey, self::TRANSITION_CACHE_TTL_SECONDS, fn (): array => $this
+        $compute = fn (): array => CompressedCache::remember($cacheKey, self::TRANSITION_CACHE_TTL_SECONDS, fn (): array => $this
             ->queryTransitionRows($olderMonth, $newerMonth, $category, $search, $marketCategory, $schemeCode, $amc, $focus)
             ->map(fn (object $row): array => (array) $row)
             ->all());
 
         // When many visitors arrive on a cold cache, one computes and the rest wait for its result
         // instead of all running the same heavy query at once.
-        $rows = Cache::get($cacheKey);
-        if (! is_array($rows)) {
+        $rows = CompressedCache::get($cacheKey);
+        if ($rows === null) {
             try {
                 $rows = Cache::lock($cacheKey.'.lock', 120)->block(90, $compute);
             } catch (LockTimeoutException) {
@@ -506,21 +510,23 @@ class MutualFundTrendService
         $newer = $this->monthChanges($newerMonth, 1, $category, $search, $marketCategory, $schemeCode, $amc, $focus);
         $combined = $older->unionAll($newer);
 
+        // Grouped by scheme and stock key only: the same company is often spelled differently from one
+        // month (or scheme) to the next, and a spelling must never split one stock into several rows.
         $schemeChanges = DB::query()
             ->fromSub($combined, 'monthly_changes')
-            ->select('scheme_name', 'stock_key', 'stock_name', 'stock_id')
-            ->selectRaw('SUM(delta) AS scheme_delta')
-            ->groupBy('scheme_name', 'stock_key', 'stock_name', 'stock_id');
+            ->select('scheme_name', 'stock_key')
+            ->selectRaw('MAX(stock_name) AS stock_name, MAX(stock_id) AS stock_id, SUM(delta) AS scheme_delta')
+            ->groupBy('scheme_name', 'stock_key');
 
         return DB::query()
             ->fromSub($schemeChanges, 'scheme_changes')
-            ->select('stock_name', 'stock_id')
+            ->selectRaw('MAX(stock_name) AS stock_name, MAX(stock_id) AS stock_id')
             ->selectRaw('SUM(scheme_delta) AS net_delta')
             ->selectRaw('AVG(scheme_delta) AS average_delta')
             ->selectRaw('SUM(CASE WHEN scheme_delta > 0.005 THEN 1 ELSE 0 END) AS buying_funds')
             ->selectRaw('SUM(CASE WHEN scheme_delta < -0.005 THEN 1 ELSE 0 END) AS selling_funds')
             ->selectRaw('COUNT(*) AS fund_count')
-            ->groupBy('stock_name', 'stock_id')
+            ->groupByRaw("COALESCE(stock_id, 0), CASE WHEN stock_id IS NULL THEN stock_key ELSE '' END")
             ->get();
     }
 
@@ -535,10 +541,11 @@ class MutualFundTrendService
         ?array $focus = null
     ): Builder {
         $query = DB::table('mutual_fund_holdings')
-            ->select('scheme_name', 'stock_key', 'stock_name', 'stock_id')
+            ->select('scheme_name', 'stock_key')
+            ->selectRaw('MAX(stock_name) AS stock_name, MAX(stock_id) AS stock_id')
             ->selectRaw('SUM(weight_pct) * ? AS delta', [$direction])
             ->where('holding_month', $month)
-            ->groupBy('scheme_name', 'stock_key', 'stock_name', 'stock_id');
+            ->groupBy('scheme_name', 'stock_key');
 
         if ($focus !== null) {
             // One stock only. Funds spell the company their own way and many rows carry no stock id,

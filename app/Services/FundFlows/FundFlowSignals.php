@@ -3,6 +3,7 @@
 namespace App\Services\FundFlows;
 
 use App\Models\Stock;
+use App\Services\CompressedCache;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -240,6 +241,114 @@ class FundFlowSignals
     }
 
     /**
+     * How mutual-fund schemes treated stocks that listed on the exchange within the last few months:
+     * who held them at each monthly disclosure, who kept buying and who sold. Only stocks that at least
+     * one scheme has disclosed appear; the rest are counted so the page can say how many are still unheld.
+     *
+     * @return array{rows: array<int, array<string, mixed>>, listed: int, not_held: int, since: string, months: int}
+     */
+    public function recentIpos(int $listedWithinMonths, ?string $category, bool $includePassive, string $side): array
+    {
+        $listedWithinMonths = max(1, min(12, $listedWithinMonths));
+        $since = Carbon::today()->subMonthsNoOverflow($listedWithinMonths)->toDateString();
+
+        return $this->remember('ipos', [$listedWithinMonths, $since, $category, $includePassive, $side], function () use ($listedWithinMonths, $since, $category, $includePassive, $side): array {
+            // Main-board shares only: SME listings (SM, ST) are not held by mutual funds.
+            $ipos = Stock::query()
+                ->whereNotNull('listing_date')
+                ->whereDate('listing_date', '>=', $since)
+                ->whereIn('series', ['EQ', 'BE', 'BZ'])
+                ->get(['id', 'symbol', 'company_name', 'listing_date'])
+                ->keyBy('id');
+            $months = $this->months();
+            $result = ['rows' => [], 'listed' => $ipos->count(), 'not_held' => 0, 'since' => $since, 'months' => $listedWithinMonths];
+            if ($ipos->isEmpty() || $months->isEmpty()) {
+                return $result;
+            }
+
+            $buying = "'".implode("','", self::BUYING)."'";
+            $selling = "'".implode("','", self::SELLING)."'";
+            $perMonth = $this->scope($months->pluck('value')->all(), $category, $includePassive)
+                ->whereIn('stock_id', $ipos->keys()->all())
+                ->select('stock_id', 'holding_month')
+                ->selectRaw('MAX(stock_key) AS stock_key, MAX(stock_name) AS stock_name')
+                ->selectRaw("SUM(CASE WHEN action IN ({$buying}) THEN 1 ELSE 0 END) AS buyers")
+                ->selectRaw("SUM(CASE WHEN action IN ({$selling}) THEN 1 ELSE 0 END) AS sellers")
+                ->selectRaw("SUM(CASE WHEN action = 'new' THEN 1 ELSE 0 END) AS opened")
+                ->selectRaw('SUM(CASE WHEN shares > 0 THEN 1 ELSE 0 END) AS holders_now')
+                ->selectRaw('SUM(flow_value_cr) AS flow_value_cr, SUM(value_cr) AS held_value_cr')
+                ->groupBy('stock_id', 'holding_month')
+                ->get()
+                ->groupBy('stock_id');
+
+            $rows = [];
+            foreach ($ipos as $id => $ipo) {
+                $listedMonth = Carbon::parse($ipo->listing_date)->startOfMonth()->toDateString();
+                $timeline = [];
+                foreach ($months->reverse() as $month) {
+                    $row = ($perMonth[$id] ?? collect())->first(fn (object $item): bool => substr((string) $item->holding_month, 0, 10) === $month['date']);
+                    if ($row === null || $month['date'] < $listedMonth) {
+                        continue;
+                    }
+                    $timeline[] = [
+                        'date' => $month['date'],
+                        'label' => $month['label'],
+                        'holders' => (int) $row->holders_now,
+                        'buyers' => (int) $row->buyers,
+                        'sellers' => (int) $row->sellers,
+                        'opened' => (int) $row->opened,
+                        'flow_value_cr' => round((float) $row->flow_value_cr, 2),
+                        'held_value_cr' => round((float) $row->held_value_cr, 2),
+                        'stock_key' => $row->stock_key,
+                        'stock_name' => $row->stock_name,
+                    ];
+                }
+
+                if ($timeline === []) {
+                    $result['not_held']++;
+
+                    continue;
+                }
+
+                $first = $timeline[0];
+                $latest = $timeline[array_key_last($timeline)];
+                $netFlow = round(array_sum(array_column($timeline, 'flow_value_cr')), 2);
+                if ($side === 'selling' ? $netFlow >= 0 : $netFlow < 0) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'stock_key' => $latest['stock_key'],
+                    'stock_name' => $ipo->company_name ?: $latest['stock_name'],
+                    'stock_id' => (int) $id,
+                    'listing_date' => Carbon::parse($ipo->listing_date)->toDateString(),
+                    'listing_label' => Carbon::parse($ipo->listing_date)->format('d M Y'),
+                    'first_date' => $first['date'],
+                    'first_label' => $first['label'],
+                    'holders_first' => $first['holders'],
+                    'holders_now' => $latest['holders'],
+                    'latest_label' => $latest['label'],
+                    'latest_date' => $latest['date'],
+                    'buyers' => $latest['buyers'],
+                    'sellers' => $latest['sellers'],
+                    'opened' => array_sum(array_column($timeline, 'opened')),
+                    'flow_value_cr' => $netFlow,
+                    'held_value_cr' => $latest['held_value_cr'],
+                    'timeline' => array_map(fn (array $point): array => array_diff_key($point, ['stock_key' => 1, 'stock_name' => 1]), $timeline),
+                    'is_listing' => false,
+                ];
+            }
+
+            usort($rows, fn (array $a, array $b): int => $side === 'selling'
+                ? $a['flow_value_cr'] <=> $b['flow_value_cr']
+                : [$b['flow_value_cr'], $b['holders_now']] <=> [$a['flow_value_cr'], $a['holders_now']]);
+            $result['rows'] = $this->withStockDetails($rows);
+
+            return $result;
+        });
+    }
+
+    /**
      * Stocks many schemes bought for the first time (or sold out of completely) this month, with the
      * fund houses behind the move.
      *
@@ -403,6 +512,7 @@ class FundFlowSignals
                 }
             }
             usort($rows, fn (array $a, array $b): int => [$b['streak'], $b['buyers'], $b['cumulative_pct']] <=> [$a['streak'], $a['buyers'], $a['cumulative_pct']]);
+
             return ['rows' => $this->withStockDetails(array_slice($rows, 0, 250)), 'months' => $months->count(), 'minimum_months' => $minimumMonths];
         });
     }
@@ -824,6 +934,95 @@ class FundFlowSignals
     }
 
     /**
+     * Every scheme's month-by-month position in one stock over the latest few months (oldest first):
+     * shares and portfolio weight at each month end, what the scheme did that month, and an overall pattern.
+     *
+     * @param  ?string  $fromMonth  first month to show (a stock's listing month), or null for the whole window
+     * @return array{stock_name: string, stock_id: ?int, months: array<int, array{date: string, label: string, holders: int, buyers: int, sellers: int, flow_value_cr: float}>, schemes: array<int, array<string, mixed>>}
+     */
+    public function schemeHistory(string $stockKey, int $monthCount, ?string $fromMonth, ?string $category, bool $includePassive): array
+    {
+        $window = $this->months()
+            ->filter(fn (array $month): bool => $fromMonth === null || $month['date'] >= $fromMonth)
+            ->take(max(1, min(12, $monthCount)))
+            ->reverse()
+            ->values();
+        if ($window->isEmpty()) {
+            return ['stock_name' => '', 'stock_id' => null, 'months' => [], 'schemes' => []];
+        }
+
+        $rows = $this->scope($window->pluck('value')->all(), $category, $includePassive)
+            ->where('stock_key', $stockKey)
+            ->get(['scheme_name', 'amc', 'category', 'stock_name', 'stock_id', 'holding_month', 'shares', 'weight_pct', 'value_cr', 'action', 'change_pct', 'flow_value_cr']);
+
+        $schemes = [];
+        $totals = [];
+        foreach ($rows as $row) {
+            $date = substr((string) $row->holding_month, 0, 10);
+            $schemes[$row->scheme_name]['scheme'] = $row->scheme_name;
+            $schemes[$row->scheme_name]['amc'] = $row->amc;
+            $schemes[$row->scheme_name]['category'] = $row->category;
+            $schemes[$row->scheme_name]['points'][$date] = [
+                'shares' => (int) $row->shares,
+                'weight' => round((float) $row->weight_pct, 2),
+                'value_cr' => round((float) $row->value_cr, 2),
+                'action' => $row->action,
+                'change_pct' => $row->change_pct === null ? null : round((float) $row->change_pct, 1),
+                'flow_value_cr' => round((float) $row->flow_value_cr, 2),
+            ];
+
+            $totals[$date] ??= ['holders' => 0, 'buyers' => 0, 'sellers' => 0, 'flow_value_cr' => 0.0];
+            $totals[$date]['holders'] += (int) $row->shares > 0 ? 1 : 0;
+            $totals[$date]['buyers'] += in_array($row->action, self::BUYING, true) ? 1 : 0;
+            $totals[$date]['sellers'] += in_array($row->action, self::SELLING, true) ? 1 : 0;
+            $totals[$date]['flow_value_cr'] += (float) $row->flow_value_cr;
+        }
+
+        $dates = $window->pluck('date')->all();
+        foreach ($schemes as $name => &$scheme) {
+            $actions = [];
+            foreach ($dates as $date) {
+                if (isset($scheme['points'][$date])) {
+                    $actions[] = $scheme['points'][$date]['action'];
+                }
+            }
+            $latest = $scheme['points'][end($dates)] ?? null;
+            $buys = count(array_intersect($actions, self::BUYING));
+            $sells = count(array_intersect($actions, self::SELLING));
+            $opened = in_array('new', $actions, true);
+            $scheme['pattern'] = match (true) {
+                $latest === null || $latest['shares'] === 0 => 'Exited',
+                $buys > 0 && $sells > 0 => 'Mixed',
+                $sells > 0 => 'Reducing',
+                $buys >= 2 => 'Accumulating',
+                $buys === 1 && ! $opened => 'Added',
+                $buys === 1 && $latest['action'] === 'new' => 'New entry',
+                default => 'Holding',
+            };
+            $scheme['latest_shares'] = $latest['shares'] ?? 0;
+            $scheme['latest_value_cr'] = $latest['value_cr'] ?? 0.0;
+            $scheme['net_flow_cr'] = round(array_sum(array_column($scheme['points'], 'flow_value_cr')), 2);
+        }
+        unset($scheme);
+
+        usort($schemes, fn (array $a, array $b): int => [$b['latest_value_cr'], $b['net_flow_cr']] <=> [$a['latest_value_cr'], $a['net_flow_cr']]);
+
+        return [
+            'stock_name' => (string) ($rows->first()->stock_name ?? ''),
+            'stock_id' => ($rows->first()->stock_id ?? null) ? (int) $rows->first()->stock_id : null,
+            'months' => $window->map(fn (array $month): array => [
+                'date' => $month['date'],
+                'label' => $month['label'],
+                'holders' => $totals[$month['date']]['holders'] ?? 0,
+                'buyers' => $totals[$month['date']]['buyers'] ?? 0,
+                'sellers' => $totals[$month['date']]['sellers'] ?? 0,
+                'flow_value_cr' => round($totals[$month['date']]['flow_value_cr'] ?? 0.0, 2),
+            ])->all(),
+            'schemes' => $schemes,
+        ];
+    }
+
+    /**
      * @param  array<int, string>  $months
      */
     private function scope(array $months, ?string $category, bool $includePassive): Builder
@@ -981,6 +1180,6 @@ class FundFlowSignals
     {
         $version = Cache::get(FundFlowBuilder::CACHE_VERSION_KEY, 1);
 
-        return Cache::remember("mutual-funds.signals.v{$version}.{$name}.".md5(json_encode($arguments)), self::CACHE_TTL_SECONDS, $compute);
+        return CompressedCache::remember("mutual-funds.signals.z.v{$version}.{$name}.".md5(json_encode($arguments)), self::CACHE_TTL_SECONDS, $compute);
     }
 }

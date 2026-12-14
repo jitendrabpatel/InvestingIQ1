@@ -38,11 +38,13 @@ class Stock extends Model
         'asset_class',
         'sector',
         'market_cap_cr',
+        'listing_date',
         'is_active',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'listing_date' => 'date',
         'market_cap_cr' => 'decimal:2',
     ];
 

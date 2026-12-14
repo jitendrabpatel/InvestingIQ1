@@ -25,6 +25,7 @@ use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstrumentSuggestionController;
 use App\Http\Controllers\MutualFundController;
+use App\Http\Controllers\MutualFundSyncController;
 use App\Http\Controllers\OtpLoginController;
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\PasswordResetController;
@@ -105,6 +106,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/mutual-funds', [MutualFundController::class, 'index'])->middleware('feature:mutual_funds')->name('mutual-funds.index');
     Route::get('/mutual-funds/signals', [FundFlowSignalController::class, 'index'])->middleware('feature:fund_flow_signals')->name('mutual-funds.signals');
     Route::get('/mutual-funds/signals/schemes', [FundFlowSignalController::class, 'schemes'])->middleware(['feature:fund_flow_signals', 'throttle:120,1'])->name('mutual-funds.signals.schemes');
+    Route::get('/mutual-funds/signals/history', [FundFlowSignalController::class, 'schemeHistory'])->middleware(['feature:fund_flow_signals_advanced', 'throttle:120,1'])->name('mutual-funds.signals.history');
     Route::get('/mutual-funds/signals/sector', [FundFlowSignalController::class, 'sectorStocks'])->middleware(['feature:fund_flow_signals_advanced', 'throttle:120,1'])->name('mutual-funds.signals.sector');
     Route::get('/mutual-funds/stock-activity', [MutualFundController::class, 'stockActivity'])->middleware(['feature:mutual_funds', 'throttle:120,1'])->name('mutual-funds.stock-activity');
 
@@ -179,6 +181,9 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
     Route::get('/system', [AdminSystemController::class, 'index'])->name('admin.system.index');
     Route::post('/system/warm-mutual-funds', [AdminSystemController::class, 'warmMutualFunds'])->middleware('throttle:6,1')->name('admin.system.warm-mutual-funds');
+    Route::post('/mutual-funds/sync', [MutualFundSyncController::class, 'start'])->middleware('throttle:6,1')->name('admin.mutual-funds.sync');
+    Route::get('/mutual-funds/sync/status', [MutualFundSyncController::class, 'status'])->middleware('throttle:120,1')->name('admin.mutual-funds.sync.status');
+    Route::post('/fund-flows/refresh-ipos', [FundFlowSignalController::class, 'refreshIpos'])->middleware('throttle:6,1')->name('admin.fund-flows.refresh-ipos');
     Route::post('/system/retry-failed-jobs', [AdminSystemController::class, 'retryFailedJobs'])->middleware('throttle:6,1')->name('admin.system.retry-failed-jobs');
     Route::get('/support', [AdminSupportController::class, 'index'])->name('admin.support.index');
     Route::put('/support/settings', [AdminSupportController::class, 'settings'])->name('admin.support.settings');

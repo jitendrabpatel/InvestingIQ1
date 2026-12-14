@@ -27,6 +27,24 @@
         </div>
     </div>
 
+    @if(auth()->user()?->isAdmin())
+        <div id="mf-sync-panel" class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/70 sm:flex-row sm:items-center sm:justify-between"
+             data-start-url="{{ route('admin.mutual-funds.sync') }}" data-status-url="{{ route('admin.mutual-funds.sync.status') }}" data-csrf="{{ csrf_token() }}">
+            <div class="min-w-0">
+                <div class="text-sm font-bold text-slate-900 dark:text-white">Sync current month holdings</div>
+                <p id="mf-sync-message" class="text-xs text-slate-500 dark:text-slate-400" role="status" aria-live="polite">
+                    Downloads the newest disclosed portfolio of every tracked scheme, adds equity schemes it has not seen before, then refreshes this page's data. Takes several minutes; the queue worker must be running.
+                </p>
+                <div id="mf-sync-bar" class="mt-2 hidden h-1.5 w-full max-w-md overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                    <div id="mf-sync-fill" class="h-full w-0 bg-emerald-500 transition-all"></div>
+                </div>
+            </div>
+            <button type="button" id="mf-sync-button" class="shrink-0 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60">
+                ⬇️ Download &amp; Sync Holdings
+            </button>
+        </div>
+    @endif
+
     @if($schemeCode !== null)
         <div class="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 dark:border-emerald-500/30 dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-sm text-emerald-900 dark:text-emerald-200">
@@ -45,14 +63,24 @@
         <x-ui.kpi-card
             label="Stocks in results"
             :value="number_format($matrix['total_stock_count'])"
-            :description="'Across '.count($matrix['transitions']).' monthly transitions'"
+            :description="count($matrix['transitions']).' months compared: '.($matrix['transitions'] === [] ? '—' : collect($matrix['transitions'])->last().' to '.$matrix['transitions'][0])"
         />
         <div class="glass-card p-4 rounded-2xl col-span-2 lg:col-span-1">
             <div class="text-xs uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">How to read</div>
-            <div class="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Cell = average change in fund portfolio weight</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Hover a value for scheme buy/sell counts and net change.</div>
+            <div class="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Each column is a month: the average change in fund portfolio weight versus the month before</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Click a value to see which fund houses bought or sold.</div>
         </div>
     </div>
+
+    @if($months->isNotEmpty())
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" aria-label="Months of holdings on file">
+            <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Holdings on file</span>
+            @foreach($months->reverse() as $fileMonth)
+                <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono font-bold dark:border-slate-700 dark:bg-slate-900 {{ in_array($fileMonth->month_label, $matrix['transitions'], true) || $fileMonth->month_label === ($matrix['oldest_compared'] ?? null) ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400 dark:text-slate-500' }}">{{ $fileMonth->month_label }}</span>
+            @endforeach
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Up to 12 months are kept. Use “Total periods” in the filters to compare more of them.</span>
+        </div>
+    @endif
 
     @if($focusStock)
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-900 dark:text-indigo-200" role="note">
@@ -207,33 +235,49 @@
                     $accumulationSelling[] = count(array_filter($netValues, fn ($value) => $value < 0));
                 }
             @endphp
-            <div class="border-b border-slate-200 p-4 dark:border-slate-800">
+            @php
+                $tabClass = 'mf-view-tab -mb-px rounded-t-xl border border-b-0 px-4 py-2.5 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+            @endphp
+            <div class="flex flex-wrap items-end gap-1 border-b border-slate-200 bg-slate-50/70 px-4 pt-3 dark:border-slate-800 dark:bg-slate-900/60" role="tablist" aria-label="Trend views" id="mf-view-tabs">
+                <button type="button" role="tab" id="mf-tab-matrix" aria-controls="mf-panel-matrix" aria-selected="true" data-mf-tab="matrix"
+                        class="{{ $tabClass }} border-slate-200 bg-white text-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-emerald-300">📋 Stock trends <span class="ml-1 font-mono text-[10px] opacity-70">{{ number_format($matrix['total_stock_count']) }}</span></button>
+                <button type="button" role="tab" id="mf-tab-chart" aria-controls="mf-panel-chart" aria-selected="false" tabindex="-1" data-mf-tab="chart"
+                        class="{{ $tabClass }} border-transparent text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">📊 Accumulation vs reduction</button>
+            </div>
+            <div id="mf-panel-chart" role="tabpanel" aria-labelledby="mf-tab-chart" class="hidden p-4">
+            
                 <x-ui.chart-container
+                    height="h-72"
                     title="Accumulation vs reduction"
-                    description="Stocks with net buying or net selling by mutual funds in each month-over-month transition."
-                    label="Bar chart of stocks accumulated versus reduced per transition"
+                    description="Stocks with net buying or net selling by mutual funds in each month, compared with the month before."
+                    label="Bar chart of stocks accumulated versus reduced per month"
                     :chart="['type' => 'bar', 'data' => ['labels' => $accumulationLabels, 'datasets' => [['label' => 'Accumulated', 'data' => $accumulationBuying, 'backgroundColor' => '#10b981'], ['label' => 'Reduced', 'data' => $accumulationSelling, 'backgroundColor' => '#e11d48']]]]"
                 />
             </div>
+            <div id="mf-panel-matrix" role="tabpanel" aria-labelledby="mf-tab-matrix">
             <x-ui.data-table
                 label="Mutual-fund holding trends"
                 caption="Monthly changes in mutual-fund stock holdings"
                 export-name="mutual-fund-holding-trends"
                 data-mobile-layout="expanded"
+                class="max-h-[78vh]"
             >
                     <thead>
                         <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                            <th class="py-3 px-4 min-w-56">Stock</th>
+                            <th class="py-3 px-4 min-w-56 md:sticky md:left-0 md:top-0 md:z-30 bg-slate-50 dark:bg-slate-900">Stock</th>
                             @foreach($matrix['transitions'] as $transition)
-                                <th class="py-3 px-4 text-center min-w-40">{{ $transition }}</th>
+                                <th class="py-3 px-4 text-center min-w-32 md:sticky md:top-0 md:z-20 bg-slate-50 dark:bg-slate-900" title="{{ $transition }} compared with {{ $matrix['transition_months'][$transition]['older_label'] ?? 'the month before' }}">
+                                    <span class="block text-sm">{{ $transition }}</span>
+                                    <span class="block text-[10px] font-medium normal-case tracking-normal text-slate-500 dark:text-slate-400">vs {{ $matrix['transition_months'][$transition]['older_label'] ?? '' }}</span>
+                                </th>
                             @endforeach
-                            <th class="py-3 px-4 text-center min-w-28">Patterns</th>
+                            <th class="py-3 px-4 text-center min-w-28 md:sticky md:top-0 md:z-20 bg-slate-50 dark:bg-slate-900">Patterns</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800/60">
                         @foreach($matrix['stocks'] as $stockRow)
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                <td class="py-3 px-4" data-label="Stock">
+                                <td class="py-3 px-4 md:sticky md:left-0 md:z-10 bg-white dark:bg-slate-950" data-label="Stock">
                                     <button type="button" data-stock-activity data-stock-id="{{ $stockRow['stock_id'] }}" data-stock-name="{{ $stockRow['stock_name'] }}"
                                             aria-haspopup="dialog" aria-controls="mf-stock-activity"
                                             title="See which fund houses are buying or selling {{ $stockRow['stock_name'] }}"
@@ -273,6 +317,7 @@
                         @endforeach
                     </tbody>
             </x-ui.data-table>
+            </div>
         @endif
     </div>
 </div>
@@ -293,6 +338,104 @@
 @endsection
 
 @push('scripts')
+@if(auth()->user()?->isAdmin())
+<script>
+(() => {
+    const panel = document.getElementById('mf-sync-panel');
+    if (!panel) return;
+    const button = document.getElementById('mf-sync-button');
+    const message = document.getElementById('mf-sync-message');
+    const bar = document.getElementById('mf-sync-bar');
+    const fill = document.getElementById('mf-sync-fill');
+    let timer = null;
+
+    const headers = { 'Accept': 'application/json', 'X-CSRF-TOKEN': panel.dataset.csrf };
+
+    const render = (data) => {
+        if (data.state === 'idle') return false;
+        const running = data.state === 'running' || data.state === 'finishing';
+        button.disabled = running;
+        bar.classList.toggle('hidden', !running);
+        fill.style.width = (data.progress || 0) + '%';
+        if (data.state === 'running') {
+            message.textContent = 'Downloading holdings… ' + (data.progress || 0) + '% of schemes done.';
+        } else if (data.state === 'finishing') {
+            message.textContent = 'Download complete. Rebuilding fund flows and caches…';
+        } else {
+            const s = data.summary || {};
+            message.textContent = 'Sync complete: ' + (s.synced || 0) + ' schemes updated, ' + (s.discovered || 0) + ' new schemes found, ' + (s.rows || 0) + ' holding rows, ' + (s.failed || 0) + ' failed. ' + (s.rebuild_failed ? 'Holdings are saved, but rebuilding the cached views failed; check the log. ' : '') + 'Reload the page to see the new month.';
+        }
+        return running;
+    };
+
+    const poll = async () => {
+        try {
+            const response = await fetch(panel.dataset.statusUrl, { headers });
+            if (render(await response.json())) {
+                timer = setTimeout(poll, 4000);
+            }
+        } catch (error) {
+            timer = setTimeout(poll, 8000);
+        }
+    };
+
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        message.textContent = 'Queuing the sync…';
+        try {
+            const response = await fetch(panel.dataset.startUrl, { method: 'POST', headers });
+            const data = await response.json();
+            if (!response.ok) {
+                message.textContent = data.message || 'Could not start the sync.';
+                button.disabled = false;
+                return;
+            }
+            render(data);
+            clearTimeout(timer);
+            timer = setTimeout(poll, 4000);
+        } catch (error) {
+            message.textContent = 'Could not reach the server. Try again.';
+            button.disabled = false;
+        }
+    });
+
+    poll();
+})();
+</script>
+@endif
+<script>
+(() => {
+    const tabs = [...document.querySelectorAll('[data-mf-tab]')];
+    if (tabs.length === 0) { return; }
+    const active = ['border-slate-200', 'bg-white', 'text-emerald-700', 'dark:border-slate-700', 'dark:bg-slate-950', 'dark:text-emerald-300'];
+    const idle = ['border-transparent', 'text-slate-600', 'hover:text-emerald-700', 'dark:text-slate-300', 'dark:hover:text-emerald-300'];
+
+    const show = (name, focus = false) => {
+        tabs.forEach((tab) => {
+            const on = tab.dataset.mfTab === name;
+            tab.setAttribute('aria-selected', on ? 'true' : 'false');
+            tab.tabIndex = on ? 0 : -1;
+            tab.classList.remove(...(on ? idle : active));
+            tab.classList.add(...(on ? active : idle));
+            document.getElementById(`mf-panel-${tab.dataset.mfTab}`)?.classList.toggle('hidden', !on);
+            if (on && focus) { tab.focus(); }
+        });
+        // A chart drawn while hidden has no size; ask it to measure itself again.
+        window.dispatchEvent(new Event('resize'));
+        history.replaceState(null, '', name === 'matrix' ? location.pathname + location.search : `${location.pathname}${location.search}#${name}`);
+    };
+
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => show(tab.dataset.mfTab));
+        tab.addEventListener('keydown', (event) => {
+            const step = event.key === 'ArrowRight' ? 1 : (event.key === 'ArrowLeft' ? -1 : 0);
+            if (step !== 0) { event.preventDefault(); show(tabs[(index + step + tabs.length) % tabs.length].dataset.mfTab, true); }
+        });
+    });
+    if (location.hash === '#chart') { show('chart'); }
+})();
+</script>
+
 <script>
     // Arriving from a stock's 360 report: open that stock's fund-house breakdown straight away.
     @if($focusStock)
@@ -472,7 +615,7 @@
         tabs.replaceChildren();
         Object.keys(transitionMonths).forEach((label) => {
             const active = label === current.transition;
-            const tab = el('button', `rounded-lg border px-3 py-1.5 text-xs font-bold transition ${active ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}`, label.replace('->', '→'));
+            const tab = el('button', `rounded-lg border px-3 py-1.5 text-xs font-bold transition ${active ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}`, `${label} vs ${transitionMonths[label].older_label ?? 'previous month'}`);
             tab.type = 'button';
             tab.setAttribute('role', 'tab');
             tab.setAttribute('aria-selected', active ? 'true' : 'false');

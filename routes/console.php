@@ -41,6 +41,12 @@ Schedule::command('stocks:sync-names')
     ->monthlyOn(2, '06:00')
     ->timezone('Asia/Kolkata');
 
+// New listings appear in the exchange list within days; keep the Recent IPOs view current.
+Schedule::command('ipos:sync')
+    ->weeklyOn(1, '06:30')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping(120);
+
 // The exchanges' announcement feeds only hold the current day, so collect them through the trading
 // day and once more late in the evening. The week of filing history in each stock's report builds from this.
 Schedule::command('insights:fetch-announcements --force')

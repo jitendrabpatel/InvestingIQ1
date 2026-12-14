@@ -34,7 +34,7 @@ class StockDirectoryImporter
      */
     public function import(): array
     {
-        $result = $this->importCsv($this->download(self::EQUITY_LIST_URL, 'SYMBOL', 'The exchange equity list')) + ['sectors_filled' => 0];
+        $result = $this->importEquityList() + ['sectors_filled' => 0];
 
         // Every Nifty index file (broad, sectoral, thematic, strategy, SME) lists its companies'
         // official industry; together they classify far more stocks than any single list.
@@ -48,6 +48,18 @@ class StockDirectoryImporter
         }
 
         return $result;
+    }
+
+    /**
+     * Downloads the exchange's equity list and saves stocks, names, ISINs and official listing dates.
+     *
+     * @return array{listed: int, created: int, names_filled: int, isins_filled: int}
+     *
+     * @throws InsightSourceException
+     */
+    public function importEquityList(): array
+    {
+        return $this->importCsv($this->download(self::EQUITY_LIST_URL, 'SYMBOL', 'The exchange equity list'));
     }
 
     /**
@@ -67,13 +79,14 @@ class StockDirectoryImporter
                     'name' => trim($row['name of company']),
                     'isin' => trim($row['isin number']),
                     'series' => mb_strtoupper(trim($row['series'] ?? 'EQ')),
+                    'listed_on' => $this->listingDate($row['date of listing'] ?? ''),
                 ];
             }
         }
 
         $created = $namesFilled = $isinsFilled = 0;
         DB::transaction(function () use ($listed, &$created, &$namesFilled, &$isinsFilled): void {
-            $existing = DB::table('stocks')->whereIn('symbol', array_keys($listed))->get(['id', 'symbol', 'company_name', 'isin'])->keyBy('symbol');
+            $existing = DB::table('stocks')->whereIn('symbol', array_keys($listed))->get(['id', 'symbol', 'company_name', 'isin', 'listing_date'])->keyBy('symbol');
 
             foreach ($listed as $symbol => $official) {
                 $stock = $existing->get($symbol);
@@ -87,6 +100,7 @@ class StockDirectoryImporter
                             'asset_class' => 'EQUITY',
                             'is_active' => true,
                             'isin' => preg_match(self::ISIN_PATTERN, $official['isin']) ? $official['isin'] : null,
+                            'listing_date' => $official['listed_on'],
                             'created_at' => now(),
                             'updated_at' => now(),
                         ]);
@@ -106,6 +120,10 @@ class StockDirectoryImporter
                     $updates['isin'] = $official['isin'];
                     $isinsFilled++;
                 }
+                // The exchange's date is authoritative, so it also corrects an earlier value.
+                if ($official['listed_on'] !== null && substr((string) $stock->listing_date, 0, 10) !== $official['listed_on']) {
+                    $updates['listing_date'] = $official['listed_on'];
+                }
                 if ($updates !== []) {
                     DB::table('stocks')->where('id', $stock->id)->update($updates + ['updated_at' => now()]);
                 }
@@ -113,6 +131,16 @@ class StockDirectoryImporter
         });
 
         return ['listed' => count($listed), 'created' => $created, 'names_filled' => $namesFilled, 'isins_filled' => $isinsFilled];
+    }
+
+    /**
+     * The exchange writes listing dates as 06-OCT-2008.
+     */
+    private function listingDate(string $value): ?string
+    {
+        $date = \DateTimeImmutable::createFromFormat('!d-M-Y', trim($value));
+
+        return $date === false ? null : $date->format('Y-m-d');
     }
 
     /**

@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -24,6 +25,7 @@ class FundFlowSignalController extends Controller
         'basket' => 'Fund-house basket',
         'unusual' => 'Unusual activity',
         'entries' => 'New entries & exits',
+        'ipos' => 'Recent IPOs',
         'streaks' => 'Accumulation streaks',
         'breadth' => 'Ownership breadth',
         'sectors' => 'Sector shifts',
@@ -34,7 +36,12 @@ class FundFlowSignalController extends Controller
     /**
      * Views in the advanced tier (fund_flow_signals_advanced); the others come with fund_flow_signals.
      */
-    public const ADVANCED_VIEWS = ['basket', 'streaks', 'breadth', 'house-streaks', 'matrix'];
+    public const ADVANCED_VIEWS = ['basket', 'streaks', 'breadth', 'house-streaks', 'matrix', 'ipos'];
+
+    /**
+     * How far back a stock may have listed to count as a recent IPO, in months.
+     */
+    public const IPO_WINDOWS = [3, 4, 5, 6];
 
     /**
      * Each view's two directions, first one is the default.
@@ -43,6 +50,7 @@ class FundFlowSignalController extends Controller
         'basket' => ['buying' => 'Buying', 'selling' => 'Selling'],
         'unusual' => ['buying' => 'Unusual buying', 'selling' => 'Unusual selling'],
         'entries' => ['new' => 'New entries', 'exit' => 'Complete exits'],
+        'ipos' => ['buying' => 'Funds buying', 'selling' => 'Funds selling'],
         'streaks' => ['up' => 'Accumulating', 'down' => 'Distributing'],
         'breadth' => ['rising' => 'More holders', 'falling' => 'Fewer holders'],
         'sectors' => ['in' => 'Money flowing in', 'out' => 'Money flowing out'],
@@ -68,6 +76,7 @@ class FundFlowSignalController extends Controller
             'side' => ['nullable', 'string'],
             'passive' => ['nullable', 'boolean'],
             'listings' => ['nullable', 'boolean'],
+            'ipo_window' => ['nullable', Rule::in(self::IPO_WINDOWS)],
             'min_months' => ['nullable', 'integer', 'min:2', 'max:'.$maxPeriods],
             'matrix_month' => ['nullable', Rule::in($months->pluck('date')->all())],
             'matrix_year' => ['nullable', Rule::in($matrixYears->all())],
@@ -92,6 +101,7 @@ class FundFlowSignalController extends Controller
         $periods = (int) ($validated['periods'] ?? min(3, $maxPeriods));
         $includePassive = (bool) ($validated['passive'] ?? false);
         $includeListings = (bool) ($validated['listings'] ?? false);
+        $ipoWindow = (int) ($validated['ipo_window'] ?? 6);
         $month = $months->firstWhere('date', $validated['month'] ?? null) ?? $months->first();
         $matrixMonth = $months->firstWhere('date', $validated['matrix_month'] ?? null) ?? $months->first();
         if (isset($validated['matrix_year']) && substr($matrixMonth['date'] ?? '', 0, 4) !== $validated['matrix_year']) {
@@ -104,6 +114,7 @@ class FundFlowSignalController extends Controller
             $view === 'basket' => $signals->basket($selectedAmcs, $category, $periods, $includePassive, $side),
             $view === 'unusual' => $signals->unusual($month['value'], $category, $includePassive, $side, $includeListings),
             $view === 'entries' => $signals->entriesAndExits($month['value'], $category, $includePassive, $side, $includeListings),
+            $view === 'ipos' => $signals->recentIpos($ipoWindow, $category, $includePassive, $side),
             $view === 'streaks' => $signals->streaks($category, $includePassive, $side),
             $view === 'sectors' => $signals->sectorShifts($periods, $category, $includePassive, $selectedAmcs, $side),
             $view === 'house-streaks' => $signals->houseBuyingStreaks($category, $includePassive, (int) ($validated['min_months'] ?? 2), $periods),
@@ -133,8 +144,21 @@ class FundFlowSignalController extends Controller
             'minMonths' => (int) ($validated['min_months'] ?? 2),
             'includePassive' => $includePassive,
             'includeListings' => $includeListings,
+            'ipoWindow' => $ipoWindow,
+            'ipoWindows' => self::IPO_WINDOWS,
             'suggestedBasket' => $amcs->intersect(['HDFC Mutual Fund', 'PPFAS Mutual Fund', 'ICICI Prudential Mutual Fund', 'Helios Mutual Fund', 'Nippon India Mutual Fund'])->values()->all(),
         ]);
+    }
+
+    /**
+     * Admin: download the exchange's listing dates again and rebuild the IPO view's data in the background.
+     */
+    public function refreshIpos(): RedirectResponse
+    {
+        Artisan::queue('ipos:sync');
+
+        return redirect()->route('mutual-funds.signals', ['view' => 'ipos'])
+            ->with('success', 'The IPO list is being refreshed. Reload this page in a minute or two.');
     }
 
     /**
@@ -170,6 +194,36 @@ class FundFlowSignalController extends Controller
                 'to' => $labels[$validated['to']] ?? $validated['to'],
             ],
             'schemes' => $detail['schemes'],
+        ]);
+    }
+
+    /**
+     * One stock's holding pattern across the latest months, scheme by scheme (the Recent IPOs dialog).
+     */
+    public function schemeHistory(Request $request, FundFlowSignals $signals): JsonResponse
+    {
+        $months = $signals->months()->pluck('date')->all();
+        $validated = $request->validate([
+            'stock_key' => ['required', 'string', 'max:255'],
+            'months' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'from' => ['nullable', 'date'],
+            'category' => ['nullable', 'string', 'max:100'],
+            'passive' => ['nullable', 'boolean'],
+        ]);
+        $category = ($validated['category'] ?? 'ALL') === 'ALL' ? null : $validated['category'];
+        $from = isset($validated['from']) ? Carbon::parse($validated['from'])->startOfMonth()->toDateString() : null;
+        $history = $signals->schemeHistory($validated['stock_key'], (int) ($validated['months'] ?? 6), $from, $category, (bool) ($validated['passive'] ?? false));
+        $stock = $history['stock_id'] ? Stock::query()->find($history['stock_id'], ['id', 'symbol', 'sector', 'listing_date']) : null;
+
+        return $this->jsonSuccess([
+            'stock' => [
+                'name' => $history['stock_name'],
+                'symbol' => $stock?->symbol,
+                'sector' => $stock?->sector,
+                'listed' => $stock?->listing_date?->format('d M Y'),
+            ],
+            'months' => $history['months'],
+            'schemes' => $history['schemes'],
         ]);
     }
 

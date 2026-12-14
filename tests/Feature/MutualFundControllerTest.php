@@ -33,14 +33,17 @@ class MutualFundControllerTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Example Company')
-            ->assertSee('Sep-26 -&gt; Oct-26', false)
+            ->assertSee('vs Sep-26')
+            ->assertSee('id="mf-tab-chart"', false)
+            ->assertSee('id="mf-panel-chart"', false)
+            ->assertDontSee('Sep-26 -&gt; Oct-26', false)
             ->assertSee('+1.00%')
             ->assertSee('1 buy / 1 sell')
             ->assertSee('id="mutual-fund-filters"', false)
             ->assertSee('aria-label="Mutual-fund holding trends"', false)
             ->assertDontSee('data-table-export="csv"', false) // Market data is not downloadable on any plan.
             ->assertDontSee('data-table-export="excel"', false)
-            ->assertSee('data-label="Sep-26 -&gt; Oct-26"', false)
+            ->assertSee('data-label="Oct-26"', false)
             ->assertDontSee('My Watchlists');
     }
 
@@ -84,7 +87,7 @@ class MutualFundControllerTest extends TestCase
             ->assertDontSee('Beta Healthcare')
             ->assertViewHas('matrix', fn (array $matrix): bool => count($matrix['stocks']) === 1
                 && $matrix['stocks'][0]['stock_id'] === $technologyStock->id
-                && $matrix['stocks'][0]['values']['Sep-26 -> Oct-26'] === 1.0);
+                && $matrix['stocks'][0]['values']['Oct-26'] === 1.0);
     }
 
     public function test_matrix_rejects_a_holding_change_range_with_minimum_above_maximum(): void
@@ -404,6 +407,26 @@ class MutualFundControllerTest extends TestCase
             ->assertOk()
             ->assertSee(e(route('mutual-funds.index', ['stock' => 'CONCORDBIO', 'market_category' => 'ALL'])), false)
             ->assertDontSee('search=CONCORDBIO', false);
+    }
+
+    public function test_a_company_spelled_differently_each_month_is_still_one_stock_with_one_change(): void
+    {
+        $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 4.0, null, null, 'Acme Industries Ltd.');
+        $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 7.0, null, null, 'EQ - ACME INDUSTRIES LIMITED');
+        $this->addHolding('Scheme Alpha', '2026-11-01', 'Nov-26', 9.0, null, null, 'Acme Industries Limited');
+
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
+            ->get(route('mutual-funds.index', ['category' => 'Small Cap', 'total_periods' => 2, 'target_count' => 2, 'smart_filter' => 'positive', 'market_category' => 'ALL']))
+            ->assertOk()
+            ->assertViewHas('matrix', function (array $matrix): bool {
+                $row = $matrix['stocks'][0] ?? null;
+
+                return count($matrix['stocks']) === 1
+                    && $row['active_periods'] === 2
+                    && $row['positive_periods'] === 2
+                    && $row['values']['Nov-26'] === 2.0
+                    && $row['values']['Oct-26'] === 3.0;
+            });
     }
 
     private function addHolding(
