@@ -129,7 +129,8 @@ class SystemSyncService
         } catch (\Throwable $e) {
             Log::error('System NSE sync failed: '.$e->getMessage(), ['exception' => $e]);
 
-            SystemSyncLog::create([
+            // The database may be what failed, and this runs during sign-in, so it must not throw.
+            rescue(fn () => SystemSyncLog::create([
                 'trade_date' => $forceDate ?: Carbon::now('Asia/Kolkata')->format('Y-m-d'),
                 'synced_at' => now(),
                 'triggered_by' => $triggeredBy,
@@ -139,7 +140,7 @@ class SystemSyncService
                 'records_vg' => 0,
                 'records_bhavcopy' => 0,
                 'notes' => 'Execution error: '.$e->getMessage(),
-            ]);
+            ]));
 
             return [
                 'success' => false,
