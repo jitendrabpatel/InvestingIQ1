@@ -29,6 +29,7 @@
             <a href="{{ route('admin.settings.index', ['group' => $key]) }}"
                class="rounded-full px-3.5 py-1.5 text-xs font-bold {{ $key === $active ? 'bg-indigo-600 text-white shadow' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300' }}">{{ $item['name'] }}</a>
         @endforeach
+        <a href="{{ route('admin.payments.index') }}" class="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Razorpay ↗</a>
     </nav>
 
     <form method="POST" action="{{ route('admin.settings.update', $active) }}" class="glass-card space-y-5 rounded-2xl p-5">

@@ -28,7 +28,8 @@ class SystemSettingsTest extends TestCase
         $this->assertDatabaseCount('settings', 0);
 
         $this->actingAs($this->admin())->get(route('admin.settings.index', ['group' => 'ai']))->assertOk()
-            ->assertSeeText('System settings')->assertSeeText('Groq API key')->assertSeeText('GROQ_API_KEY');
+            ->assertSeeText('System settings')->assertSeeText('Groq API key')->assertSeeText('GROQ_API_KEY')
+            ->assertSee(route('admin.payments.index'));
     }
 
     public function test_saved_values_replace_env_and_empty_fields_go_back_to_env(): void
