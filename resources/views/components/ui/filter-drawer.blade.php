@@ -15,7 +15,7 @@
     <div
         id="{{ $id }}"
         data-filter-panel
-        class="fixed inset-x-0 bottom-0 z-50 hidden max-h-[85vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:static md:block md:max-h-none md:rounded-2xl md:shadow-none"
+        class="fixed inset-x-0 bottom-0 z-50 hidden max-h-[85vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:static md:block md:max-h-none md:rounded-2xl md:p-4 md:shadow-none"
         role="region"
         aria-label="{{ $label }}"
     >

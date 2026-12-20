@@ -6,7 +6,7 @@
 <div class="space-y-6">
 
     <!-- Navigation Subtabs -->
-    <div class="flex items-center space-x-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-slate-800 pb-3 [&>*]:shrink-0">
         <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
             <span>🎯</span> Breakouts
         </a>

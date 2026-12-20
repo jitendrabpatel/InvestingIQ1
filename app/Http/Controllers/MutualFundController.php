@@ -93,27 +93,33 @@ class MutualFundController extends Controller
             'names' => app(MutualFundStockMatcher::class)->unlinkedNamesFor($focusStock),
         ];
 
+        $filters = [
+            'amc' => $validated['amc'] ?? null,
+            'focus' => $focus,
+            'sector' => $validated['sector'] ?? null,
+            'market_cap_min' => $marketCapMin,
+            'market_cap_max' => $marketCapMax,
+            'holding_change_min' => $holdingChangeMin,
+            'holding_change_max' => $holdingChangeMax,
+        ];
+        $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
         $matrix = $trendService->buildMatrix(
             $category,
             $totalPeriods,
             $targetCount,
             $validated['smart_filter'] ?? null,
             $validated['search'] ?? '',
-            $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY,
+            $marketCategory,
             $schemeCode,
-            [
-                'amc' => $validated['amc'] ?? null,
-                'focus' => $focus,
-                'sector' => $validated['sector'] ?? null,
-                'market_cap_min' => $marketCapMin,
-                'market_cap_max' => $marketCapMax,
-                'holding_change_min' => $holdingChangeMin,
-                'holding_change_max' => $holdingChangeMax,
-            ]
+            $filters
         );
 
         return view('mutual_funds.index', [
             'matrix' => $matrix,
+            // One month has nothing to be compared with, so show what funds hold in it.
+            'monthHoldings' => $months->count() === 1
+                ? $trendService->monthHoldings($months[0]->holding_month, $category, $validated['search'] ?? '', $marketCategory, $schemeCode, $filters)
+                : null,
             'categories' => $categories,
             'amcs' => $amcs,
             'sectors' => $sectors,
@@ -131,7 +137,7 @@ class MutualFundController extends Controller
             'search' => $validated['search'] ?? '',
             'focusStock' => $focusStock,
             'stockRequested' => $validated['stock'] ?? null,
-            'marketCategory' => $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY,
+            'marketCategory' => $marketCategory,
             'marketCategories' => Stock::MARKET_CATEGORIES,
             'maxPeriods' => $maxPeriods,
             'fullAccess' => $fullAccess,

@@ -116,7 +116,7 @@
             el('h3', 'text-lg font-extrabold text-slate-900 dark:text-white', data.sector),
             el('p', 'mt-1 text-xs text-slate-500 dark:text-slate-400', `${data.period.from} → ${data.period.to} · ${data.stocks.length} stocks with buying or selling · largest moves first`),
         );
-        const wrap = el('div', 'max-h-[60vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800');
+        const wrap = el('div', 'overflow-auto md:max-h-[60vh] rounded-xl border border-slate-200 dark:border-slate-800');
         const table = el('table', 'w-full min-w-[38rem] text-left text-xs');
         const head = el('tr', 'sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400');
         ['Stock', 'Schemes bought / sold', 'New / exited', 'Net buying', 'Held now'].forEach((title, index) => head.append(el('th', `px-3 py-2 ${index > 0 ? 'text-right' : ''}`, title)));

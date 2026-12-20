@@ -94,41 +94,4 @@ abstract class StockDailyDataset extends ImportDataset
 
         return $existing;
     }
-
-    /**
-     * Stock ids by symbol, adding stocks this database has never seen. Existing stocks are not changed.
-     *
-     * @param  list<array<string, mixed>>  $records
-     * @return array<string, int>
-     */
-    private function stockIds(array $records): array
-    {
-        $bySymbol = array_column($records, null, 'symbol');
-        $symbols = array_map('strval', array_keys($bySymbol));
-        $find = static function () use ($symbols): array {
-            $ids = [];
-            foreach (DB::table('stocks')->whereIn('symbol', $symbols)->pluck('id', 'symbol') as $symbol => $id) {
-                $ids[strtoupper((string) $symbol)] = (int) $id;
-            }
-
-            return $ids;
-        };
-
-        $known = $find();
-        $missing = array_values(array_filter($symbols, static fn (string $symbol): bool => ! isset($known[$symbol])));
-        if ($missing === []) {
-            return $known;
-        }
-
-        $now = now();
-        DB::table('stocks')->insertOrIgnore(array_map(static fn (string $symbol): array => [
-            'symbol' => $symbol,
-            'company_name' => $bySymbol[$symbol]['company_name'],
-            'series' => $bySymbol[$symbol]['series'] ?? 'EQ',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], $missing));
-
-        return $find();
-    }
 }

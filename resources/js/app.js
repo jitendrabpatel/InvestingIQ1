@@ -1,3 +1,4 @@
+import './navigation.js';
 const root = document.documentElement;
 const sidebarStorageKey = 'sidebar-collapsed';
 const modalReturnFocus = new WeakMap();
@@ -75,6 +76,7 @@ const setDrawerOpen = (open) => {
 
     if (open) {
         drawerPanel.querySelector('[data-drawer-close]')?.focus();
+        drawerPanel.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'center' });
     } else {
         drawerReturnFocus?.focus();
         drawerReturnFocus = null;
@@ -417,7 +419,7 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
 
 const exportCellText = (cell) => {
     const clone = cell.cloneNode(true);
-    clone.querySelectorAll('[data-sort-indicator]').forEach((indicator) => indicator.remove());
+    clone.querySelectorAll('[data-sort-indicator], [data-mobile-row-toggle]').forEach((indicator) => indicator.remove());
 
     return clone.innerText.trim().replace(/\s+/g, ' ');
 };
@@ -822,6 +824,56 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
         });
     });
 }
+
+/**
+ * Phones stack each row as a card, so hundreds of rows would make an endless page. Show them in
+ * batches: every row stays in the table (search, sort and export still see all of them).
+ */
+(() => {
+    const BATCH = 30;
+    if (document.documentElement.dataset.phoneTables === 'scroll') {
+        return;
+    }
+
+    document.querySelectorAll('[data-data-table]').forEach((container) => {
+        const body = container.querySelector('table')?.tBodies[0];
+        if (!body || body.rows.length <= BATCH) {
+            return;
+        }
+
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.dataset.rowsMore = '';
+        more.className = 'mt-3 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 md:hidden';
+        container.append(more);
+        let limit = BATCH;
+
+        const apply = () => {
+            let shown = 0;
+            Array.from(body.rows).forEach((row) => {
+                // Rows a page filter has hidden do not count towards the batch.
+                const filtered = row.hidden || row.classList.contains('hidden') || row.style.display === 'none';
+                const deferred = !filtered && ++shown > limit;
+                row.classList.toggle('row-deferred', deferred);
+            });
+            more.classList.toggle('hidden', shown <= limit);
+            more.textContent = `Show ${Math.min(BATCH, shown - limit)} more (${Math.min(limit, shown)} of ${shown} shown)`;
+        };
+
+        more.addEventListener('click', () => {
+            limit += BATCH;
+            apply();
+        });
+        container.addEventListener('iq:show-rows', (event) => {
+            limit = Math.max(BATCH, event.detail);
+            apply();
+        });
+        // Sorting and filtering reorder or hide rows; apply the batch again afterwards.
+        const reapply = () => window.requestAnimationFrame(apply);
+        ['click', 'change', 'input'].forEach((type) => document.addEventListener(type, reapply));
+        apply();
+    });
+})();
 
 /**
  * Resizable columns for every data table on tablet and desktop. Drag the right edge of a column heading

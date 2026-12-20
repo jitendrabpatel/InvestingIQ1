@@ -81,8 +81,7 @@ html:not(.dark) .glass-card {
 }
 
 html:not(.dark) .glass-card:hover {
-    border-color: rgba(99, 102, 241, 0.5);
-    box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.1);
+    border-color: #cbd5e1;
 }
 
 html:not(.dark) table thead tr {
@@ -118,8 +117,7 @@ html.dark .glass-card {
 }
 
 html.dark .glass-card:hover {
-    border-color: rgba(99, 102, 241, 0.5);
-    box-shadow: 0 8px 24px -4px rgba(99, 102, 241, 0.15);
+    border-color: rgba(100, 116, 139, 0.5);
 }
 
 html:not(.dark) .custom-scrollbar::-webkit-scrollbar-track {
@@ -155,30 +153,41 @@ html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
     border-radius: 9999px;
 }
 
-html.sidebar-collapsed #app-sidebar {
-    width: 5rem;
+/* The menu as a narrow icon rail: always on tablets, and on computers when collapsed. */
+@media (min-width: 768px) and (max-width: 1023px) {
+    #app-sidebar .app-sidebar-label,
+    #app-sidebar [data-menu-heading] { display: none; }
+    #app-sidebar [data-menu-items] { display: block !important; }
+    #app-sidebar .app-sidebar-link { justify-content: center; }
+    #app-sidebar [data-menu-group] + [data-menu-group] { border-top: 1px solid rgb(148 163 184 / 0.35); padding-top: 0.5rem; }
 }
 
-html.sidebar-collapsed #app-main,
-html.sidebar-collapsed #app-footer {
-    padding-left: 5rem;
+@media (min-width: 1024px) {
+    html.sidebar-collapsed #app-sidebar { width: 5rem; }
+    html.sidebar-collapsed #app-main { padding-left: 6.5rem; }
+    html.sidebar-collapsed #app-footer { padding-left: 5rem; }
+    html.sidebar-collapsed #app-sidebar .app-sidebar-label,
+    html.sidebar-collapsed #app-sidebar [data-menu-heading] { display: none; }
+    html.sidebar-collapsed #app-sidebar [data-menu-items] { display: block !important; }
+    html.sidebar-collapsed #app-sidebar .app-sidebar-link { justify-content: center; }
+    html.sidebar-collapsed #app-sidebar [data-menu-group] + [data-menu-group] { border-top: 1px solid rgb(148 163 184 / 0.35); padding-top: 0.5rem; }
 }
 
-html.sidebar-collapsed .app-sidebar-label,
-html.sidebar-collapsed .app-sidebar-section {
-    display: none;
-}
+[data-menu-heading][aria-expanded='false'] + [data-menu-items] { display: none; }
+[data-menu-heading][aria-expanded='false'] [data-menu-chevron] { transform: rotate(-90deg); }
 
-html.sidebar-collapsed .app-sidebar-link {
-    justify-content: center;
-}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* The page behind an open dialog must not scroll. */
+html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), #system-sync-modal:not(.hidden)) { overflow: hidden; }
 
 @media (max-width: 767px) {
-    #app-main {
-        padding-bottom: 6rem;
-    }
+    /* Room for the bottom bar, so it never covers the end of the page or the footer. */
+    body { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
 
     html:not([data-phone-tables='scroll']) .data-table-region {
+        max-height: none !important;
         overflow: visible !important;
         border: 0 !important;
         border-radius: 0 !important;
@@ -362,6 +371,28 @@ html.sidebar-collapsed .app-sidebar-link {
     }
 }
 
+/* Closed phone cards show the stock and its next two figures (price and change on most lists). */
+@media (max-width: 767px) {
+    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; }
+    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]):not([data-mobile-expanded='true']) > td:is(:nth-child(2), :nth-child(3)) {
+        display: block !important;
+        border-bottom: 0 !important;
+        padding: 0.35rem 0 0 !important;
+    }
+    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] > td:is(:nth-child(2), :nth-child(3))::before { margin-bottom: 0.15rem; }
+}
+
+/* Rows held back on phones until "Show more" is tapped. */
+@media (max-width: 767px) {
+    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr.row-deferred { display: none !important; }
+}
+
+/* Controls and charts never push a phone screen wider than itself. */
+select,
+input[type='file'] { max-width: 100%; }
+canvas { max-width: 100% !important; }
+.glass-card { min-width: 0; }
+
 /* Skeleton overlay shown while a filter/pagination navigation is in flight. */
 [data-skeleton-region] {
     position: relative;
@@ -399,11 +430,29 @@ button[data-loading] {
     opacity: 0.75;
 }
 
+/* Phones showing tables as tables: keep the name column in view while swiping across. */
+@media (max-width: 767px) {
+    html[data-phone-tables='scroll'] .data-table-region { max-height: none !important; }
+    html[data-phone-tables='scroll'] .financial-data-table :is(tbody td, thead th):first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        max-width: 45vw;
+        background-color: #ffffff;
+    }
+    html.dark[data-phone-tables='scroll'] .financial-data-table :is(tbody td, thead th):first-child { background-color: #0f172a; }
+}
+
+/* The open/close button of phone cards. */
+@media (min-width: 768px) {
+    .mobile-stock-row-toggle { display: none; }
+}
+
 /* Desktop/tablet data grids: sticky header, pinned first column, scroll shadows. */
 @media (min-width: 768px) {
     .data-table-region {
         --table-surface: #ffffff;
-        max-height: 75vh;
+        max-height: calc(100dvh - 7rem);
         background:
             linear-gradient(to right, var(--table-surface) 30%, transparent) left center / 2.5rem 100% no-repeat local,
             linear-gradient(to left, var(--table-surface) 30%, transparent) right center / 2.5rem 100% no-repeat local,
@@ -582,3 +631,13 @@ html.is-resizing-columns * {
     cursor: col-resize !important;
     user-select: none !important;
 }
+
+/* Text scrolling under the header must not show through it. */
+html:not(.dark) body > header.glass-panel { background: rgb(255 255 255 / 0.97); }
+html.dark body > header.glass-panel { background: rgb(8 13 26 / 0.97); }
+
+/* Keep the scrollbar's space while a dialog locks the page, so nothing re-wraps or shifts. */
+html { scrollbar-gutter: stable; }
+
+#app-main form label { max-width: 100%; }
+#app-main form label :is(input, select) { max-width: 100%; }

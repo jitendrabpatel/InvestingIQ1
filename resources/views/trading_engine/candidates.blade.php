@@ -24,7 +24,7 @@
 <div class="space-y-6">
 
     <!-- Navigation Subtabs -->
-    <div class="flex items-center space-x-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-slate-800 pb-3 [&>*]:shrink-0">
         <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-bold bg-violet-50 dark:bg-violet-600/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 flex items-center gap-2">
             <span>🎯</span> {{ $showPlans && ! $isEducation ? 'Trade Candidates' : 'Breakout Screener' }}
             <span class="px-2 py-0.5 text-xs rounded-full bg-violet-100 dark:bg-violet-500/20 text-violet-800 dark:text-violet-200 font-bold">{{ $totalCandidates }}</span>

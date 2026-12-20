@@ -453,4 +453,28 @@ class MutualFundControllerTest extends TestCase
             'value_cr' => 10,
         ]);
     }
+
+    public function test_a_single_month_shows_what_funds_hold_until_a_second_month_is_added(): void
+    {
+        $stock = Stock::create(['symbol' => 'ALPHA', 'company_name' => 'Alpha Ltd', 'series' => 'EQ']);
+        $this->addHolding('Scheme Alpha', '2026-11-01', 'Nov-26', 4.0, $stock->id, null, 'Alpha Ltd');
+        $this->addHolding('Scheme Beta', '2026-11-01', 'Nov-26', 2.0, $stock->id, null, 'Alpha Ltd');
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('mutual-funds.index'))
+            ->assertOk()
+            ->assertSeeText('Only Nov-26 is on file')
+            ->assertSeeText('Upload Oct-26')
+            ->assertSeeText('3.00%')
+            ->assertViewHas('monthHoldings', fn (array $rows): bool => count($rows) === 1 && $rows[0]['fund_count'] === 2 && $rows[0]['value_cr'] === 20.0);
+
+        $this->addHolding('Scheme Alpha', '2026-10-01', 'Oct-26', 3.0, $stock->id, null, 'Alpha Ltd');
+        MutualFundTrendService::flushFacetCache();
+
+        $this->get(route('mutual-funds.index'))
+            ->assertOk()
+            ->assertDontSeeText('is on file, so this is')
+            ->assertViewHas('monthHoldings', null)
+            ->assertViewHas('matrix', fn (array $matrix): bool => $matrix['total_stock_count'] === 1);
+    }
 }

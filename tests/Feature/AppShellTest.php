@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class AppShellTest extends TestCase
@@ -47,5 +48,36 @@ class AppShellTest extends TestCase
         $response->assertOk()
             ->assertSee(route('admin.dashboard'), false)
             ->assertSee('Admin Panel');
+    }
+
+    public function test_bottom_bar_has_four_entries_and_a_button_for_the_full_menu(): void
+    {
+        $user = User::factory()->create();
+
+        $html = $this->actingAs($user)->get(route('risk-calculator.index'))->assertOk()->getContent();
+        $bar = str($html)->betweenFirst('id="app-bottom-nav"', '</nav>');
+
+        $this->assertSame(4, $bar->substrCount('<a'));
+        $this->assertTrue($bar->contains('data-drawer-open'));
+    }
+
+    public function test_every_menu_entry_has_a_route_and_an_icon(): void
+    {
+        foreach (config('modules') as $module) {
+            $this->assertTrue(Route::has($module['route']), $module['route']);
+            $this->assertStringContainsString("'{$module['icon']}' =>", file_get_contents(resource_path('views/components/ui/icon.blade.php')));
+        }
+    }
+
+    public function test_a_page_below_a_module_links_back_to_it(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('settings.display'))
+            ->assertOk()
+            ->assertSee('aria-label="Breadcrumb"', false)
+            ->assertSee('data-back-link', false);
+
+        $this->get(route('risk-calculator.index'))->assertDontSee('aria-label="Breadcrumb"', false);
     }
 }

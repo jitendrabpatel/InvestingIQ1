@@ -15,6 +15,7 @@ Rules:
 - Only one import runs at a time.
 
 Transferred: mutual fund holdings, 52-week highs, volume gainers, OHLCV price history. Stocks named in a file but missing on the target are created.
+MF Trends and Fund Flow Tracker compare a month with the one before, so upload at least two months in a row (the default view compares four). With one month, MF Trends lists that month's holdings. Both pages update by themselves when an import completes; no command is needed.
 Rebuilt on the target: fund flows and MF Trends caches (holdings), daily summaries and archive entries (52-week highs, volume gainers).
 Not transferred: users, payments, settings, momentum scores, pattern matches, trade setups, archive raw files.
 

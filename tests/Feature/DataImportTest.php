@@ -269,4 +269,26 @@ class DataImportTest extends TestCase
             ->assertOk()
             ->assertSee(route('admin.imports.index'), false);
     }
+
+    public function test_holdings_imported_on_a_site_without_the_stocks_show_on_mf_trends(): void
+    {
+        $header = "schemecode,scheme_name,category,fincode,symbol,stock_key,stock_name,month_label,shares,weight_pct,value_cr\n";
+
+        // The first month names the stock only in the fund's own words, so it cannot be linked yet.
+        $this->import('mf_holdings', $header."1,Scheme A,Mid Cap,5,,FC:5,Alpha Inds,Nov-26,10,2.5,7\n");
+        $this->get(route('mutual-funds.index', ['market_category' => 'ALL']))->assertOk()->assertSeeText('Only Nov-26 is on file');
+
+        $import = $this->import('mf_holdings', $header."1,Scheme A,Mid Cap,5,ALPHA,FC:5,Alpha Industries Ltd,Oct-26,8,1.5,5\n");
+
+        $this->assertSame('completed', $import->status);
+        $stockId = DB::table('stocks')->where('symbol', 'ALPHA')->value('id');
+        $this->assertNotNull($stockId);
+        $this->assertSame(2, DB::table('mutual_fund_holdings')->where('stock_id', $stockId)->count());
+        $this->assertSame(1, DB::table('mutual_fund_flows')->count());
+
+        // The page as it opens: Main Board, no filters, nothing run by hand.
+        $this->get(route('mutual-funds.index'))
+            ->assertOk()
+            ->assertViewHas('matrix', fn (array $matrix): bool => $matrix['transitions'] === ['Nov-26'] && $matrix['stocks'][0]['values']['Nov-26'] === 1.0);
+    }
 }

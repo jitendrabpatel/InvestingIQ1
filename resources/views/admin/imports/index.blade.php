@@ -21,8 +21,8 @@
                     @endforeach
                 </select>
             </label>
-            <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">File
-                <input id="import-file" type="file" accept=".csv,text/csv" class="mt-1 block text-sm">
+            <label class="min-w-0 max-w-full text-sm font-semibold text-slate-700 dark:text-slate-300">File
+                <input id="import-file" type="file" accept=".csv,text/csv" class="mt-1 block w-full max-w-full text-sm">
             </label>
             <button type="button" id="import-start" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-60">Upload</button>
             <button type="button" id="import-stop" class="hidden rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold dark:border-slate-600">Pause upload</button>
@@ -60,6 +60,9 @@
             @foreach($datasets as $key => $dataset)
                 <div class="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                     <h3 class="font-bold text-slate-900 dark:text-white">{{ $dataset['label'] }}</h3>
+                    @if($key === 'mf_holdings' && count($dataset['months']) === 1)
+                        <p class="rounded-lg bg-amber-500/10 p-2 text-xs font-semibold text-amber-800 dark:text-amber-300">Only one month is stored. MF Trends and Fund Flow Tracker need at least two months in a row: upload the month before this one as well.</p>
+                    @endif
                     @if($key !== 'mf_holdings')
                         <form method="GET" action="{{ route('admin.imports.export', $key) }}" class="flex flex-wrap items-end gap-2 text-sm">
                             <label>From <input type="date" name="from" class="block rounded-lg border border-slate-300 bg-white px-2 py-1 dark:border-slate-600 dark:bg-slate-900"></label>

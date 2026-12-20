@@ -287,6 +287,58 @@ class MutualFundTrendService
     }
 
     /**
+     * What funds hold in one month, per stock. Shown while only one month is on file and there is
+     * nothing to compare it with.
+     *
+     * @param  array<string, mixed>  $filters  the same filters as buildMatrix(); holding changes do not apply
+     * @return list<array{stock_name: string, symbol: ?string, sector: ?string, fund_count: int, average_weight: float, value_cr: float}>
+     */
+    public function monthHoldings(
+        string $month,
+        string $category,
+        string $search,
+        string $marketCategory,
+        ?int $schemeCode,
+        array $filters = []
+    ): array {
+        $arguments = [$month, 1, $category === 'ALL' ? null : $category, trim($search), $marketCategory, $schemeCode, $filters['amc'] ?? null, $filters['focus'] ?? null];
+        $rows = CompressedCache::remember(
+            'mutual-funds.month.v'.self::cacheVersion().'.'.md5(json_encode($arguments)),
+            self::TRANSITION_CACHE_TTL_SECONDS,
+            fn (): array => DB::query()
+                ->fromSub($this->monthChanges(...$arguments)->selectRaw('SUM(value_cr) AS value_cr'), 'scheme_holdings')
+                ->selectRaw('MAX(stock_name) AS stock_name, MAX(stock_id) AS stock_id, COUNT(*) AS fund_count, AVG(delta) AS average_weight, SUM(value_cr) AS value_cr')
+                ->groupByRaw("COALESCE(stock_id, 0), CASE WHEN stock_id IS NULL THEN stock_key ELSE '' END")
+                ->get()
+                ->map(static fn (object $row): array => (array) $row)
+                ->all()
+        );
+
+        $stocks = Stock::query()->whereIn('id', array_filter(array_column($rows, 'stock_id')))->get(['id', 'symbol', 'sector', 'market_cap_cr'])->keyBy('id');
+        $holdings = [];
+        foreach ($rows as $row) {
+            $stock = $row['stock_id'] ? $stocks->get($row['stock_id']) : null;
+            $marketCap = $stock?->market_cap_cr;
+            if ((($filters['sector'] ?? null) !== null && $stock?->sector !== $filters['sector'])
+                || (($filters['market_cap_min'] ?? null) !== null && ($marketCap === null || (float) $marketCap < $filters['market_cap_min']))
+                || (($filters['market_cap_max'] ?? null) !== null && ($marketCap === null || (float) $marketCap > $filters['market_cap_max']))) {
+                continue;
+            }
+            $holdings[] = [
+                'stock_name' => (string) $row['stock_name'],
+                'symbol' => $stock?->symbol,
+                'sector' => $stock?->sector,
+                'fund_count' => (int) $row['fund_count'],
+                'average_weight' => round((float) $row['average_weight'], 2),
+                'value_cr' => round((float) $row['value_cr'], 2),
+            ];
+        }
+        usort($holdings, static fn (array $left, array $right): int => $right['value_cr'] <=> $left['value_cr']);
+
+        return $holdings;
+    }
+
+    /**
      * @param  list<int>  $stockIds
      * @return Collection<int, object{stock_id: int, change: float, latest_month: string, previous_month: string}>
      */

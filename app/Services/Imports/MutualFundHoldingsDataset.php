@@ -86,7 +86,7 @@ class MutualFundHoldingsDataset extends ImportDataset
             'category' => $this->text($row, 'category', 100) ?? 'Other',
             'amc' => $this->text($row, 'amc', 150),
             'fincode' => $fincode,
-            'symbol' => $this->text($row, 'symbol', 30),
+            'symbol' => $this->symbol($row),
             'stock_key' => $stockKey,
             'stock_name' => $stockName,
             'month_label' => $monthLabel,
@@ -124,8 +124,11 @@ class MutualFundHoldingsDataset extends ImportDataset
             ->all();
         $existing = count(array_filter($records, fn (array $record): bool => isset($stored[$this->key($record)])));
 
-        $symbols = array_values(array_filter(array_unique(array_column($records, 'symbol'))));
-        $stockIds = DB::table('stocks')->whereIn('symbol', $symbols)->pluck('id', 'symbol')->all();
+        // Stocks this database has never seen are added, or their holdings would stay out of the Main Board view.
+        $stockIds = $this->stockIds(array_map(
+            static fn (array $record): array => ['symbol' => $record['symbol'], 'company_name' => $record['stock_name']],
+            array_values(array_filter($records, static fn (array $record): bool => $record['symbol'] !== null))
+        ));
 
         $now = now();
         $linked = $unlinked = [];
@@ -155,11 +158,46 @@ class MutualFundHoldingsDataset extends ImportDataset
     {
         MutualFundTrendService::flushFacetCache();
         app(MutualFundStockMatcher::class)->linkUnlinked();
+        $this->shareLinksBetweenMonths();
+        MutualFundTrendService::flushFacetCache();
 
         foreach (['mutual-funds:build-flows', 'mutual-funds:warm-cache'] as $command) {
             if (Artisan::call($command) !== 0) {
                 throw new RuntimeException("The {$command} step failed after the holdings import.");
             }
         }
+
+        $months = app(MutualFundTrendService::class)->availableMonths();
+        if ($months->count() === 1) {
+            $import->note("Only {$months[0]->month_label} is stored. Upload the month before or after it to see buying and selling on MF Trends.");
+        }
+    }
+
+    /** A fund identifier linked to one stock in any month is linked to it in every month. */
+    private function shareLinksBetweenMonths(): void
+    {
+        $unlinked = DB::table('mutual_fund_holdings')->whereNull('stock_id')->distinct()->pluck('stock_key');
+        foreach ($unlinked->chunk(500) as $keys) {
+            $links = DB::table('mutual_fund_holdings')
+                ->whereIn('stock_key', $keys->all())
+                ->whereNotNull('stock_id')
+                ->groupBy('stock_key')
+                ->havingRaw('COUNT(DISTINCT stock_id) = 1')
+                ->selectRaw('stock_key, MAX(stock_id) AS stock_id')
+                ->pluck('stock_id', 'stock_key');
+            foreach ($links as $key => $stockId) {
+                DB::table('mutual_fund_holdings')->where('stock_key', $key)->whereNull('stock_id')->update(['stock_id' => $stockId]);
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, ?string>  $row
+     */
+    private function symbol(array $row): ?string
+    {
+        $symbol = strtoupper((string) $this->text($row, 'symbol', 30));
+
+        return preg_match('/^[A-Z0-9&._-]+$/', $symbol) === 1 ? $symbol : null;
     }
 }

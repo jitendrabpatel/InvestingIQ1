@@ -19,9 +19,9 @@
 
     <!-- Top Controls: Date Switcher & Search -->
     <x-ui.filter-drawer id="dashboard-filter-drawer" label="Date, category & search" class="glass-panel rounded-2xl">
-    <div class="flex flex-col gap-4 p-4">
-        <div class="flex flex-wrap items-center gap-3">
-            <span class="text-xs uppercase font-bold tracking-wider text-slate-600 dark:text-slate-400">Trade Date:</span>
+    <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-end gap-3">
+            <span class="text-xs uppercase md:sr-only font-bold tracking-wider text-slate-600 dark:text-slate-400">Trade Date:</span>
             <form method="GET" action="{{ route('dashboard') }}" id="date-form" class="flex flex-wrap items-end gap-2">
                 <select name="date" onchange="document.getElementById('date-form').submit()" 
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
@@ -345,7 +345,7 @@
                         <div class="bg-emerald-500 transition-all" style="width: {{ $newBreakoutWidth }}%"></div>
                         <div class="bg-amber-500 transition-all" style="width: {{ $continuingWidth }}%"></div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div class="grid grid-cols-2 gap-3 text-xs lg:grid-cols-1 xl:grid-cols-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span> New

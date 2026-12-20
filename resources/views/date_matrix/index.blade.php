@@ -22,12 +22,12 @@
         </div>
 
         <!-- Controls: Days selector, Sort & Export CSV -->
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
             <!-- Days Window Form -->
-            <form method="GET" action="{{ route('date-matrix.index') }}" class="flex flex-wrap items-center gap-2">
+            <form method="GET" action="{{ route('date-matrix.index') }}" class="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&>select]:max-w-full">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 
-                <div class="flex items-center space-x-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
+                <div class="no-scrollbar flex max-w-full items-center space-x-1 overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
                     <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2">Window:</label>
                     @php
                         $userIsPro = app(\App\Services\FeatureAccess::class)->allows('date_matrix_extended', auth()->user());
@@ -138,7 +138,7 @@
     <!-- 3 Facility Sub-Tabs Navigation -->
     <div class="border-b border-slate-200 dark:border-slate-800">
         <div class="flex flex-wrap items-center justify-between gap-4">
-            <nav class="flex space-x-2 -mb-px">
+            <nav class="no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
                 <!-- Facility 1: 52-Week High Matrix -->
                 <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '52wh' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
@@ -306,7 +306,7 @@
             </div>
 
             <!-- Columns on Screen / Column Width Presets -->
-            <div class="flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 shadow-sm">
+            <div class="flex max-w-full flex-wrap items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 shadow-sm">
                 <label for="matrix-col-preset" class="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Columns on Screen:</label>
                 <select id="matrix-col-preset" onchange="applyColumnPreset(this.value)" 
                         class="bg-transparent border-0 text-xs font-bold text-slate-800 dark:text-slate-200 focus:ring-0 focus:outline-none cursor-pointer">
@@ -332,7 +332,7 @@
         </div>
 
         <!-- Right: Horizontal Scroll Navigator Controls (Active in Scroll Mode) -->
-        <div id="matrix-scroll-nav" class="flex items-center gap-1.5">
+        <div id="matrix-scroll-nav" class="flex max-w-full flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 hidden sm:inline mr-1">Scroll Dates:</span>
             
             <button type="button" onclick="scrollMatrixTo('start')"
@@ -368,7 +368,7 @@
 
     <!-- Calendar Column Matrix Table Container with Interactive Screen-Fit & Horizontal Scroll -->
     <div id="matrix-container-panel" data-skeleton-region class="glass-panel rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl transition-all">
-        <div id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[760px] relative scroll-smooth">
+        <div id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[70dvh] md:max-h-[calc(100dvh-7rem)] relative scroll-smooth">
             <table id="matrix-table" class="w-full text-left border-collapse transition-all">
                 <!-- Table Headers: Trading Dates in Header with Blue Theme -->
                 <thead class="sticky top-0 z-20 shadow-md">

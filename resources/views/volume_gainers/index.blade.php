@@ -37,9 +37,9 @@
             </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex max-w-full min-w-0 flex-wrap items-center gap-3">
             <span class="text-xs uppercase font-bold tracking-wider text-slate-600 dark:text-slate-400">Date:</span>
-            <form method="GET" action="{{ route('volume-gainers.index') }}" id="date-form" class="flex flex-wrap items-center gap-2">
+            <form method="GET" action="{{ route('volume-gainers.index') }}" id="date-form" class="flex max-w-full min-w-0 flex-wrap items-center gap-2">
                 <select name="date" onchange="document.getElementById('date-form').submit()" 
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($availableDates as $d)

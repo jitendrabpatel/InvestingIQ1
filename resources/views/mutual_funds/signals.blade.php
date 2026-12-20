@@ -99,7 +99,7 @@
 
     @if($months->isEmpty())
         <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">
-            Fund flows need at least two months of holdings. Import holdings, then run <code>php artisan mutual-funds:build-flows</code>.
+            Fund flows compare one month with the month before, so they need at least two months of holdings. They are worked out by themselves after each holdings import.
         </div>
     @else
         <nav class="flex flex-wrap gap-2" aria-label="Fund flow tracker views">
@@ -585,7 +585,7 @@
         if (rows.length === 0) {
             content.append(el('p', 'rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700', 'No schemes in this group.'));
         } else {
-            const wrap = el('div', 'max-h-[60vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800');
+            const wrap = el('div', 'overflow-auto md:max-h-[60vh] rounded-xl border border-slate-200 dark:border-slate-800');
             const table = el('table', 'w-full min-w-[40rem] text-left text-xs');
             const head = el('tr', 'sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400');
             ['Scheme', 'What it did', 'Shares', 'Portfolio weight', 'Value'].forEach((title, index) => head.append(el('th', `px-3 py-2 ${index > 1 ? 'text-right' : ''}`, title)));
@@ -752,7 +752,7 @@
         if (rows.length === 0) {
             content.append(el('p', 'rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700', 'No schemes with this pattern.'));
         } else {
-            const wrap = el('div', 'max-h-[60vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-800');
+            const wrap = el('div', 'overflow-auto md:max-h-[60vh] rounded-xl border border-slate-200 dark:border-slate-800');
             const table = el('table', 'w-full min-w-[48rem] text-left text-xs');
             const head = el('tr', 'bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400');
             const scheme = el('th', 'sticky left-0 top-0 z-20 min-w-56 bg-slate-50 px-3 py-2 dark:bg-slate-900', 'Scheme');

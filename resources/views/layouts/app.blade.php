@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'InvestingIQ - Intelligent Stock Momentum & Analytics')</title>
     
@@ -39,13 +39,9 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
-    @php
-        $modules = config('modules');
-    @endphp
-
     <header class="sticky top-0 z-50 glass-panel border-b border-slate-200 dark:border-slate-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex h-16 items-center gap-2 sm:gap-4">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div class="flex h-14 items-center gap-2 sm:gap-3 md:h-16">
                 <button
                     type="button"
                     class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
@@ -54,7 +50,7 @@
                     aria-expanded="false"
                     data-drawer-open
                 >
-                    <span aria-hidden="true" class="text-lg">☰</span>
+                    <x-ui.icon name="menu" />
                 </button>
                 <button
                     type="button"
@@ -63,11 +59,11 @@
                     aria-expanded="true"
                     data-sidebar-toggle
                 >
-                    <span aria-hidden="true" class="text-lg">☰</span>
+                    <x-ui.icon name="menu" />
                 </button>
                 <div class="flex min-w-0 items-center gap-3">
                     <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
-                        <div class="relative h-10 w-10 shrink-0 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
+                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl min-[360px]:block md:h-10 md:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
                             <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
                                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
                                 <svg class="w-6 h-6 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -90,9 +86,9 @@
                         <div class="min-w-0">
                             <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 font-heading whitespace-nowrap">
                                 Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
-                                <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 md:inline-flex">NSE Data</span>
+                                <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 xl:inline-flex">NSE Data</span>
                             </span>
-                            <span class="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 md:block">Algorithmic Momentum &amp; Intelligence</span>
+                            <span class="hidden whitespace-nowrap text-[11px] font-medium text-slate-500 dark:text-slate-400 xl:block">Algorithmic Momentum &amp; Intelligence</span>
                         </div>
                     </a>
                 </div>
@@ -105,13 +101,25 @@
                     aria-controls="global-search-dialog"
                     aria-expanded="false"
                     aria-keyshortcuts="Control+K Meta+K"
-                    class="mx-4 hidden min-w-0 max-w-sm flex-1 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950 lg:flex"
+                    class="mx-1 hidden min-w-0 max-w-sm flex-1 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950 md:flex lg:mx-4"
                 >
                     <span class="truncate">Search stocks, sectors, and funds...</span>
                     <kbd class="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Ctrl K</kbd>
                 </button>
 
                     <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    <button
+                        type="button"
+                        data-modal-open="global-search-dialog"
+                        data-global-search-open
+                        aria-haspopup="dialog"
+                        aria-controls="global-search-dialog"
+                        aria-expanded="false"
+                        aria-label="Search stocks, sectors, funds and pages"
+                        class="rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 md:hidden"
+                    >
+                        <x-ui.icon name="search" class="h-4 w-4" />
+                    </button>
                     <button
                         id="theme-toggle"
                         type="button"
@@ -133,7 +141,7 @@
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h10M4 17h7m9-1v4m-2-2h4" /></svg>
                         </a>
                     @endauth
-                    <a href="{{ route('pricing.index') }}" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 md:inline-block">Plans</a>
+                    <a href="{{ route('pricing.index') }}" class="hidden rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:text-indigo-600 dark:text-slate-300 dark:hover:text-indigo-300 xl:inline-block">Plans</a>
                     @auth
                         @php
                             $userBadge = auth()->user()->getTierBadge();
@@ -148,7 +156,7 @@
                             <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100 md:hidden" aria-hidden="true">
                                 {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
                             </span>
-                            <span class="hidden max-w-[100px] truncate text-xs font-bold text-slate-800 dark:text-slate-200 md:inline">
+                            <span class="hidden max-w-[100px] truncate text-xs font-bold text-slate-800 dark:text-slate-200 xl:inline">
                                 {{ auth()->user()->name }}
                             </span>
                         </a>
@@ -169,7 +177,7 @@
                     <button
                         type="button"
                         onclick="openSystemSyncModal()"
-                        class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:border-indigo-500/50 md:inline-flex"
+                        class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:border-indigo-500/50 lg:inline-flex"
                         title="View Centralized NSE Data Sync Status"
                     >
                         @if($sysMarket['is_trading_day'])
@@ -187,61 +195,46 @@
                     </button>
                 </div>
             </div>
-            <div class="pb-3 lg:hidden">
-                <button
-                    type="button"
-                    data-modal-open="global-search-dialog"
-                    data-global-search-open
-                    aria-haspopup="dialog"
-                    aria-controls="global-search-dialog"
-                    aria-expanded="false"
-                    aria-keyshortcuts="Control+K Meta+K"
-                    class="inline-flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950"
-                >
-                    <span>Search stocks, sectors, and funds...</span>
-                    <kbd class="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Ctrl K</kbd>
-                </button>
-            </div>
         </div>
     </header>
 
-    <aside id="app-sidebar" class="fixed bottom-0 left-0 top-16 z-30 hidden w-64 overflow-y-auto border-r border-slate-200 bg-white/95 transition-[width] dark:border-slate-800 dark:bg-slate-950/95 lg:block">
-        <div class="space-y-5 p-4">
-            <div class="app-sidebar-section px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Workspace</div>
-            <x-ui.module-navigation :modules="$modules" />
+    <aside id="app-sidebar" class="fixed bottom-0 left-0 top-16 z-30 hidden w-20 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white/95 transition-[width] dark:border-slate-800 dark:bg-slate-950/95 md:block lg:w-64">
+        <div class="p-3">
+            <x-ui.module-navigation />
         </div>
     </aside>
 
     <div id="mobile-nav-drawer" class="fixed inset-0 z-[60] hidden lg:hidden" aria-hidden="true">
         <button type="button" class="absolute inset-0 h-full w-full bg-slate-950/60 backdrop-blur-sm" aria-label="Close navigation menu" data-drawer-close></button>
-        <aside data-drawer-panel class="relative z-10 h-full w-[min(20rem,85vw)] -translate-x-full overflow-y-auto border-r border-slate-200 bg-white p-4 shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-950">
-            <div class="mb-6 flex items-center justify-between">
+        <aside data-drawer-panel role="dialog" aria-modal="true" aria-label="Menu" class="relative z-10 flex h-full w-[min(20rem,85vw)] -translate-x-full flex-col border-r border-slate-200 bg-white shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-950">
+            <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
                 <a href="{{ route('dashboard') }}" class="font-heading text-lg font-extrabold text-slate-900 dark:text-white">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></a>
                 <button type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" aria-label="Close navigation menu" data-drawer-close>Close</button>
             </div>
-            <x-ui.module-navigation :modules="$modules" />
-            @auth
-                <a href="{{ route('profile') }}" class="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-                    <span aria-hidden="true">👤</span> Profile &amp; account
-                </a>
-                <a href="{{ route('settings.display') }}" class="mt-2 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-                    <span aria-hidden="true">Aa</span> Display settings
-                </a>
-            @else
-                <a href="{{ route('login') }}" class="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-                    <span aria-hidden="true">→</span> Sign in
-                </a>
-            @endauth
+            <div data-drawer-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                <x-ui.module-navigation />
+                @auth
+                    <a href="{{ route('settings.display') }}" class="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                        <span aria-hidden="true">Aa</span> Display settings
+                    </a>
+                @else
+                    <a href="{{ route('login') }}" class="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                        <span aria-hidden="true">→</span> Sign in
+                    </a>
+                @endauth
+            </div>
         </aside>
     </div>
 
-    <nav class="fixed inset-x-0 bottom-0 z-40 overflow-x-auto border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95 md:hidden" aria-label="Quick navigation">
-        <x-ui.module-navigation :modules="$modules" variant="mobile" />
+    <nav id="app-bottom-nav" class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95 md:hidden" aria-label="Quick navigation">
+        <x-ui.module-navigation variant="mobile" />
     </nav>
+
+    <button type="button" data-back-to-top aria-label="Back to top" class="fixed bottom-20 right-3 z-30 hidden h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg font-bold text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 md:bottom-5">↑</button>
 
     <div id="toast-container" class="pointer-events-none fixed bottom-20 right-5 z-50 flex flex-col space-y-2 md:bottom-5"></div>
 
-    <main id="app-main" class="min-w-0 w-full flex-1 px-4 py-6 pb-24 transition-[padding] sm:px-6 md:pb-6 lg:pl-64">
+    <main id="app-main" class="min-w-0 w-full flex-1 px-4 py-4 transition-[padding] sm:px-6 md:py-6 md:pl-[6.5rem] lg:pl-[17.5rem]">
         <div class="mx-auto w-full max-w-7xl">
         {{-- Password sign-ups confirm their email by code, which starts the free trial. --}}
         @auth
@@ -292,12 +285,14 @@
 
         @include('layouts._plan-banner')
 
+        <x-ui.section-navigation />
+
         @yield('content')
         </div>
     </main>
 
     <!-- Footer -->
-    <footer id="app-footer" class="border-t border-slate-200 bg-white py-6 pl-0 text-center text-xs text-slate-600 transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 lg:pl-64">
+    <footer id="app-footer" class="border-t border-slate-200 bg-white py-6 pl-0 text-center text-xs text-slate-600 transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 md:pl-20 lg:pl-64">
         <div class="mx-auto max-w-7xl space-y-3 px-4">
             <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <div class="flex items-center gap-2">
