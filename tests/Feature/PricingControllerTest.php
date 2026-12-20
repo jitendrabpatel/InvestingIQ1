@@ -28,6 +28,8 @@ class PricingControllerTest extends TestCase
                     && $plans['PRO']['features'][$fundAdvanced] === false
                     && $plans['ELITE']['features'][$fundBasics] === true
                     && $plans['ELITE']['features'][$fundAdvanced] === true
+                    // The strategy simulator is not sold in any plan.
+                    && collect($plans)->flatMap(fn (array $plan) => array_keys($plan['features']))->doesntContain(fn (string $label) => str_contains(strtolower($label), 'strategy simulator'))
                     // Raw data downloads are in no plan, and trade setups are not sold without SEBI registration.
                     && collect($plans)->flatMap(fn (array $plan) => array_keys($plan['features']))->filter(fn (string $label) => str_contains(strtolower($label), 'download') || str_contains($label, 'Trade Candidates'))->isEmpty();
             });

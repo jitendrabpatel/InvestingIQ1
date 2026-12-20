@@ -63,12 +63,6 @@ return [
             'group' => 'Research',
             'default' => 'pro',
         ],
-        'strategy_simulator' => [
-            'label' => 'Strategy Simulator',
-            'description' => 'Six-model preset leaderboard and journal forward-testing.',
-            'group' => 'Research',
-            'default' => 'elite',
-        ],
         'simulation_lab' => [
             'label' => 'Simulation Lab & Credits',
             'description' => 'Pay-per-run custom backtests funded by credits, plus the credits page.',

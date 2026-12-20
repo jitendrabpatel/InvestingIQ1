@@ -2,24 +2,21 @@
 
 namespace App\Services;
 
-use App\Jobs\DiscoverMutualFundSchemesChunk;
-use App\Jobs\SyncMutualFundHoldingsChunk;
+use App\Exceptions\PortfolioSourceException;
 use App\Services\Insights\MutualFundStockMatcher;
 use Carbon\Carbon;
-use Illuminate\Bus\Batch;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Downloads the newest monthly equity holdings of every tracked mutual-fund scheme from the
- * Rupeevest portfolio tracker (the same source the MF2 desktop scraper uses) and upserts them into
- * mutual_fund_holdings. The work runs as a batch of small queued jobs so that no single job or web
- * request has to survive the ~1,200 sequential API calls.
+ * Downloads the newest monthly equity holdings of one mutual-fund scheme from the Rupeevest
+ * portfolio tracker (the same source the MF2 desktop scraper uses) and upserts them into
+ * mutual_fund_holdings. MutualFundSyncRunner works through all schemes.
  */
 class MutualFundHoldingsSyncService
 {
@@ -29,61 +26,6 @@ class MutualFundHoldingsSyncService
 
     /** Scheme codes found to hold no equity (debt, liquid, hybrid...), so later syncs skip them. */
     private const REJECTED_CACHE_KEY = 'mutual-funds.holdings-sync.rejected';
-
-    public const BATCH_CACHE_KEY = 'mutual-funds.holdings-sync.batch';
-
-    public const SUMMARY_CACHE_KEY = 'mutual-funds.holdings-sync.summary';
-
-    private const CHUNK_SIZE = 15;
-
-    /** Pause between API calls, in microseconds, to stay polite with the source. */
-    private const REQUEST_DELAY = 250_000;
-
-    /**
-     * Queues the sync as a batch and returns it, or returns the batch already running.
-     */
-    public function start(): ?Batch
-    {
-        $running = $this->currentBatch();
-        if ($running !== null && ! $running->finished() && ! $running->cancelled()) {
-            return $running;
-        }
-
-        $codes = $this->trackedSchemes()->pluck('scheme_code')->all();
-        if ($codes === []) {
-            return null;
-        }
-
-        $discovery = $this->undiscoveredSchemes();
-
-        Cache::forget(self::SUMMARY_CACHE_KEY);
-        $jobs = array_map(
-            static fn (array $chunk): SyncMutualFundHoldingsChunk => new SyncMutualFundHoldingsChunk($chunk),
-            array_chunk($codes, self::CHUNK_SIZE)
-        );
-        foreach (array_chunk($discovery, self::CHUNK_SIZE) as $entries) {
-            $jobs[] = new DiscoverMutualFundSchemesChunk($entries);
-        }
-
-        $batch = Bus::batch($jobs)
-            ->name('Mutual-fund holdings sync')
-            ->allowFailures()
-            ->finally(static function (Batch $batch): void {
-                app(self::class)->finish();
-            })
-            ->dispatch();
-
-        Cache::put(self::BATCH_CACHE_KEY, $batch->id, now()->addDay());
-
-        return $batch;
-    }
-
-    public function currentBatch(): ?Batch
-    {
-        $id = Cache::get(self::BATCH_CACHE_KEY);
-
-        return is_string($id) ? Bus::findBatch($id) : null;
-    }
 
     /**
      * Schemes already tracked in the trend database: one row per scheme code with the category and
@@ -109,66 +51,40 @@ class MutualFundHoldingsSyncService
     }
 
     /**
-     * Syncs the latest disclosed month for the given scheme codes.
+     * Downloads one scheme's portfolio and checks that the answer is usable. It does not retry:
+     * the runner tries the scheme again later.
      *
-     * @param  list<int>  $schemeCodes
-     * @return array{synced: int, failed: int, rows: int}
+     * @return array<string, mixed>
+     *
+     * @throws PortfolioSourceException
      */
-    public function syncSchemes(array $schemeCodes): array
+    public function fetchPortfolio(int $schemeCode): array
     {
-        $schemes = $this->trackedSchemes()->keyBy('scheme_code');
-        $result = ['synced' => 0, 'failed' => 0, 'rows' => 0];
-
-        foreach ($schemeCodes as $code) {
-            $scheme = $schemes->get($code);
-            if ($scheme === null) {
-                continue;
-            }
-
-            try {
-                $rows = $this->syncScheme($scheme);
-                $result['synced'] += $rows > 0 ? 1 : 0;
-                $result['rows'] += $rows;
-            } catch (Throwable $exception) {
-                $result['failed']++;
-                report($exception);
-            }
-
-            usleep(self::REQUEST_DELAY);
+        try {
+            $response = Http::acceptJson()
+                ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+                ->connectTimeout(10)
+                ->timeout(20)
+                ->get(self::PORTFOLIO_URL, ['schemecode' => $schemeCode]);
+        } catch (ConnectionException $exception) {
+            throw new PortfolioSourceException('The source did not answer in time.');
         }
 
-        return $result;
-    }
-
-    /**
-     * Replaces one scheme's holdings for the newest month the source reports.
-     *
-     * @param  array{scheme_code: int, scheme_name: string, category: string, amc: ?string}  $scheme
-     * @return int holding rows written
-     */
-    public function syncScheme(array $scheme): int
-    {
-        return $this->storePortfolio($scheme, $this->fetchPortfolio($scheme['scheme_code']));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function fetchPortfolio(int $schemeCode): array
-    {
-        $response = Http::acceptJson()
-            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
-            ->timeout(20)
-            ->retry(3, 1000, throw: false)
-            ->get(self::PORTFOLIO_URL, ['schemecode' => $schemeCode]);
-
         if (! $response->successful()) {
-            throw new \RuntimeException("Portfolio source answered {$response->status()} for scheme {$schemeCode}.");
+            $status = $response->status();
+
+            throw new PortfolioSourceException(
+                "Portfolio source answered {$status} for scheme {$schemeCode}.",
+                permanent: $response->clientError() && ! in_array($status, [408, 425, 429], true)
+            );
         }
 
         $payload = $response->json();
+        if (! is_array($payload) || (! array_key_exists('stock_data', $payload) && ! array_key_exists('fund_info', $payload))) {
+            throw new PortfolioSourceException('The source sent something other than portfolio data.');
+        }
 
-        return is_array($payload) ? $payload : [];
+        return $payload;
     }
 
     /**
@@ -232,6 +148,12 @@ class MutualFundHoldingsSyncService
 
         if ($records === []) {
             return 0;
+        }
+
+        // Stocks missing from the download are deleted below, so a cut-short answer must not get that far.
+        $stored = DB::table('mutual_fund_holdings')->where('scheme_code', $scheme['scheme_code'])->where('holding_month', $holdingMonth)->count();
+        if ($stored >= 10 && count($records) < $stored / 2) {
+            throw new PortfolioSourceException('The source lists '.count($records)." stocks where {$stored} are stored for {$monthLabel}; kept the stored ones.", permanent: true);
         }
 
         DB::transaction(function () use ($records, $scheme, $holdingMonth): void {
@@ -311,51 +233,21 @@ class MutualFundHoldingsSyncService
     }
 
     /**
-     * Fetches schemes new to the catalog and adds those that hold equity.
+     * Adds a scheme new to the catalog when it holds equity, and remembers it when it does not.
      *
-     * @param  list<array{scheme_code: int, scheme_name: string, amc: ?string}>  $entries
-     * @return array{discovered: int, failed: int, rows: int}
-     */
-    public function discoverSchemes(array $entries): array
-    {
-        $result = ['discovered' => 0, 'failed' => 0, 'rows' => 0];
-        $rejected = [];
-
-        foreach ($entries as $entry) {
-            try {
-                $rows = $this->discoverScheme($entry);
-                if ($rows > 0) {
-                    $result['discovered']++;
-                    $result['rows'] += $rows;
-                } else {
-                    $rejected[] = $entry['scheme_code'];
-                }
-            } catch (Throwable $exception) {
-                $result['failed']++;
-                report($exception);
-            }
-
-            usleep(self::REQUEST_DELAY);
-        }
-
-        $this->rememberRejected($rejected);
-
-        return $result;
-    }
-
-    /**
      * @param  array{scheme_code: int, scheme_name: string, amc: ?string}  $entry
+     * @param  array<string, mixed>  $payload
      * @return int holding rows written; 0 when the scheme holds no equity
      */
-    public function discoverScheme(array $entry): int
+    public function discoverScheme(array $entry, array $payload): int
     {
-        $payload = $this->fetchPortfolio($entry['scheme_code']);
         $category = $this->categoryFor((string) ($payload['fund_info'][0]['classification'] ?? ''));
-        if ($category === null) {
-            return 0;
+        $rows = $category === null ? 0 : $this->storePortfolio(['category' => $category] + $entry, $payload);
+        if ($rows === 0) {
+            $this->rememberRejected([$entry['scheme_code']]);
         }
 
-        return $this->storePortfolio($entry + ['category' => $category], $payload);
+        return $rows;
     }
 
     /**
@@ -407,27 +299,6 @@ class MutualFundHoldingsSyncService
     }
 
     /**
-     * Folds the batch's per-chunk results into one summary.
-     *
-     * @param  array<string, int>  $result
-     */
-    public function recordResult(array $result): void
-    {
-        $lock = Cache::lock('mutual-funds.holdings-sync.summary-lock', 10);
-        $lock->block(5);
-
-        try {
-            $summary = Cache::get(self::SUMMARY_CACHE_KEY, ['synced' => 0, 'discovered' => 0, 'failed' => 0, 'rows' => 0]);
-            foreach ($result as $field => $count) {
-                $summary[$field] = ($summary[$field] ?? 0) + $count;
-            }
-            Cache::put(self::SUMMARY_CACHE_KEY, $summary, now()->addDay());
-        } finally {
-            $lock->release();
-        }
-    }
-
-    /**
      * The source spells a company differently for different schemes and months ("360 ONE WAM Ltd.",
      * "EQ - 360 ONE WAM LIMITED"). Gives every holding of one stock key a single name: the spelling
      * used in the earliest month, so months imported earlier keep the names they always had.
@@ -472,25 +343,23 @@ class MutualFundHoldingsSyncService
     }
 
     /**
-     * Runs once every chunk is done: links new stock names, then rebuilds the pages that read the data.
+     * Runs once every scheme is done: links new stock names, then rebuilds the pages that read the data.
+     *
+     * @return bool false when the holdings are saved but a derived view could not be rebuilt
      */
-    public function finish(): void
+    public function rebuild(): bool
     {
         $this->harmonizeStockNames();
         MutualFundTrendService::flushFacetCache();
         app(MutualFundStockMatcher::class)->linkUnlinked();
-        $summary = Cache::get(self::SUMMARY_CACHE_KEY, ['synced' => 0, 'discovered' => 0, 'failed' => 0, 'rows' => 0]);
 
         try {
-            Artisan::call('mutual-funds:build-flows');
-            Artisan::call('mutual-funds:warm-cache');
+            return Artisan::call('mutual-funds:build-flows') === 0 && Artisan::call('mutual-funds:warm-cache') === 0;
         } catch (Throwable $exception) {
-            // The holdings are saved; a failed rebuild must not leave the page waiting for ever.
             report($exception);
-            $summary['rebuild_failed'] = true;
-        }
 
-        Cache::put(self::SUMMARY_CACHE_KEY, $summary + ['finished_at' => now()->toIso8601String()], now()->addDay());
+            return false;
+        }
     }
 
     private function number(mixed $value): float

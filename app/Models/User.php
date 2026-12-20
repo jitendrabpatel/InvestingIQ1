@@ -233,7 +233,7 @@ class User extends Authenticatable implements PasskeyUser
             'avoid_list', 'pattern_scanner', 'trade_journal_export' => $this->isPro(),
 
             // Elite features
-            'strategy_simulation', 'batch_journal_ingestion', 'confluence_engine',
+            'batch_journal_ingestion', 'confluence_engine',
             'live_scraper_triggers', 'priority_support' => $this->isElite(),
 
             default => false,

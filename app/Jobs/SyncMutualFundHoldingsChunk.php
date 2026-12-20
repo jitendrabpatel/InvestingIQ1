@@ -2,37 +2,22 @@
 
 namespace App\Jobs;
 
-use App\Services\MutualFundHoldingsSyncService;
+use App\Services\MutualFundSyncRunner;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
- * One slice of the monthly holdings sync: downloads the latest portfolio of a few dozen schemes.
+ * Superseded by RunMutualFundSync. Kept so a job queued before an upgrade still runs: it starts (or
+ * joins) a checkpointed sync.
  */
 class SyncMutualFundHoldingsChunk implements ShouldQueue
 {
     use Batchable;
     use Queueable;
 
-    public int $timeout = 600;
-
-    public int $tries = 1;
-
-    /**
-     * @param  list<int>  $schemeCodes
-     */
-    public function __construct(public array $schemeCodes) {}
-
-    public function handle(MutualFundHoldingsSyncService $sync): void
+    public function handle(MutualFundSyncRunner $runner): void
     {
-        // A chunk makes dozens of slow web calls; the CLI's default execution limit must not cut it short.
-        set_time_limit(0);
-
-        if ($this->batch()?->cancelled()) {
-            return;
-        }
-
-        $sync->recordResult($sync->syncSchemes($this->schemeCodes));
+        $runner->start();
     }
 }

@@ -105,6 +105,14 @@
         </section>
     </div>
 
+    <section class="glass-card flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h2 class="font-extrabold text-slate-900 dark:text-white">Data imports</h2>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Upload or download mutual fund holdings, 52-week highs, volume gainers and price history.</p>
+        </div>
+        <a href="{{ route('admin.imports.index') }}" class="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-center text-sm font-bold text-white shadow hover:bg-indigo-500">Open Data Imports</a>
+    </section>
+
     {{-- Production settings --}}
     <section class="glass-card rounded-2xl p-5" aria-labelledby="health-settings">
         <h2 id="health-settings" class="font-extrabold text-slate-900 dark:text-white">Production settings</h2>

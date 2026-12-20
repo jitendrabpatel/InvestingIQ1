@@ -68,6 +68,17 @@ Schedule::command('mutual-funds:warm-cache')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(30);
 
+// Restarts imports and holdings syncs whose queued step was lost, and removes expired temporary files.
+Schedule::command('imports:tick')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10);
+
+// Funds disclose a month's portfolio by the 10th of the next; the second run picks up the late ones.
+Schedule::command('mutual-funds:sync-holdings')
+    ->twiceMonthly(12, 18, '02:00')
+    ->timezone('Asia/Kolkata')
+    ->when(fn (): bool => config('imports.mf_sync.schedule'));
+
 // Lets the app tell whether a server cron is running the schedule (see Admin > System Health).
 Schedule::call(fn () => app(BackgroundTasks::class)->recordHeartbeat())
     ->everyMinute()

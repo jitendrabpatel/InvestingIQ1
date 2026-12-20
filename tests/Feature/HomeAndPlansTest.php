@@ -46,6 +46,11 @@ class HomeAndPlansTest extends TestCase
             ->assertSee('1,234');
     }
 
+    public function test_strategy_simulator_is_not_available_as_a_route(): void
+    {
+        $this->get('/strategy-simulation')->assertNotFound();
+    }
+
     public function test_choosing_a_plan_as_a_guest_returns_to_checkout_after_signing_in(): void
     {
         $user = User::factory()->subscribed('STARTER')->create(['password' => 'secret-pass']);

@@ -38,6 +38,9 @@
         <div>
             <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">{{ $group['name'] }}</h2>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $group['description'] }}</p>
+            @if($uploadPieceBytes !== null)
+                <p class="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Piece size in use on this server: {{ round($uploadPieceBytes / 1048576, 2) }} MB (PHP upload_max_filesize {{ ini_get('upload_max_filesize') }}, post_max_size {{ ini_get('post_max_size') }}).</p>
+            @endif
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">

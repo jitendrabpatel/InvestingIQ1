@@ -63,14 +63,6 @@ return [
         'section' => 'Research',
     ],
     [
-        'feature' => 'strategy_simulator',
-        'label' => 'Strategy Simulator',
-        'route' => 'strategy-simulation.index',
-        'active' => ['strategy-simulation.*'],
-        'icon' => 'SS',
-        'section' => 'Research',
-    ],
-    [
         'feature' => 'simulation_lab',
         'label' => 'Simulation Lab',
         'route' => 'simulation-lab.index',
@@ -209,6 +201,15 @@ return [
         'icon' => 'SH',
         'section' => 'Platform',
         'admin_only' => true,
+    ],
+    [
+        'label' => 'Data Imports',
+        'route' => 'admin.imports.index',
+        'active' => ['admin.imports.*'],
+        'icon' => 'DI',
+        'section' => 'Platform',
+        'admin_only' => true,
+        'keywords' => 'upload download csv mutual fund holdings scraper 52 week volume',
     ],
     [
         'label' => 'Data Archives',

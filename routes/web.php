@@ -16,6 +16,8 @@ use App\Http\Controllers\ClientOnboardingController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DataExportController;
+use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\DateMatrixController;
 use App\Http\Controllers\DisplaySettingsController;
 use App\Http\Controllers\EmailVerificationController;
@@ -40,7 +42,6 @@ use App\Http\Controllers\ResearchReportController;
 use App\Http\Controllers\RiskCalculatorController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SimulationLabController;
-use App\Http\Controllers\StrategySimulationController;
 use App\Http\Controllers\TermsController;
 use App\Http\Controllers\TradeJournalController;
 use App\Http\Controllers\TradingEngineController;
@@ -181,6 +182,17 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
     Route::get('/system', [AdminSystemController::class, 'index'])->name('admin.system.index');
     Route::post('/system/warm-mutual-funds', [AdminSystemController::class, 'warmMutualFunds'])->middleware('throttle:6,1')->name('admin.system.warm-mutual-funds');
+    // Data Imports. Each group has its own throttle counter, so polling cannot use up the upload's allowance.
+    Route::get('/imports', [DataImportController::class, 'index'])->name('admin.imports.index');
+    Route::get('/imports/export/{dataset}', DataExportController::class)->middleware('throttle:60,1,data-export')->name('admin.imports.export');
+    Route::get('/imports/list', [DataImportController::class, 'list'])->middleware('throttle:120,1,data-status')->name('admin.imports.list');
+    Route::post('/imports', [DataImportController::class, 'begin'])->middleware('throttle:30,1,data-begin')->name('admin.imports.begin');
+    Route::post('/imports/{import}/chunks/{index}', [DataImportController::class, 'uploadChunk'])->whereNumber('index')->middleware('throttle:900,1,data-chunk')->name('admin.imports.chunk');
+    Route::get('/imports/{import}/status', [DataImportController::class, 'status'])->middleware('throttle:120,1,data-status')->name('admin.imports.status');
+    Route::get('/imports/{import}/errors', [DataImportController::class, 'errors'])->name('admin.imports.errors');
+    Route::post('/imports/{import}/{action}', [DataImportController::class, 'control'])->whereIn('action', ['pause', 'resume', 'cancel'])->middleware('throttle:60,1,data-control')->name('admin.imports.control');
+    Route::post('/mutual-funds/sync/{run}/retry-failed', [MutualFundSyncController::class, 'retryFailed'])->middleware('throttle:6,1')->name('admin.mutual-funds.sync.retry');
+    Route::post('/mutual-funds/sync/{run}/cancel', [MutualFundSyncController::class, 'cancel'])->middleware('throttle:6,1')->name('admin.mutual-funds.sync.cancel');
     Route::post('/mutual-funds/sync', [MutualFundSyncController::class, 'start'])->middleware('throttle:6,1')->name('admin.mutual-funds.sync');
     Route::get('/mutual-funds/sync/status', [MutualFundSyncController::class, 'status'])->middleware('throttle:120,1')->name('admin.mutual-funds.sync.status');
     Route::post('/fund-flows/refresh-ipos', [FundFlowSignalController::class, 'refreshIpos'])->middleware('throttle:6,1')->name('admin.fund-flows.refresh-ipos');
@@ -305,14 +317,6 @@ Route::middleware('auth')->group(function () {
             ])
             ->name('archives.download');
         Route::post('/{date}/re-analyze', [ArchiveController::class, 'reAnalyze'])->name('archives.reanalyze');
-    });
-});
-
-Route::middleware('auth')->group(function () {
-    Route::prefix('strategy-simulation')->middleware('feature:strategy_simulator')->group(function () {
-        Route::get('/', [StrategySimulationController::class, 'index'])->name('strategy-simulation.index');
-        Route::post('/forward-test-journal', [StrategySimulationController::class, 'forwardTestJournal'])->name('strategy-simulation.forward-test-journal');
-        Route::get('/export', [StrategySimulationController::class, 'exportCsv'])->name('strategy-simulation.export');
     });
 });
 

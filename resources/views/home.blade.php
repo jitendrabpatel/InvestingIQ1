@@ -8,7 +8,6 @@
         ['🏦', 'What fund houses are buying and selling', 'Click any stock to see which mutual funds added or trimmed it, month by month.'],
         ['🧭', '360° portfolio analyser', 'Trend, deals, filings and news for the stocks you hold, in one report, scanned for you every day.'],
         ['🧮', 'Position sizing and trade journal', 'Work out how much to risk, log your trades and learn from the results.'],
-        ['🧪', 'Strategy simulator', 'Test entry, exit and stop-loss ideas on past data before risking real money.'],
         ['🔔', 'Built for busy people', 'Sign in with a fingerprint, Google or a one-time code. Nothing to remember.'],
     ];
     $steps = [

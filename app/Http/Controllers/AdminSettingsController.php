@@ -29,6 +29,7 @@ class AdminSettingsController extends Controller
             'active' => $active,
             'group' => $groups[$active],
             'state' => $this->settings->formState($active),
+            'uploadPieceBytes' => $active === 'imports' ? DataImportController::chunkBytes() : null,
         ]);
     }
 
@@ -90,7 +91,7 @@ class AdminSettingsController extends Controller
         foreach ($fields as $key => $field) {
             $rules[$key] = match ($field['type']) {
                 'email' => ['nullable', 'email:rfc', 'max:255'],
-                'number' => ['nullable', 'integer', 'min:1', 'max:65535'],
+                'number' => ['nullable', 'integer', 'min:'.($field['min'] ?? 1), 'max:'.($field['max'] ?? 65535)],
                 'url' => ['nullable', 'url', 'max:500'],
                 'date' => ['nullable', 'date'],
                 'select' => ['nullable', Rule::in(array_keys($field['options']))],

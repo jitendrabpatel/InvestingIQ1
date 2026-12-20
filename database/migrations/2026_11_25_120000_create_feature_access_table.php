@@ -25,7 +25,7 @@ return new class extends Migration
         });
 
         // Carry over the current decision: both simulation modules start on hold.
-        foreach (['strategy_simulator', 'simulation_lab'] as $feature) {
+        foreach (['simulation_lab'] as $feature) {
             DB::table('feature_access')->insert([
                 'feature' => $feature,
                 'category' => '*',

@@ -117,17 +117,14 @@ class FeatureAccessTest extends TestCase
         $pro = User::factory()->subscribed('PRO')->create();
         $admin = User::factory()->create(['role' => 'admin']);
 
-        // Strategy Simulator is on hold (seeded); Trading Engine is merely above a Starter plan.
         $starter = User::factory()->subscribed('STARTER')->create();
         $this->actingAs($starter)->get(route('risk-calculator.index'))
             ->assertOk()
-            ->assertDontSee(route('strategy-simulation.index'), false)
             ->assertSee(route('trading-engine.candidates'), false);
 
         $this->access->save('watchlists', true, ['free' => true, 'trial' => true, 'starter' => true, 'pro' => false, 'elite' => true]);
         $this->actingAs($pro)->get(route('risk-calculator.index'))->assertDontSee(route('watchlists.index'), false);
         $this->actingAs($admin)->get(route('risk-calculator.index'))
-            ->assertSee(route('strategy-simulation.index'), false)
             ->assertSee(route('admin.features.index'), false);
     }
 

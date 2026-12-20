@@ -63,7 +63,7 @@ return [
                 'Everything in Investor',
                 'MF Trends and the full Fund Flow Tracker: what fund managers bought and sold',
                 '30 company analysis reports a month',
-                'Strategy simulator, most Simulation Lab credits, priority support',
+                'Most Simulation Lab credits and priority support',
             ],
         ],
     ],
@@ -86,7 +86,6 @@ return [
         ['Portfolio manager, watchlists and 360° stock view', true, true, true],
         ['Risk & position-size calculator', true, true, true],
         ['Trade journal', '50 entries', 'unlimited', 'unlimited'],
-        ['Strategy simulator (six models on past data)', false, false, true],
         ['Priority support', false, false, true],
     ],
 ];

@@ -28,7 +28,6 @@ class MarketCategoryScreensTest extends TestCase
             ['re-emergence.index', 'marketCategory'],
             ['mutual-funds.index', 'marketCategory'],
             ['journal.index', 'marketCategory'],
-            ['strategy-simulation.index', 'marketCategory'],
             ['risk-calculator.index', 'marketCategory'],
             ['trading-engine.candidates', 'marketCategory'],
             ['trading-engine.avoid', 'marketCategory'],

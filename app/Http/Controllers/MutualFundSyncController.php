@@ -2,47 +2,47 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\MutualFundHoldingsSyncService;
+use App\Models\MfSyncRun;
+use App\Services\MutualFundSyncRunner;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Http\Request;
 
 /**
- * Admin button on MF Trends: download and sync the newest monthly holdings of every tracked scheme.
+ * Admin: download the newest monthly holdings of every tracked scheme, watch it, and retry failures.
  */
 class MutualFundSyncController extends Controller
 {
-    public function start(MutualFundHoldingsSyncService $sync): JsonResponse
+    public function __construct(private readonly MutualFundSyncRunner $runner) {}
+
+    public function start(Request $request): JsonResponse
     {
-        $batch = $sync->start();
-        if ($batch === null) {
+        $run = $this->runner->start('manual', $request->user()->id);
+        if ($run === null) {
             return response()->json(['message' => 'No schemes are tracked yet. Import holdings first.'], 422);
         }
 
-        return response()->json($this->payload($sync), 202);
+        return response()->json($this->runner->summary($run), 202);
     }
 
-    public function status(MutualFundHoldingsSyncService $sync): JsonResponse
+    public function status(): JsonResponse
     {
-        return response()->json($this->payload($sync));
+        $run = MfSyncRun::query()->latest('id')->first();
+
+        return response()->json($run === null ? ['state' => 'idle'] : $this->runner->summary($run))
+            ->header('Cache-Control', 'private, no-store');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function payload(MutualFundHoldingsSyncService $sync): array
+    public function retryFailed(MfSyncRun $run): JsonResponse
     {
-        $batch = $sync->currentBatch();
-        if ($batch === null) {
-            return ['state' => 'idle'];
-        }
+        return $this->runner->retryFailed($run)
+            ? response()->json($this->runner->summary($run->refresh()), 202)
+            : response()->json(['message' => 'There is nothing to retry, or another sync is running.'], 409);
+    }
 
-        $finished = $batch->finished() || $batch->cancelled();
-        $summary = Cache::get(MutualFundHoldingsSyncService::SUMMARY_CACHE_KEY, []);
+    public function cancel(MfSyncRun $run): JsonResponse
+    {
+        $this->runner->cancel($run);
 
-        return [
-            'state' => $finished ? (isset($summary['finished_at']) ? 'done' : 'finishing') : 'running',
-            'progress' => $batch->progress(),
-            'summary' => $summary,
-        ];
+        return response()->json($this->runner->summary($run->refresh()));
     }
 }

@@ -220,7 +220,7 @@ class SystemSettings
         }
 
         return match ($field['type']) {
-            'number' => (int) $value,
+            'number' => (int) $value * ($field['multiplier'] ?? 1),
             'emails' => array_values(array_filter(array_map('trim', explode(',', $value)))),
             default => $value,
         };
@@ -231,6 +231,10 @@ class SystemSettings
      */
     private function display(mixed $value, array $field): mixed
     {
+        if (isset($field['multiplier']) && is_numeric($value)) {
+            return (int) ceil($value / $field['multiplier']);
+        }
+
         return is_array($value) ? implode(', ', $value) : $value;
     }
 }

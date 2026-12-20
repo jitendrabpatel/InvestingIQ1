@@ -13,7 +13,8 @@
  * session, cache, queue and Redis settings.
  *
  * Field types: text, secret, email, number, url, select (needs options), emails (comma-separated list),
- * textarea, date.
+ * textarea, date. A number may set min and max, and a multiplier when the config value is in a smaller
+ * unit than the one typed in the form (MB typed, bytes used).
  */
 return [
     'groups' => [
@@ -100,6 +101,16 @@ return [
                 'officer_email' => ['label' => 'Compliance officer email', 'config' => 'compliance.research_analyst.compliance_officer.email', 'env' => 'RA_COMPLIANCE_OFFICER_EMAIL', 'type' => 'email'],
                 'officer_phone' => ['label' => 'Compliance officer phone', 'config' => 'compliance.research_analyst.compliance_officer.phone', 'env' => 'RA_COMPLIANCE_OFFICER_PHONE', 'type' => 'text'],
                 'grievance_email' => ['label' => 'Grievance email', 'config' => 'compliance.research_analyst.grievance_email', 'env' => 'RA_GRIEVANCE_EMAIL', 'type' => 'email'],
+            ],
+        ],
+
+        'imports' => [
+            'name' => 'Data imports',
+            'description' => 'Limits for CSV uploads in Admin > Data Imports. A change applies to new uploads; a running queue worker picks it up when it restarts (within a minute with cron).',
+            'fields' => [
+                'chunk_bytes' => ['label' => 'Upload piece size (MB)', 'config' => 'imports.chunk_bytes', 'env' => 'IMPORT_CHUNK_BYTES', 'type' => 'number', 'multiplier' => 1048576, 'min' => 1, 'max' => 50, 'help' => 'Lowered automatically to what PHP accepts.'],
+                'max_file_bytes' => ['label' => 'Largest file allowed (MB)', 'config' => 'imports.max_file_bytes', 'env' => 'IMPORT_MAX_FILE_BYTES', 'type' => 'number', 'multiplier' => 1048576, 'min' => 1, 'max' => 10240, 'help' => '1024 MB = 1 GB.'],
+                'batch_rows' => ['label' => 'Rows written per step', 'config' => 'imports.batch_rows', 'env' => 'IMPORT_BATCH_ROWS', 'type' => 'number', 'min' => 100, 'max' => 2000, 'help' => 'Lower it if imports fail with a max_allowed_packet or time-out error.'],
             ],
         ],
 

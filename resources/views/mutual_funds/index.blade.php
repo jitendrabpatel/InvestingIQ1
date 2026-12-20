@@ -33,15 +33,20 @@
             <div class="min-w-0">
                 <div class="text-sm font-bold text-slate-900 dark:text-white">Sync current month holdings</div>
                 <p id="mf-sync-message" class="text-xs text-slate-500 dark:text-slate-400" role="status" aria-live="polite">
-                    Downloads the newest disclosed portfolio of every tracked scheme, adds equity schemes it has not seen before, then refreshes this page's data. Takes several minutes; the queue worker must be running.
+                    Downloads the newest disclosed portfolio of every tracked scheme, adds equity schemes it has not seen before, then refreshes this page's data. A full run can take an hour or more and continues in the background; the queue worker must be running. For one month only, use Admin &gt; Data Imports.
                 </p>
                 <div id="mf-sync-bar" class="mt-2 hidden h-1.5 w-full max-w-md overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                     <div id="mf-sync-fill" class="h-full w-0 bg-emerald-500 transition-all"></div>
                 </div>
             </div>
-            <button type="button" id="mf-sync-button" class="shrink-0 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60">
-                ⬇️ Download &amp; Sync Holdings
-            </button>
+            <div class="flex shrink-0 flex-wrap gap-2">
+                <a href="{{ route('admin.imports.export', 'mf_holdings') }}" class="rounded-2xl border border-slate-300 px-4 py-2.5 text-center text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+                    Download holdings CSV (all months)
+                </a>
+                <button type="button" id="mf-sync-button" class="rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60">
+                    ⬇️ Download &amp; Sync Holdings
+                </button>
+            </div>
         </div>
     @endif
 
@@ -363,7 +368,7 @@
             message.textContent = 'Download complete. Rebuilding fund flows and caches…';
         } else {
             const s = data.summary || {};
-            message.textContent = 'Sync complete: ' + (s.synced || 0) + ' schemes updated, ' + (s.discovered || 0) + ' new schemes found, ' + (s.rows || 0) + ' holding rows, ' + (s.failed || 0) + ' failed. ' + (s.rebuild_failed ? 'Holdings are saved, but rebuilding the cached views failed; check the log. ' : '') + 'Reload the page to see the new month.';
+            message.textContent = 'Sync complete: ' + (s.synced || 0) + ' schemes updated, ' + (s.discovered || 0) + ' new schemes found, ' + (s.rows || 0) + ' holding rows, ' + (s.failed || 0) + ' failed. ' + (s.failed ? 'Retry them on Admin > Data Imports. ' : '') + (s.rebuild_failed ? 'Holdings are saved, but rebuilding the cached views failed; check the log. ' : '') + 'Reload the page to see the new month.';
         }
         return running;
     };

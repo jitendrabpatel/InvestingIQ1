@@ -2,28 +2,41 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RunMutualFundSync;
+use App\Models\MfSyncRun;
 use App\Models\MutualFundHolding;
 use App\Models\User;
 use App\Services\MutualFundHoldingsSyncService;
+use App\Services\MutualFundSyncRunner;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 class MutualFundHoldingsSyncTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Sleep::fake();
+    }
+
     public function test_sync_stores_the_latest_month_and_drops_stocks_the_fund_exited(): void
     {
         $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26');
         $this->seedHolding('FC:999', 'Exited Corp', '2026-11-01', 'Nov-26');
-        Http::fake(['*rupeevest.com/*' => Http::response($this->portfolioPayload())]);
+        Http::fake(['*get_search_data*' => Http::response(['search_data' => []]), '*rupeevest.com/*' => Http::response($this->portfolioPayload())]);
 
-        $result = app(MutualFundHoldingsSyncService::class)->syncSchemes([1305]);
+        $run = $this->runSync();
 
-        $this->assertSame(['synced' => 1, 'failed' => 0, 'rows' => 2], $result);
+        $this->assertSame('completed', $run->status);
+        $this->assertDatabaseHas('mf_sync_items', ['mf_sync_run_id' => $run->id, 'scheme_code' => 1305, 'status' => 'done', 'rows' => 2]);
         $november = MutualFundHolding::query()->where('holding_month', '2026-11-01')->orderBy('stock_key')->get();
         $this->assertSame(['FC:100', 'FC:200'], $november->pluck('stock_key')->all());
         $this->assertSame('Mid Cap', $november->first()->category);
@@ -33,19 +46,95 @@ class MutualFundHoldingsSyncTest extends TestCase
         $this->assertSame(1, MutualFundHolding::query()->where('holding_month', '2026-10-01')->count());
     }
 
-    public function test_a_failing_scheme_is_counted_and_does_not_stop_the_sync(): void
+    public function test_a_failing_scheme_is_retried_then_listed_without_stopping_the_others(): void
     {
         $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26');
-        Http::fake(['*rupeevest.com/*' => Http::response('error', 500)]);
+        $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26', 1400, 'Broken Fund');
+        Http::fake([
+            '*get_search_data*' => Http::response(['search_data' => []]),
+            '*schemecode=1400*' => Http::response('busy', 500),
+            '*rupeevest.com/*' => Http::response($this->portfolioPayload()),
+        ]);
 
-        $result = app(MutualFundHoldingsSyncService::class)->syncSchemes([1305]);
+        $run = $this->runSync();
 
-        $this->assertSame(['synced' => 0, 'failed' => 1, 'rows' => 0], $result);
+        $this->assertSame('completed_with_errors', $run->status);
+        $this->assertDatabaseHas('mf_sync_items', ['scheme_code' => 1305, 'status' => 'done']);
+        $this->assertDatabaseHas('mf_sync_items', ['scheme_code' => 1400, 'status' => 'failed', 'attempts' => 4]);
+        $summary = app(MutualFundSyncRunner::class)->summary($run);
+        $this->assertSame(1, $summary['summary']['failed']);
+        $this->assertSame([1400], array_column($summary['failures'], 'scheme_code'));
+    }
+
+    public function test_only_the_failed_schemes_are_retried(): void
+    {
+        $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26');
+        $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26', 1400, 'Broken Fund');
+        $calls = [];
+        $broken = true;
+        Http::fake(function ($request) use (&$calls, &$broken) {
+            if (str_contains($request->url(), 'get_search_data')) {
+                return Http::response(['search_data' => []]);
+            }
+            $code = (int) $request['schemecode'];
+            $calls[] = $code;
+
+            return $code === 1400 && $broken ? Http::response('gone', 404) : Http::response($this->portfolioPayload());
+        });
+        $run = $this->runSync();
+        $this->assertDatabaseHas('mf_sync_items', ['scheme_code' => 1400, 'status' => 'failed', 'attempts' => 1]);
+
+        $broken = false;
+        $calls = [];
+        $runner = app(MutualFundSyncRunner::class);
+        $this->assertTrue($runner->retryFailed($run));
+        $runner->work($run->id);
+        $runner->finish($run->id);
+
+        $this->assertSame([1400], $calls);
+        $this->assertSame('completed', $run->fresh()->status);
+    }
+
+    public function test_an_interrupted_sync_continues_with_the_schemes_not_yet_done(): void
+    {
+        config(['imports.mf_sync.job_seconds' => 0]);
+        $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26');
+        Http::fake(['*get_search_data*' => Http::response(['search_data' => []]), '*rupeevest.com/*' => Http::response($this->portfolioPayload())]);
+        Queue::fake();
+        $runner = app(MutualFundSyncRunner::class);
+        $run = $runner->start();
+
+        $runner->work($run->id);
+        $this->assertDatabaseHas('mf_sync_items', ['scheme_code' => 1305, 'status' => 'pending']);
+        Queue::assertPushed(RunMutualFundSync::class, 2);
+
+        config(['imports.mf_sync.job_seconds' => 30]);
+        $this->travel(10)->minutes();
+        $this->artisan('imports:tick')->assertSuccessful();
+        Queue::assertPushed(RunMutualFundSync::class, 3);
+        $runner->work($run->id);
+
+        $this->assertDatabaseHas('mf_sync_items', ['scheme_code' => 1305, 'status' => 'done']);
+        $this->assertSame('finalizing', $run->fresh()->status);
+        $this->assertSame($run->id, $runner->start()->id);
+    }
+
+    public function test_a_cut_short_answer_does_not_delete_stored_holdings(): void
+    {
+        for ($fincode = 1; $fincode <= 12; $fincode++) {
+            $this->seedHolding("FC:{$fincode}", "Company {$fincode}", '2026-11-01', 'Nov-26');
+        }
+        Http::fake(['*get_search_data*' => Http::response(['search_data' => []]), '*rupeevest.com/*' => Http::response($this->portfolioPayload())]);
+
+        $run = $this->runSync();
+
+        $this->assertSame('completed_with_errors', $run->status);
+        $this->assertSame(12, DB::table('mutual_fund_holdings')->count());
     }
 
     public function test_only_admins_can_start_the_sync(): void
     {
-        Bus::fake();
+        Queue::fake();
         $this->seedHolding('FC:100', 'Old Corp', '2026-10-01', 'Oct-26');
 
         $this->actingAs(User::factory()->subscribed('ELITE')->create())
@@ -85,15 +174,17 @@ class MutualFundHoldingsSyncTest extends TestCase
             ]]),
             '*get_mf_portfolio_tracker*schemecode=777*' => Http::response($this->portfolioPayload('Equity : Small Cap')),
             '*get_mf_portfolio_tracker*schemecode=888*' => Http::response($this->portfolioPayload('Debt : Liquid')),
+            '*get_mf_portfolio_tracker*' => Http::response($this->portfolioPayload()),
         ]);
         $service = app(MutualFundHoldingsSyncService::class);
 
-        $entries = $service->undiscoveredSchemes();
-        $this->assertSame([777, 888], array_column($entries, 'scheme_code'));
+        $this->assertSame([777, 888], array_column($service->undiscoveredSchemes(), 'scheme_code'));
 
-        $result = $service->discoverSchemes($entries);
+        $run = $this->runSync();
 
-        $this->assertSame(['discovered' => 1, 'failed' => 0, 'rows' => 2], $result);
+        $summary = app(MutualFundSyncRunner::class)->summary($run)['summary'];
+        $this->assertSame(1, $summary['discovered']);
+        $this->assertSame(1, $summary['skipped']);
         $added = MutualFundHolding::query()->where('scheme_code', 777)->get();
         $this->assertSame(['Small Cap'], $added->pluck('category')->unique()->values()->all());
         $this->assertSame('New AMC', $added->first()->amc);
@@ -111,6 +202,21 @@ class MutualFundHoldingsSyncTest extends TestCase
         $this->assertSame('Equity - Other', $service->categoryFor('Equity : Childrens Fund'));
         $this->assertNull($service->categoryFor('Hybrid : Aggressive Hybrid'));
         $this->assertNull($service->categoryFor('Debt : Liquid'));
+    }
+
+    /** Runs a whole sync in this process, letting the retry waits pass. */
+    private function runSync(): MfSyncRun
+    {
+        Queue::fake();
+        $runner = app(MutualFundSyncRunner::class);
+        $run = $runner->start();
+        for ($pass = 0; $pass < 8 && $run->fresh()->status !== 'finalizing'; $pass++) {
+            $runner->work($run->id);
+            $this->travel(1)->hours();
+        }
+        $runner->finish($run->id);
+
+        return $run->fresh();
     }
 
     /**
@@ -134,13 +240,13 @@ class MutualFundHoldingsSyncTest extends TestCase
         ];
     }
 
-    private function seedHolding(string $stockKey, string $stockName, string $month, string $label): void
+    private function seedHolding(string $stockKey, string $stockName, string $month, string $label, int $schemeCode = 1305, string $schemeName = 'HDFC Mid Cap Fund-Reg(G)'): void
     {
         DB::table('mutual_fund_holdings')->insert([
             'created_at' => now(),
             'updated_at' => now(),
-            'scheme_code' => 1305,
-            'scheme_name' => 'HDFC Mid Cap Fund-Reg(G)',
+            'scheme_code' => $schemeCode,
+            'scheme_name' => $schemeName,
             'category' => 'Mid Cap',
             'amc' => 'HDFC AMC',
             'stock_key' => $stockKey,

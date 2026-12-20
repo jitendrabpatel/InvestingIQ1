@@ -124,7 +124,6 @@
                     <div class="text-2xl font-black font-mono text-purple-900 dark:text-purple-300">
                         {{ $tierCounts['ELITE'] }}
                     </div>
-                    <div class="text-[10px] text-purple-600 dark:text-purple-400 mt-1">Full Forward Simulator</div>
                 </div>
 
                 <!-- Pro Card -->
