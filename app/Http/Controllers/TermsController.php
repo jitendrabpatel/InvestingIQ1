@@ -25,6 +25,11 @@ class TermsController extends Controller
     {
         $request->validate(['agree' => ['accepted']], ['agree.accepted' => 'Please tick the box to confirm you have read and agree to the terms.']);
         $this->log($request, 'accepted');
+
+        if ($user = $request->user()) {
+            $user->forceFill(['terms_accepted_version' => (string) config('terms.version')])->save();
+        }
+
         $request->session()->put(self::SESSION_KEY, self::marker($request->user()?->id));
 
         return redirect()->to($this->safeReturnUrl($request));
@@ -45,11 +50,23 @@ class TermsController extends Controller
     }
 
     /**
-     * Whether this visit still needs to accept the current terms.
+     * Whether this visit still needs to accept the current terms. Admins are never asked, and a
+     * signed-in user who has already accepted the current version is not asked again on later visits.
+     * Guests, who have no account to remember, are asked once per visit until they accept.
      */
     public static function needsConsent(Request $request): bool
     {
-        return $request->hasSession() && $request->session()->get(self::SESSION_KEY) !== self::marker($request->user()?->id);
+        $user = $request->user();
+
+        if ($user?->isAdmin()) {
+            return false;
+        }
+
+        if ($user && (string) $user->terms_accepted_version === (string) config('terms.version')) {
+            return false;
+        }
+
+        return $request->hasSession() && $request->session()->get(self::SESSION_KEY) !== self::marker($user?->id);
     }
 
     /**

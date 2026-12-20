@@ -45,6 +45,25 @@ class TermsConsentTest extends TestCase
         $this->actingAs($user)->get(route('profile'))->assertOk()->assertDontSee('id="terms-consent"', false);
     }
 
+    public function test_a_signed_in_user_who_accepted_is_not_asked_again_on_a_later_visit(): void
+    {
+        $user = User::factory()->subscribed('PRO')->create();
+
+        $this->actingAs($user)->post(route('terms.accept'), ['agree' => '1', 'return' => '/profile'])->assertRedirect('/profile');
+        $this->assertSame(config('terms.version'), $user->fresh()->terms_accepted_version);
+
+        // A fresh visit (new session) still skips the disclaimer because the acceptance is stored on the user.
+        $this->flushSession();
+        $this->actingAs($user)->get(route('profile'))->assertOk()->assertDontSee('id="terms-consent"', false);
+    }
+
+    public function test_admins_are_never_shown_the_disclaimer(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('profile'))->assertOk()->assertDontSee('id="terms-consent"', false);
+    }
+
     public function test_declining_is_logged_and_signs_the_user_out(): void
     {
         $user = User::factory()->subscribed('PRO')->create();
