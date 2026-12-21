@@ -34,4 +34,12 @@ return [
         'schedule' => (bool) env('MF_SYNC_SCHEDULE', true),
     ],
 
+    'nse_intraday' => [
+        // Auto-refresh 52-week highs and volume gainers three times during each trading day (11:30,
+        // 14:00 and 15:45 IST). Needs the server cron to be running, and the server to reach NSE.
+        // Set NSE_INTRADAY_SCHEDULE=false to turn the automatic runs off; the manual admin button and
+        // the `nse:intraday-update` command still work either way.
+        'schedule' => (bool) env('NSE_INTRADAY_SCHEDULE', true),
+    ],
+
 ];

@@ -68,6 +68,18 @@ Schedule::command('mutual-funds:warm-cache')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(30);
 
+// Refresh 52-week highs and volume gainers from NSE three times during the trading day, so the live
+// site stays current without anyone clicking the admin button. The command itself skips holidays and
+// keeps earlier symbols; set NSE_INTRADAY_SCHEDULE=false to turn these automatic runs off.
+foreach (['11:30', '14:00', '15:45'] as $intradayRunTime) {
+    Schedule::command('nse:intraday-update')
+        ->weekdays()
+        ->at($intradayRunTime)
+        ->timezone('Asia/Kolkata')
+        ->withoutOverlapping(20)
+        ->when(fn (): bool => (bool) config('imports.nse_intraday.schedule'));
+}
+
 // Restarts imports and holdings syncs whose queued step was lost, and removes expired temporary files.
 Schedule::command('imports:tick')
     ->everyFiveMinutes()
