@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'InvestingIQ - Intelligent Stock Momentum & Analytics')</title>
     
@@ -13,8 +13,13 @@
             const root = document.documentElement;
             const saved = @json(auth()->user()?->displaySettings());
             let local = {};
-            try { local = JSON.parse(localStorage.getItem('display') || '{}') || {}; } catch (error) { local = {}; }
-            const prefs = saved ?? { ...local, theme: local.theme ?? (localStorage.getItem('theme') === 'dark' ? 'dark' : 'light') };
+            try {
+                local = JSON.parse(localStorage.getItem('display') || '{}') || {};
+                local.theme ??= localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
+            } catch {
+                local = { theme: 'light' };
+            }
+            const prefs = saved ?? local;
             const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
             const applyTheme = () => root.classList.toggle('dark', prefs.theme === 'dark' || (prefs.theme === 'system' && systemDark.matches));
 
@@ -39,12 +44,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+    <a href="#app-main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-indigo-700 focus:px-4 focus:py-3 focus:text-white">Skip to content</a>
     <header class="sticky top-0 z-50 glass-panel border-b border-slate-200 dark:border-slate-800">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
             <div class="flex h-14 items-center gap-2 sm:gap-3 md:h-16">
                 <button
                     type="button"
-                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
+                    class="hidden md:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
                     aria-label="Open navigation menu"
                     aria-controls="mobile-nav-drawer"
                     aria-expanded="false"
@@ -63,7 +69,7 @@
                 </button>
                 <div class="flex min-w-0 items-center gap-3">
                     <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
-                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl min-[360px]:block md:h-10 md:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
+                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl md:block md:h-10 md:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
                             <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
                                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
                                 <svg class="w-6 h-6 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -84,7 +90,8 @@
                             </div>
                         </div>
                         <div class="min-w-0">
-                            <span class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 font-heading whitespace-nowrap">
+                            <span class="font-heading text-lg font-extrabold tracking-tight md:hidden">Algo<span class="text-indigo-600 dark:text-indigo-300">Dhara</span></span>
+                            <span class="hidden md:flex text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white items-center gap-1 sm:gap-2 font-heading whitespace-nowrap">
                                 Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
                                 <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 xl:inline-flex">NSE Data</span>
                             </span>
@@ -208,12 +215,18 @@
         <button type="button" class="absolute inset-0 h-full w-full bg-slate-950/60 backdrop-blur-sm" aria-label="Close navigation menu" data-drawer-close></button>
         <aside data-drawer-panel role="dialog" aria-modal="true" aria-label="Menu" class="relative z-10 flex h-full w-[min(20rem,85vw)] -translate-x-full flex-col border-r border-slate-200 bg-white shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-950">
             <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                <a href="{{ route('dashboard') }}" class="font-heading text-lg font-extrabold text-slate-900 dark:text-white">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></a>
+                <strong data-drawer-title class="font-heading text-lg font-extrabold">Menu</strong>
                 <button type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" aria-label="Close navigation menu" data-drawer-close>Close</button>
             </div>
             <div data-drawer-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                <x-ui.module-navigation />
+                <a data-resume hidden class="mb-2 rounded-xl bg-indigo-50 px-3 py-3 text-sm font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200"></a>
+                <x-ui.module-navigation variant="drawer" />
+                <div data-account-actions>
                 @auth
+                    <form method="POST" action="{{ route('logout') }}" class="mt-3">
+                        @csrf
+                        <button class="min-h-11 px-3 text-sm font-semibold">Sign out</button>
+                    </form>
                     <a href="{{ route('settings.display') }}" class="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
                         <span aria-hidden="true">Aa</span> Display settings
                     </a>
@@ -222,6 +235,7 @@
                         <span aria-hidden="true">→</span> Sign in
                     </a>
                 @endauth
+                </div>
             </div>
         </aside>
     </div>
@@ -234,7 +248,7 @@
 
     <div id="toast-container" class="pointer-events-none fixed bottom-20 right-5 z-50 flex flex-col space-y-2 md:bottom-5"></div>
 
-    <main id="app-main" class="min-w-0 w-full flex-1 px-4 py-4 transition-[padding] sm:px-6 md:py-6 md:pl-[6.5rem] lg:pl-[17.5rem]">
+    <main id="app-main" tabindex="-1" class="scroll-mt-16 min-w-0 w-full flex-1 px-4 py-4 sm:px-6 md:py-6 lg:transition-[padding] lg:pl-[17.5rem]">
         <div class="mx-auto w-full max-w-7xl">
         {{-- Password sign-ups confirm their email by code, which starts the free trial. --}}
         @auth
@@ -248,38 +262,38 @@
 
         <!-- Flash session message -->
         @if(session('success'))
-            <div class="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
+            <div role="status" class="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
                 <div class="flex items-center space-x-2.5">
                     <svg class="w-5 h-5 text-emerald-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                     </svg>
                     <span>{{ session('success') }}</span>
                 </div>
-                <button onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700 text-sm font-bold">&times;</button>
+                <button type="button" aria-label="Dismiss message" onclick="this.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700 text-sm font-bold">&times;</button>
             </div>
         @endif
 
         @if(session('error'))
-            <div class="mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
+            <div role="alert" class="mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
                 <div class="flex items-center space-x-2.5">
                     <svg class="w-5 h-5 text-rose-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <span>{{ session('error') }}</span>
                 </div>
-                <button onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 text-sm font-bold">&times;</button>
+                <button type="button" aria-label="Dismiss message" onclick="this.parentElement.remove()" class="text-rose-500 hover:text-rose-700 text-sm font-bold">&times;</button>
             </div>
         @endif
 
         @if(session('warning'))
-            <div class="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
+            <div role="status" class="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
                 <div class="flex items-center space-x-2.5">
                     <svg class="w-5 h-5 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <span>{{ session('warning') }}</span>
                 </div>
-                <button onclick="this.parentElement.remove()" class="text-amber-500 hover:text-amber-700 text-sm font-bold">&times;</button>
+                <button type="button" aria-label="Dismiss message" onclick="this.parentElement.remove()" class="text-amber-500 hover:text-amber-700 text-sm font-bold">&times;</button>
             </div>
         @endif
 
@@ -711,8 +725,7 @@
                 return { type: 'text', value: rawValue.toLocaleLowerCase() };
             };
 
-            const sortTable = (table, header, columnIndex) => {
-                const direction = header.dataset.sortDirection === 'asc' ? 'desc' : 'asc';
+            const sortTable = (table, header, columnIndex, direction = header.dataset.sortDirection === 'asc' ? 'desc' : 'asc') => {
                 const multiplier = direction === 'asc' ? 1 : -1;
 
                 Array.from(table.tHead.rows[0].cells).forEach((cell) => {
@@ -805,6 +818,13 @@
                     });
                 });
 
+                table.addEventListener('iq:restore-sort', ({ detail }) => {
+                    const header = headerRow.cells[detail.column];
+                    if (header?.dataset.sortEnabled === 'true' && header.dataset.sortLabel === detail.label) {
+                        sortTable(table, header, detail.column, detail.direction);
+                    }
+                });
+
                 const mobileSort = table.closest('[data-data-table]')?.querySelector('[data-table-mobile-sort]');
                 if (mobileSort) {
                     Array.from(headerRow.cells).forEach((header, columnIndex) => {
@@ -818,6 +838,9 @@
                         mobileSort.appendChild(option);
                     });
                     mobileSort.addEventListener('change', () => {
+                        if (mobileSort.value === '') {
+                            return;
+                        }
                         const columnIndex = Number(mobileSort.value);
                         const header = headerRow.cells[columnIndex];
                         if (header?.dataset.sortEnabled === 'true') {

@@ -298,6 +298,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::prefix('trading-engine')->middleware(['feature:trading_engine', 'research.client'])->group(function () {
         Route::get('/candidates', [TradingEngineController::class, 'candidates'])->name('trading-engine.candidates');
+        Route::get('/pullbacks', [TradingEngineController::class, 'pullbacks'])->name('trading-engine.pullbacks');
         Route::get('/avoid', [TradingEngineController::class, 'avoidList'])->name('trading-engine.avoid');
         Route::get('/patterns', [TradingEngineController::class, 'patterns'])->name('trading-engine.patterns');
     });

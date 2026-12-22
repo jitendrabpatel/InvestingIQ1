@@ -6,7 +6,8 @@
 <div class="space-y-6">
 
     <!-- Top Header & Banner -->
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div class="phone-plain flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div data-phone-fold="About date-wise analysis" class="contents">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
                 <span class="p-2 rounded-xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-emerald-400 text-white shadow-lg shadow-indigo-500/20">
@@ -20,41 +21,62 @@
                 Multi-session calendar matrix tracking stock appearances across trading dates with algorithmic momentum highlights.
             </p>
         </div>
+    </div>
 
         <!-- Controls: Days selector, Sort & Export CSV -->
-        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
+        <div class="phone-plain flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
             <!-- Days Window Form -->
+            @php
+                $userIsPro = app(\App\Services\FeatureAccess::class)->allows('date_matrix_extended', auth()->user());
+                $windowOptions = [3, 5, 7, 10, 15, 20, 30, 45];
+            @endphp
+            <x-ui.filter-drawer id="matrix-filters" title="Stock Matrix" label="Matrix filters"
+                :context="$days.' sessions · '.$marketCategories[$category]"
+                :metrics="['Stocks' => $uniqueCount, 'Appearances' => $totalAppearances, 'Daily avg' => $avgStocksPerDay]"
+                :defaults="['days' => $userIsPro ? 10 : 7, 'sort' => 'streak_surge', 'category' => 'MAIN_BOARD', 'search' => null]"
+                :reset="route('date-matrix.index', ['tab' => $tab])">
             <form method="GET" action="{{ route('date-matrix.index') }}" class="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&>select]:max-w-full">
                 <input type="hidden" name="tab" value="{{ $tab }}">
-                
-                <div class="no-scrollbar flex max-w-full items-center space-x-1 overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
+                <label class="md:hidden text-sm font-bold">Trading window
+                    <select class="mt-1 rounded-xl border bg-white px-2 dark:bg-slate-900" name="days">
+                        @foreach(array_unique([...$windowOptions, $days]) as $d)
+                            <option value="{{ $d }}" @selected($days == $d) @disabled(!$userIsPro && $d > 7)>{{ $d }} sessions{{ !$userIsPro && $d > 7 ? ' · Pro' : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @if($search !== '')
+                    <input type="hidden" name="search" value="{{ $search }}">
+                    <a class="text-sm font-bold text-indigo-700 dark:text-indigo-300" href="{{ request()->fullUrlWithoutQuery('search') }}">Clear “{{ $search }}”</a>
+                @endif
+
+                <div class="max-md:hidden no-scrollbar flex max-w-full items-center space-x-1 overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
                     <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2">Window:</label>
-                    @php
-                        $userIsPro = app(\App\Services\FeatureAccess::class)->allows('date_matrix_extended', auth()->user());
-                        $windowOptions = [3, 5, 7, 10, 15, 20, 30, 45];
-                    @endphp
+
                     @foreach($windowOptions as $d)
                         @php
                             $isLocked = !$userIsPro && $d > 7;
                         @endphp
-                        <button type="submit" name="days" value="{{ $d }}" 
+                        <a href="{{ route('date-matrix.index', ['tab' => $tab, 'days' => $d, 'sort' => $sort, 'category' => $category, 'search' => $search !== '' ? $search : null]) }}"
+                                @if($days == $d) aria-current="true" @endif
                                 class="px-2 py-1 text-xs font-semibold rounded-lg transition {{ $days == $d ? 'bg-indigo-600 text-white shadow-sm' : ($isLocked ? 'text-slate-400 dark:text-slate-600 opacity-60 hover:opacity-100' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800') }}"
                                 title="{{ $isLocked ? "{$d}D requires Pro Tier (Starter is 7D max)" : "Show {$d} trading sessions" }}">
                             {{ $d }}D{{ $isLocked ? '🔒' : '' }}
-                        </button>
+                        </a>
                     @endforeach
                 </div>
 
                 <!-- Sort Dropdown -->
-                <select name="sort" onchange="this.form.submit()" 
+                <select name="sort" aria-label="Sort matrix" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                     <option value="streak_surge" {{ $sort === 'streak_surge' ? 'selected' : '' }}>Sort: Momentum / Streak</option>
                     <option value="p_change" {{ $sort === 'p_change' ? 'selected' : '' }}>Sort: % Change (High to Low)</option>
                     <option value="symbol" {{ $sort === 'symbol' ? 'selected' : '' }}>Sort: Alphabetical (A-Z)</option>
-                    <option value="turnover" {{ $sort === 'turnover' ? 'selected' : '' }}>Sort: Turnover / Volume</option>
+                    @if($tab !== '52wh')
+                        <option value="turnover" @selected($sort === 'turnover')>Sort by turnover</option>
+                    @endif
                 </select>
 
-                <select name="category" onchange="this.form.submit()"
+                <select name="category" aria-label="Market category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                     @foreach($marketCategories as $key => $label)
                         <option value="{{ $key }}" {{ $category === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -64,7 +86,7 @@
 
             @if(auth()->user()?->isAdmin())
             <!-- Export CSV -->
-            <a href="{{ route('date-matrix.export', ['tab' => $tab, 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
+            <a href="{{ route('date-matrix.export', ['tab' => $tab, 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
                class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm"
                title="Download Matrix Spreadsheet matching the Excel grid">
                 <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -73,10 +95,12 @@
                 Export CSV
             </a>
             @endif
+            </x-ui.filter-drawer>
         </div>
     </div>
 
     <!-- Summary Statistics Cards -->
+    <div data-phone-fold="Window statistics & persistent runners" class="contents">
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="glass-card p-4 rounded-2xl">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Trading Days Window</div>
@@ -134,36 +158,37 @@
         </div>
     </div>
     @endif
+    </div>
 
     <!-- 3 Facility Sub-Tabs Navigation -->
     <div class="border-b border-slate-200 dark:border-slate-800">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <nav class="no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
+        <div class="phone-plain flex flex-wrap items-center justify-between gap-4">
+            <nav class="matrix-tabs no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
                 <!-- Facility 1: 52-Week High Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
+                <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '52wh' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                     <span class="text-base">📈</span>
-                    <span>1. 52-Week High Matrix</span>
+                    <span class="hidden md:inline">1. 52-Week High Matrix</span><span class="md:hidden">52W High</span>
                     @if($tab === '52wh')
                         <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 font-semibold">{{ $totalAppearances }}</span>
                     @endif
                 </a>
 
                 <!-- Facility 2: Volume Gainers Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
+                <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'vg' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                     <span class="text-base">⚡</span>
-                    <span>2. Volume Gainers Matrix</span>
+                    <span class="hidden md:inline">2. Volume Gainers Matrix</span><span class="md:hidden">Volume</span>
                     @if($tab === 'vg')
                         <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 font-semibold">{{ $totalAppearances }}</span>
                     @endif
                 </a>
 
                 <!-- Facility 3: Combined Confluence Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort, 'category' => $category]) }}"
+                <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'combined' ? 'border-violet-500 text-violet-600 dark:text-violet-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                     <span class="text-base">🚀</span>
-                    <span>3. Combined 52WH + VG Confluence</span>
+                    <span class="hidden md:inline">3. Combined 52WH + VG Confluence</span><span class="md:hidden">Combined</span>
                     @if($tab === 'combined')
                         <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 font-semibold">{{ $totalAppearances }}</span>
                     @endif
@@ -182,6 +207,7 @@
     </div>
 
     <!-- Color Scheme Legend Bar (Click any category to open Pop-Up Stock List) -->
+    <div data-phone-fold="Streaks & stock lists" class="contents">
     <div class="glass-panel p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
         <div class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             <span class="text-base">🎨</span>
@@ -283,11 +309,13 @@
             * Click any badge to pop up matching stock list
         </div>
     </div>
+    </div>
 
     <!-- View & Display Layout Controls Bar (Screen Fit vs Horizontal Scroll Mode) -->
-    <div class="glass-panel p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm bg-slate-50/50 dark:bg-slate-900/50">
-        
+    <div class="phone-plain glass-panel p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm bg-slate-50/50 dark:bg-slate-900/50">
+
         <!-- Left: Display Mode & Columns per Screen Selector -->
+    <div data-phone-fold="Matrix options" class="contents">
         <div class="flex flex-wrap items-center gap-2.5">
             <!-- Mode Toggle: Single Screen Fit vs Scroll Mode -->
             <div class="inline-flex rounded-xl p-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm" role="group">
@@ -311,6 +339,7 @@
                 <select id="matrix-col-preset" onchange="applyColumnPreset(this.value)" 
                         class="bg-transparent border-0 text-xs font-bold text-slate-800 dark:text-slate-200 focus:ring-0 focus:outline-none cursor-pointer">
                     <option value="fit">🖥️ Auto-Fit (All {{ count($availableDates) }} Dates)</option>
+                        <option value="auto">Responsive columns</option>
                     <option value="3">3 Dates per screen</option>
                     <option value="5">5 Dates per screen</option>
                     <option value="7" selected>7 Dates per screen</option>
@@ -330,21 +359,22 @@
                 <span id="density-text">Compact View</span>
             </button>
         </div>
+    </div>
 
         <!-- Right: Horizontal Scroll Navigator Controls (Active in Scroll Mode) -->
         <div id="matrix-scroll-nav" class="flex max-w-full flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 hidden sm:inline mr-1">Scroll Dates:</span>
-            
+
             <button type="button" onclick="scrollMatrixTo('start')"
                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
-                    title="Jump to Oldest Available Date (Leftmost)">
-                ⏪ Oldest
+                    title="Jump to Latest Trading Date (Leftmost / Today)">
+                Latest
             </button>
-            
+
             <button type="button" onclick="scrollMatrixBy(-1)"
                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
-                    title="Scroll Left (Previous Date Column)">
-                ◀ Prev
+                    title="Scroll Left (Next Date Column)">
+                ◀ Next
             </button>
 
             <!-- Active Visible Columns Tracker -->
@@ -354,21 +384,21 @@
 
             <button type="button" onclick="scrollMatrixBy(1)"
                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
-                    title="Scroll Right (Next Date Column)">
-                Next ▶
+                    title="Scroll Right (Previous Date Column)">
+                Prev ▶
             </button>
-            
+
             <button type="button" onclick="scrollMatrixTo('end')"
                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
-                    title="Jump to Latest Trading Date (Rightmost / Today)">
-                Latest ⏩
+                    title="Jump to Oldest Available Date (Rightmost)">
+                Oldest
             </button>
         </div>
     </div>
 
     <!-- Calendar Column Matrix Table Container with Interactive Screen-Fit & Horizontal Scroll -->
     <div id="matrix-container-panel" data-skeleton-region class="glass-panel rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl transition-all">
-        <div id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[70dvh] md:max-h-[calc(100dvh-7rem)] relative scroll-smooth">
+        <div tabindex="0" role="region" aria-label="Trading dates, latest first" id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[70dvh] md:max-h-[calc(100dvh-7rem)] relative scroll-smooth">
             <table id="matrix-table" class="w-full text-left border-collapse transition-all">
                 <!-- Table Headers: Trading Dates in Header with Blue Theme -->
                 <thead class="sticky top-0 z-20 shadow-md">
@@ -440,7 +470,7 @@
                                                  onmouseenter="highlightSymbol('{{ $sym }}')"
                                                  onmouseleave="unhighlightSymbol()"
                                                  onclick="openStockTimelineModal('{{ $sym }}')">
-                                                
+
                                                 <!-- Top Row: Stock Symbol & Confluence Icon -->
                                                 <div class="flex items-center justify-between gap-1">
                                                     <span class="stock-item-symbol font-black text-xs tracking-tight group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
@@ -483,9 +513,9 @@
 </div>
 
 <!-- Stock Lifetime Journey & Appearance Timeline Modal -->
-<div id="stock-timeline-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+<div role="dialog" aria-modal="true" aria-label="Stock timeline" tabindex="-1" id="stock-timeline-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
     <div class="glass-panel w-full max-w-4xl max-h-[92vh] rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        
+
         <!-- Modal Top Header -->
         <div class="p-5 border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 flex items-center justify-between gap-4">
             <div class="flex items-center space-x-3.5">
@@ -512,7 +542,7 @@
 
         <!-- Modal Scrollable Content -->
         <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar flex-1 bg-white/40 dark:bg-slate-950/40">
-            
+
             <!-- Executive Metrics Grid -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
@@ -617,9 +647,9 @@
 </div>
 
 <!-- Dedicated Category Pop-Up List Modal (Triggered by clicking any Legend Badge) -->
-<div id="category-list-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+<div role="dialog" aria-modal="true" aria-label="Stock list" tabindex="-1" id="category-list-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
     <div class="glass-panel w-full max-w-4xl max-h-[90vh] rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        
+
         <!-- Modal Top Header -->
         <div class="p-5 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 flex items-center justify-between gap-4">
             <div class="flex items-center space-x-3">
@@ -741,21 +771,33 @@
     let currentCategoryStockList = [];
 
     // Open Category Pop-Up List Modal
+    const dialogTriggers = new WeakMap();
+    document.querySelectorAll('#category-list-modal, #stock-timeline-modal').forEach((dialog) => {
+        new MutationObserver(() => {
+            if (dialog.classList.contains('hidden')) {
+                dialogTriggers.get(dialog)?.focus({ preventScroll: true });
+            } else {
+                dialogTriggers.set(dialog, document.activeElement);
+                dialog.focus({ preventScroll: true });
+            }
+        }).observe(dialog, { attributes: true, attributeFilter: ['class'] });
+    });
+
     function openCategoryModal(catKey, catTitle, colorTheme) {
         currentCategoryKey = catKey;
         currentCategoryTitle = catTitle;
-        
+
         const catObj = window.categoryData[catKey] || { stocks: [], total_appearances: 0, unique_count: 0 };
         currentCategoryStockList = catObj.stocks || [];
 
         // Set titles and badge counts
         document.getElementById('cat-modal-title').innerText = catTitle;
         document.getElementById('cat-modal-count-badge').innerText = `${catObj.unique_count || currentCategoryStockList.length} Unique Stocks (${catObj.total_appearances || 0} Entries)`;
-        
+
         // Theme color styling for icon container
         const iconContainer = document.getElementById('cat-modal-icon-container');
         const iconElem = document.getElementById('cat-modal-icon');
-        
+
         if (colorTheme === 'violet') {
             iconContainer.className = 'w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-black shadow-md bg-violet-600 text-white shadow-violet-600/30';
             iconElem.innerText = '⚡';
@@ -788,7 +830,6 @@
         document.getElementById('category-list-modal').classList.add('hidden');
     }
 
-
         // Same board and sector labels as x-ui.stock-tags on every other page.
         function stockTagsHtml(category, sector) {
             const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -814,7 +855,7 @@
         stockList.forEach((stk, index) => {
             const tr = document.createElement('tr');
             tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors';
-            
+
             const numP = parseFloat(stk.p_change || 0);
             const pClass = numP >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
             const pSign = numP >= 0 ? '+' : '';
@@ -837,7 +878,7 @@
                 </td>
                 <td class="py-2.5 px-3">
                     <div class="flex flex-wrap items-center gap-1 max-w-[220px]">
-                        ${dateBadges}
+                        ${stk.dates?.length > 4 ? `<details><summary class="cursor-pointer py-2 font-semibold">${stk.dates.length} dates</summary><div class="flex flex-wrap gap-1">${dateBadges}</div></details>` : dateBadges}
                     </div>
                 </td>
                 <td class="py-2.5 px-3">
@@ -915,7 +956,7 @@
             const compName = `"${(stk.company_name || '').replace(/"/g, '""')}"`;
             const sector = `"${(stk.sector || '').replace(/"/g, '""')}"`;
             const badge = `"${(stk.badge_text || '').replace(/"/g, '""')}"`;
-            
+
             csvContent += `${stk.symbol},${compName},${sector},${stk.ltp},${stk.p_change},${badge},${datesStr}\r\n`;
         });
 
@@ -938,7 +979,7 @@
         if (!symbol) return;
         activeHighlightSymbol = symbol;
         clearTimeout(floatingBarTimeout);
-        
+
         let matchCount = 0;
         const allCards = document.querySelectorAll('.stock-item');
         allCards.forEach(card => {
@@ -1184,13 +1225,20 @@
        ========================================================================== */
     const totalDatesCount = {{ count($availableDates) }};
     let currentMatrixViewMode = 'fit'; // 'fit' or 'scroll'
+    function matrixPreference(key, value) {
+        const suffix = matchMedia('(max-width: 767px)').matches ? '_phone' : '';
+        try {
+            if (value !== undefined) localStorage.setItem(key + suffix, value);
+            return localStorage.getItem(key + suffix);
+        } catch { return null; }
+    }
     let currentColumnPreset = '7'; // 'fit', '3', '5', '7', '10', '12', 'compact', 'standard', 'spacious'
     let isCompactDensity = false;
 
     // Apply View Mode: 'fit' (Single Screen Width) or 'scroll' (Horizontal Scrollable)
     function setMatrixViewMode(mode) {
         currentMatrixViewMode = mode;
-        localStorage.setItem('date_matrix_view_mode', mode);
+        matrixPreference('date_matrix_view_mode', mode);
 
         const btnFit = document.getElementById('btn-mode-fit');
         const btnScroll = document.getElementById('btn-mode-scroll');
@@ -1205,7 +1253,7 @@
             // Highlight Fit button
             btnFit.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
             btnScroll.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
-            
+
             // Single screen fit: 100% width, fixed equal column distribution
             table.style.minWidth = '100%';
             table.style.width = '100%';
@@ -1225,12 +1273,12 @@
             // Highlight Scroll button
             btnScroll.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
             btnFit.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
-            
+
             wrapper.style.overflowX = 'auto';
             table.style.tableLayout = 'auto';
 
             if (scrollNav) scrollNav.classList.remove('opacity-40', 'pointer-events-none');
-            
+
             // Apply column width according to preset
             applyColumnPreset(currentColumnPreset === 'fit' ? '7' : currentColumnPreset, false);
         }
@@ -1239,7 +1287,7 @@
     // Apply specific Column Width preset or columns per view
     function applyColumnPreset(preset, switchMode = true) {
         currentColumnPreset = preset;
-        localStorage.setItem('date_matrix_col_preset', preset);
+        matrixPreference('date_matrix_col_preset', preset);
 
         const table = document.getElementById('matrix-table');
         const wrapper = document.getElementById('matrix-scroll-wrapper');
@@ -1259,7 +1307,9 @@
         let colWidthPx = 185; // default standard
         const containerWidth = wrapper ? wrapper.clientWidth || 1100 : 1100;
 
-        if (preset === '3') {
+        if (preset === 'auto') {
+            colWidthPx = Math.floor(containerWidth / Math.max(1, Math.floor(containerWidth / 145)));
+        } else if (preset === '3') {
             colWidthPx = Math.max(260, Math.floor((containerWidth - 40) / 3));
         } else if (preset === '5') {
             colWidthPx = Math.max(200, Math.floor((containerWidth - 40) / 5));
@@ -1296,7 +1346,7 @@
     // Toggle Card Density (Compact vs Comfortable)
     function toggleDensity() {
         isCompactDensity = !isCompactDensity;
-        localStorage.setItem('date_matrix_density', isCompactDensity ? 'compact' : 'standard');
+        matrixPreference('date_matrix_density', isCompactDensity ? 'compact' : 'standard');
         applyDensityStyles(isCompactDensity);
     }
 
@@ -1320,7 +1370,7 @@
     function scrollMatrixBy(direction) {
         const wrapper = document.getElementById('matrix-scroll-wrapper');
         if (!wrapper) return;
-        const scrollAmount = wrapper.clientWidth * 0.45 * direction;
+        const scrollAmount = (wrapper.querySelector('th')?.offsetWidth || wrapper.clientWidth) * direction;
         wrapper.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
 
@@ -1357,7 +1407,7 @@
 
         const colWidth = thElements[0].offsetWidth || 185;
         const firstVisibleIdx = Math.max(1, Math.floor(scrollLeft / colWidth) + 1);
-        const visibleColsCount = Math.ceil(viewWidth / colWidth);
+        const visibleColsCount = Math.max(1, Math.ceil((scrollLeft % colWidth + viewWidth - 2) / colWidth));
         const lastVisibleIdx = Math.min(totalDatesCount, firstVisibleIdx + visibleColsCount - 1);
 
         updateScrollStatusBadge(`Cols ${firstVisibleIdx}–${lastVisibleIdx} of ${totalDatesCount}`);
@@ -1370,9 +1420,10 @@
 
     // Initialize layout preferences on load
     document.addEventListener('DOMContentLoaded', function() {
-        const savedMode = localStorage.getItem('date_matrix_view_mode') || (totalDatesCount <= 7 ? 'fit' : 'scroll');
-        const savedPreset = localStorage.getItem('date_matrix_col_preset') || (totalDatesCount <= 7 ? 'fit' : '7');
-        const savedDensity = localStorage.getItem('date_matrix_density') === 'compact';
+        const phone = matchMedia('(max-width: 767px)').matches;
+        const savedMode = matrixPreference('date_matrix_view_mode') || (!phone && totalDatesCount <= 7 ? 'fit' : 'scroll');
+        const savedPreset = matrixPreference('date_matrix_col_preset') || (phone ? 'auto' : '7');
+        const savedDensity = matrixPreference('date_matrix_density') === 'compact';
 
         isCompactDensity = savedDensity;
         applyDensityStyles(savedDensity);
@@ -1381,13 +1432,13 @@
             setMatrixViewMode('fit');
         } else {
             setMatrixViewMode('scroll');
-            applyColumnPreset(savedPreset, false);
+            applyColumnPreset(savedPreset === 'fit' ? 'auto' : savedPreset, false);
         }
 
         const wrapper = document.getElementById('matrix-scroll-wrapper');
         if (wrapper) {
             wrapper.addEventListener('scroll', updateScrollTracker, { passive: true });
-            
+
             // Allow horizontal scrolling via Shift + MouseWheel
             wrapper.addEventListener('wheel', function(e) {
                 if (currentMatrixViewMode === 'scroll' && Math.abs(e.deltaX) < Math.abs(e.deltaY) && e.shiftKey) {

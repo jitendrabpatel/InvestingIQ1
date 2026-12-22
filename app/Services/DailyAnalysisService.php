@@ -8,6 +8,7 @@ use App\Models\DailyVolumeGainer;
 use App\Models\DataArchive;
 use App\Models\OhlcvBar;
 use App\Models\Stock;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -358,26 +359,15 @@ class DailyAnalysisService
      */
     protected function process52WeekHighs(array $rows, string $tradeDate): int
     {
-        // Find previous distinct trading date in daily_52w_highs before today
-        $prevDate = Daily52wHigh::where('trade_date', '<', $tradeDate)
-            ->max('trade_date');
-
-        // Fetch previous day streaks in memory for fast lookup
-        $prevStreaks = [];
-        if ($prevDate) {
-            $prevRecords = Daily52wHigh::where('trade_date', $prevDate)
-                ->pluck('consecutive_days', 'stock_id')
-                ->toArray();
-            $prevStreaks = $prevRecords;
-        }
-
-        // Last 30 distinct trading dates up to today
-        $last30Dates = Daily52wHigh::where('trade_date', '<=', $tradeDate)
-            ->distinct()
-            ->orderBy('trade_date', 'desc')
-            ->limit(30)
-            ->pluck('trade_date')
-            ->toArray();
+        // Today's appearance occupies one of the 30 slots, including on the first import.
+        $priorDates = DB::table('daily_52w_highs')->where('trade_date', '<', $tradeDate)
+            ->distinct()->orderByDesc('trade_date')->limit(29)->pluck('trade_date');
+        $prevStreaks = $priorDates->isEmpty() ? [] : DB::table('daily_52w_highs')
+            ->where('trade_date', $priorDates->first())->pluck('consecutive_days', 'stock_id')->all();
+        $appearances = DB::table('daily_52w_highs')->whereIn('trade_date', $priorDates)
+            ->groupBy('stock_id')->selectRaw('stock_id, COUNT(*) as appearances')->pluck('appearances', 'stock_id');
+        $existingHighs = Daily52wHigh::query()->where('trade_date', '>=', $tradeDate)
+            ->where('trade_date', '<', Carbon::parse($tradeDate)->addDay()->toDateString())->get()->keyBy('stock_id');
 
         $count = 0;
         foreach ($rows as $row) {
@@ -395,14 +385,14 @@ class DailyAnalysisService
             $consecutive = isset($prevStreaks[$stock->id]) ? ($prevStreaks[$stock->id] + 1) : 1;
             $isNew = ($consecutive === 1);
 
-            // Calculate 30-day appearances
-            $appearances30d = Daily52wHigh::where('stock_id', $stock->id)
-                ->whereIn('trade_date', $last30Dates)
-                ->whereDate('trade_date', '!=', $tradeDate)
-                ->count() + 1;
+            $appearances30d = ($appearances[$stock->id] ?? 0) + 1;
 
             $ltp = isset($row['ltp']) ? (float) $row['ltp'] : null;
-            $high = isset($row['new52WHL']) ? (float) $row['new52WHL'] : (isset($row['high']) ? (float) $row['high'] : null);
+            $dailyHigh = $existingHighs->get($stock->id);
+            $high = (float) ($row['new52WHL'] ?? 0);
+            if ($high <= 0) {
+                $high = (float) ($row['high'] ?? 0);
+            }
             $prevClose = isset($row['prevClose']) ? (float) $row['prevClose'] : null;
             $change = isset($row['change']) ? (float) $row['change'] : null;
             $pChange = isset($row['pChange']) ? (float) $row['pChange'] : null;
@@ -420,7 +410,7 @@ class DailyAnalysisService
 
             $attributes = [
                 'ltp' => $ltp,
-                'high_price' => $high ?: $ltp,
+                'high_price' => $high > 0 ? $high : $dailyHigh?->high_price,
                 'prev_close' => $prevClose,
                 'change_val' => $change,
                 'p_change' => $pChange,
@@ -430,14 +420,11 @@ class DailyAnalysisService
                 'total_appearances_30d' => $appearances30d,
                 'is_new' => $isNew,
             ];
-            $dailyHigh = Daily52wHigh::where('stock_id', $stock->id)
-                ->whereDate('trade_date', $tradeDate)
-                ->first();
 
             if ($dailyHigh) {
                 $dailyHigh->fill($attributes)->save();
             } else {
-                Daily52wHigh::create([
+                $existingHighs[$stock->id] = Daily52wHigh::create([
                     'stock_id' => $stock->id,
                     'trade_date' => $tradeDate,
                     ...$attributes,
@@ -549,8 +536,9 @@ class DailyAnalysisService
      */
     public function deriveDailySummary(string $tradeDate, string $category): ?DailySummary
     {
+        $nextDay = Carbon::parse($tradeDate)->addDay()->toDateString();
         if ($category === '52WH') {
-            $todayStockIds = Daily52wHigh::where('trade_date', $tradeDate)
+            $todayStockIds = Daily52wHigh::where('trade_date', '>=', $tradeDate)->where('trade_date', '<', $nextDay)
                 ->pluck('stock_id')
                 ->toArray();
 
@@ -561,14 +549,14 @@ class DailyAnalysisService
 
             // Top stock by consecutive days
             $topRecord = Daily52wHigh::with('stock')
-                ->where('trade_date', $tradeDate)
+                ->where('trade_date', '>=', $tradeDate)->where('trade_date', '<', $nextDay)
                 ->orderBy('consecutive_days', 'desc')
                 ->first();
 
             $topStock = $topRecord ? "{$topRecord->stock->symbol} ({$topRecord->consecutive_days})" : null;
             $topScore = $topRecord ? (float) $topRecord->consecutive_days : null;
         } else {
-            $todayStockIds = DailyVolumeGainer::where('trade_date', $tradeDate)
+            $todayStockIds = DailyVolumeGainer::where('trade_date', '>=', $tradeDate)->where('trade_date', '<', $nextDay)
                 ->pluck('stock_id')
                 ->toArray();
 
@@ -579,7 +567,7 @@ class DailyAnalysisService
 
             // Top stock by volume multiplier (week1_change)
             $topRecord = DailyVolumeGainer::with('stock')
-                ->where('trade_date', $tradeDate)
+                ->where('trade_date', '>=', $tradeDate)->where('trade_date', '<', $nextDay)
                 ->orderBy('week1_change', 'desc')
                 ->first();
 

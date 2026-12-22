@@ -26,6 +26,7 @@
         </div>
     </div>
 
+    <x-ui.filter-drawer id="watchlist-filters" :defaults="['market_category' => 'ALL']" :context="$marketCategories[$marketCategory]">
     <form method="GET" action="{{ route('watchlists.index') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-3">
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Stock market category
@@ -37,6 +38,7 @@
         </label>
         <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Filter</button>
     </form>
+    </x-ui.filter-drawer>
 
     @if(session('success'))
         <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">

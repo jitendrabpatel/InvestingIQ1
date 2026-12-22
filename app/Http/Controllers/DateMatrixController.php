@@ -35,10 +35,14 @@ class DateMatrixController extends Controller
         }
 
         $sort = $request->get('sort', 'streak_surge'); // 'streak_surge', 'p_change', 'symbol', 'turnover'
-        $search = trim($request->get('search', ''));
         $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'tab' => ['sometimes', 'in:52wh,vg,combined'],
+            'days' => ['sometimes', 'integer'],
+            'sort' => ['sometimes', 'in:streak_surge,p_change,symbol,turnover'],
             'category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
+        $search = $validated['search'] ?? '';
         $category = $validated['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
         // 1. Get the list of distinct available trading dates based on the active tab
@@ -156,15 +160,20 @@ class DateMatrixController extends Controller
     public function exportCsv(Request $request)
     {
         $tab = $request->get('tab', '52wh');
-        $days = (int) $request->get('days', 15);
+        $days = max(3, min(60, $request->integer('days', 15)));
         $sort = $request->get('sort', 'streak_surge');
         $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'tab' => ['sometimes', 'in:52wh,vg,combined'],
+            'days' => ['sometimes', 'integer'],
+            'sort' => ['sometimes', 'in:streak_surge,p_change,symbol,turnover'],
             'category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
         $category = $validated['category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
         $availableDates = $this->getAvailableDates($tab, $days);
-        $recordsByDate = $this->loadMatrixRecords($tab, $availableDates, '', $category);
+        $search = $validated['search'] ?? '';
+        $recordsByDate = $this->loadMatrixRecords($tab, $availableDates, $search, $category);
         $matrixData = [];
         $maxRows = 0;
 
@@ -173,7 +182,7 @@ class DateMatrixController extends Controller
                 $tab,
                 $dateStr,
                 $sort,
-                '',
+                $search,
                 $category,
                 $recordsByDate['highs'][$dateStr] ?? collect(),
                 $recordsByDate['volumes'][$dateStr] ?? collect(),
@@ -193,7 +202,7 @@ class DateMatrixController extends Controller
             $headerRow = array_map(function ($d) {
                 return Carbon::parse($d)->format('d-M-Y');
             }, $availableDates);
-            fputcsv($handle, $headerRow);
+            fputcsv($handle, $headerRow, escape: '');
 
             // Data Rows: Stock Symbols under each date column
             for ($i = 0; $i < $maxRows; $i++) {
@@ -202,7 +211,7 @@ class DateMatrixController extends Controller
                     $item = $matrixData[$dateStr][$i] ?? null;
                     $row[] = $item ? $item['symbol'] : '';
                 }
-                fputcsv($handle, $row);
+                fputcsv($handle, $row, escape: '');
             }
 
             fclose($handle);
@@ -406,28 +415,25 @@ class DateMatrixController extends Controller
             $isDual = isset($high52StockIds[$r->stock_id]);
             $w1 = (float) $r->week1_change;
             $w2 = (float) $r->week2_change;
-            $maxChg = max($w1, $w2);
-            $multiplier = round($maxChg / 100 + 1, 1);
-            if ($multiplier < 1) {
-                $multiplier = 1.0;
-            }
+            $multiplier = $r->peakVolumeMultiple();
+            $volumeLabel = $multiplier === null ? '—' : $multiplier.'x';
 
             // Determine category / color scheme
             if ($isDual) {
                 $category = 'dual'; // Violet / Purple (Confluence)
-                $badgeText = "⚡ {$multiplier}x + 52WH";
-            } elseif ($multiplier >= 10.0 || $maxChg >= 900) {
+                $badgeText = "⚡ {$volumeLabel} + 52WH";
+            } elseif ($multiplier >= 10.0) {
                 $category = 'mega_surge'; // Flame Red / Rose
-                $badgeText = "💥 {$multiplier}x Spurt";
-            } elseif ($multiplier >= 5.0 || $maxChg >= 400) {
+                $badgeText = "💥 {$volumeLabel} Spurt";
+            } elseif ($multiplier >= 5.0) {
                 $category = 'high_surge'; // Amber / Orange
-                $badgeText = "🔥 {$multiplier}x Surge";
-            } elseif ($multiplier >= 2.0 || $maxChg >= 100) {
+                $badgeText = "🔥 {$volumeLabel} Surge";
+            } elseif ($multiplier >= 2.0) {
                 $category = 'mod_surge'; // Emerald / Green
-                $badgeText = "⚡ {$multiplier}x Volume";
+                $badgeText = "⚡ {$volumeLabel} Volume";
             } else {
                 $category = 'standard';
-                $badgeText = "{$multiplier}x";
+                $badgeText = $volumeLabel;
             }
 
             $items[] = [
@@ -482,23 +488,19 @@ class DateMatrixController extends Controller
 
             $streak = (int) $h->consecutive_days;
             $w1 = (float) $v->week1_change;
-            $w2 = (float) $v->week2_change;
-            $maxChg = max($w1, $w2);
-            $multiplier = round($maxChg / 100 + 1, 1);
-            if ($multiplier < 1) {
-                $multiplier = 1.0;
-            }
+            $multiplier = $v->peakVolumeMultiple();
+            $volumeLabel = $multiplier === null ? '—' : $multiplier.'x';
 
             // Category for combined confluence
             if ($streak >= 3 && $multiplier >= 3.0) {
                 $category = 'elite_dual'; // Gold / Crown
-                $badgeText = "👑 {$streak}d Streak • {$multiplier}x VG";
+                $badgeText = "👑 {$streak}d Streak • {$volumeLabel} VG";
             } elseif ($h->is_new && $multiplier >= 2.0) {
                 $category = 'fresh_dual'; // Cyan / Indigo
-                $badgeText = "🚀 Day 1 • {$multiplier}x VG";
+                $badgeText = "🚀 Day 1 • {$volumeLabel} VG";
             } else {
                 $category = 'standard_dual'; // Violet / Purple
-                $badgeText = "⚡ {$streak}d • {$multiplier}x";
+                $badgeText = "⚡ {$streak}d • {$volumeLabel}";
             }
 
             $items[] = [
@@ -533,9 +535,9 @@ class DateMatrixController extends Controller
                 return $b['p_change'] <=> $a['p_change'];
             } elseif ($sort === 'symbol') {
                 return strcmp($a['symbol'], $b['symbol']);
-            } elseif ($sort === 'turnover') {
-                $toA = $a['turnover_lakhs'] ?? ($a['ltp'] * 100);
-                $toB = $b['turnover_lakhs'] ?? ($b['ltp'] * 100);
+            } elseif ($sort === 'turnover' && $type !== '52wh') {
+                $toA = $a['turnover_lakhs'] ?? 0;
+                $toB = $b['turnover_lakhs'] ?? 0;
 
                 return $toB <=> $toA;
             } else {

@@ -1,0 +1,2098 @@
+diff --git a/config/modules.php b/config/modules.php
+index accef06..0751743 100644
+--- a/config/modules.php
++++ b/config/modules.php
+@@ -2,7 +2,8 @@
+ 
+ /*
+  * The menu, in the order it is shown: stock screens, mutual funds, the user's own records, tools,
+- * account, then the admin groups. 'icon' is a name in x-ui.icon.
++ * account, then the admin groups. 'icon' is a name in x-ui.icon; 'mobile' puts the entry in the
++ * phone's bottom bar under that short label.
+  */
+ return [
+     [
+@@ -12,6 +13,7 @@
+         'active' => ['dashboard'],
+         'icon' => 'trend',
+         'section' => 'Market',
++        'mobile' => '52W High',
+     ],
+     [
+         'label' => 'Volume Gainers',
+@@ -20,6 +22,7 @@
+         'active' => ['volume-gainers.*'],
+         'icon' => 'bars',
+         'section' => 'Market',
++        'mobile' => 'Volume',
+     ],
+     [
+         'label' => 'Date Matrix',
+@@ -53,6 +56,7 @@
+         'icon' => 'pie',
+         'section' => 'Mutual Funds',
+         'auth_only' => true,
++        'mobile' => 'Funds',
+     ],
+     [
+         'label' => 'Fund Flow Tracker',
+@@ -71,6 +75,7 @@
+         'icon' => 'star',
+         'section' => 'My Investments',
+         'auth_only' => true,
++        'mobile' => 'Watchlist',
+     ],
+     [
+         'label' => 'Portfolio',
+diff --git a/resources/css/app.css b/resources/css/app.css
+index b9a220f..ac0b46f 100644
+--- a/resources/css/app.css
++++ b/resources/css/app.css
+@@ -383,12 +383,13 @@ @media (max-width: 767px) {
+ 
+ /* Closed phone cards show the stock and its next two figures (price and change on most lists). */
+ @media (max-width: 767px) {
+-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) > td[data-preview] {
++    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; }
++    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]):not([data-mobile-expanded='true']) > td:is(:nth-child(2), :nth-child(3)) {
+         display: block !important;
+         border-bottom: 0 !important;
+         padding: 0.35rem 0 0 !important;
+     }
+-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] > td[data-preview]::before { margin-bottom: 0.15rem; }
++    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] > td:is(:nth-child(2), :nth-child(3))::before { margin-bottom: 0.15rem; }
+ }
+ 
+ /* Rows held back on phones until "Show more" is tapped. */
+@@ -650,141 +651,3 @@ html { scrollbar-gutter: stable; }
+ 
+ #app-main form label { max-width: 100%; }
+ #app-main form label :is(input, select) { max-width: 100%; }
+-
+-/* Research controls are inline on larger displays. */
+-@media (min-width: 48rem) {
+-    .phone-sheet-fields { display: contents; }
+-    [data-phone-fold] { display: block; }
+-    .phone-plain > [data-phone-fold] { display: contents; }
+-    #matrix-scroll-wrapper { overscroll-behavior-inline: contain; }
+-    .glass-panel[data-filter-drawer] > [data-filter-panel] { padding: 1rem; }
+-}
+-@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
+-    #app-sidebar, [data-section-tabs], header [data-drawer-open] { display: none; }
+-    #app-main { padding: .65rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
+-    #app-footer { padding-left: 0; }
+-    #app-bottom-nav { display: block; padding-inline: max(.35rem,env(safe-area-inset-left)) max(.35rem,env(safe-area-inset-right)); }
+-    .phone-tabs { display: flex; height: 58px; gap: .25rem; padding-block: 4px; }
+-    .phone-tabs button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; color: #475569; font-size: .72rem; font-weight: 600; border-radius: .75rem; }
+-    .dark .phone-tabs button { color: #cbd5e1; }
+-    .phone-tabs [aria-current] { color: #4338ca; background: #eef2ff; }
+-    .dark .phone-tabs [aria-current] { color: #c7d2fe; background: #312e81; }
+-    body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+-    html { scroll-padding-block: 4rem calc(64px + env(safe-area-inset-bottom)); }
+-    [data-back-to-top] { bottom: calc(68px + env(safe-area-inset-bottom)); }
+-    #mobile-nav-drawer { padding-top: env(safe-area-inset-top); }
+-    [data-drawer-panel] { margin-inline: auto; width: min(100%, 34rem); height: auto; max-height: 88vh; max-height: 88dvh; position: absolute; inset: auto 0 0; border-radius: 1.25rem 1.25rem 0 0; }
+-    [data-drawer-scroll] :is(button, .app-sidebar-link, input) { min-height: 44px; }
+-    [data-resume]:not([hidden]) { display: block; }
+-    [data-drawer-scroll] { padding-inline: max(.85rem,env(safe-area-inset-left)) max(.85rem,env(safe-area-inset-right)); }
+-}
+-@media (max-width: 767px) {
+-    body > header > div > div { height: 3.2rem; }
+-    body > header :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+-    body > header :is(button, a).hidden { display: none; }
+-    body > header button:not(.hidden) { min-width: 44px; border: none; box-shadow: none; background: transparent; }
+-    #app-main > div > .space-y-6 > *, #app-main > div > .space-y-5 > * { margin-block: 0 .625rem; min-width: 0; }
+-    #app-main h1 { font-size: 1.1rem; line-height: 1.3; letter-spacing: -.015em; }
+-    #app-main [data-filter-drawer] { width: 100%; padding: 0; border: none; background: transparent; box-shadow: none; backdrop-filter: none; }
+-    [data-phone-closed] { display: none !important; }
+-    .phone-disclosure { display: flex; min-height: 44px; width: 100%; justify-content: space-between; align-items: center; font-size: .79rem; font-weight: 600; text-align: left; color: #4338ca; padding-inline: .4rem; }
+-    .phone-disclosure::after { content: '+'; font-size: 1.15rem; }
+-    .phone-disclosure[aria-expanded=true]::after { content: '−'; }
+-    .dark .phone-disclosure { color: #c7d2fe; }
+-    .phone-toolbar { display: grid; gap: .5rem; }
+-    .phone-metrics { display: flex; gap: .32rem; }
+-    .phone-metrics > div, .phone-search { background: white; border: 1px solid #e2e8f0; border-radius: .7rem; }
+-    .dark :is(.phone-metrics > div, .phone-search) { background: #0f172a; border-color: #334155; }
+-    .phone-metrics > div { min-width: 0; flex: 1; padding: .44rem .5rem; display: flex; flex-direction: column-reverse; justify-content: end; overflow-wrap: anywhere; }
+-    .phone-metrics dt { font-size: .74rem; line-height: 1.25; opacity: .84; }
+-    .phone-metrics dd { font-size: 1.08rem; font-weight: 700; margin-bottom: .1rem; }
+-    #app-main:has(#dashboard-filter-drawer) .phone-metrics > div:nth-child(2) dd { color: #047857; }
+-    .dark #app-main:has(#dashboard-filter-drawer) .phone-metrics > div:nth-child(2) dd { color: #34d399; }
+-    .phone-metrics > div:last-child dd { color: #4f46e5; }
+-    .dark .phone-metrics > div:last-child dd { color: #a5b4fc; }
+-    .phone-search { display: flex; align-items: center; padding-inline: .25rem; }
+-    .phone-search input[type=search] { width: 100%; min-width: 0; height: 44px; padding: 0 .5rem; font-size: 1rem; }
+-    .phone-search button { order: -1; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
+-    [data-filter-panel]:not(.hidden) { display: flex; flex-direction: column; position: fixed; z-index: 70; inset: auto 0 0; max-height: 92vh; max-height: min(92dvh,var(--keyboard-height,92dvh)); background: white; border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -8px 30px #0f172a22; }
+-    .dark [data-filter-panel] { background: #0f172a; }
+-    .phone-sheet-head, .phone-sheet-actions { flex: none; display: flex; align-items: center; justify-content: space-between; padding: .4rem 1rem; gap: .75rem; }
+-    .phone-sheet-actions { border-top: 1px solid #94a3b850; padding-block: .75rem calc(.75rem + env(safe-area-inset-bottom)); font-size: .9rem; font-weight: 700; }
+-    .phone-sheet-actions > * { display: grid; place-items: center; min-height: 44px; }
+-    .phone-sheet-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .5rem 1rem 1rem; }
+-    .phone-sheet-fields :is(form, label, input, select, div) { min-width: 0; max-width: 100%; }
+-    .phone-sheet-fields :is(input:not([type=checkbox],[type=radio],[type=hidden]), select) { width: 100%; min-height: 44px; font-size: 1rem; }
+-    .phone-sheet-fields button[type=submit], .phone-sheet-fields [data-desktop-actions] { display: none; }
+-    .phone-sheet-fields form.flex:not(.hidden) { display: grid; grid-template-columns: minmax(0,1fr); }
+-    .phone-sheet-fields form.glass-card, .phone-sheet-fields form.glass-panel { background: transparent; padding: 0; border: 0; box-shadow: none; }
+-    .phone-sheet-fields h3 { font-size: .85rem; font-weight: 700; border-top: 1px solid #94a3b850; padding-top: .75rem; grid-column: 1/-1; }
+-    .phone-rail { display: flex; gap: .375rem; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+-    .phone-rail > * { flex: none; display: flex; align-items: center; min-height: 44px; white-space: nowrap; }
+-    .phone-rail[aria-label="Months of holdings on file"] > * { min-height: auto; }
+-    [data-table-toolbar] { margin-bottom: .25rem; }
+-    [data-table-toolbar] p { display: none; }
+-    [data-table-toolbar]:not(:has(button,select)) { display: none; }
+-    [data-table-toolbar] > div { width: 100%; align-items: center; justify-content: end; gap: .25rem; }
+-    [data-table-toolbar] label { margin-right: auto; min-width: 0; flex: 1; }
+-    [data-table-toolbar] select { min-width: 0; min-height: 44px; max-width: min(45vw, 13rem); }
+-    [data-export-toggle][aria-expanded="false"] ~ button { display: none; }
+-    [data-export-toggle]::after { content: ' ▾'; }
+-    [data-export-toggle][aria-expanded="true"]::after { content: ' ▴'; }
+-    [data-table-toolbar] button { min-height: 44px; padding-inline: .55rem; }
+-    .data-table-region { max-height: none; }
+-    .data-table-region[tabindex] { overscroll-behavior-inline: contain; }
+-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) {
+-        display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr) minmax(0,1fr); align-items: center; gap: .4rem; padding: .55rem .7rem; border-radius: .55rem; margin-bottom: .25rem;
+-    }
+-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) td:first-child { grid-column: auto; padding: 0 0 0 2.5rem !important; border: 0 !important; min-height: 44px; display: grid; align-content: center; overflow-wrap: anywhere; }
+-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] td:first-child > :not(a,button,:first-child) { display: none; }
+-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] .mobile-stock-row-toggle { left: -.35rem; top: 0; width: 44px; height: 44px; border: none; background: transparent; box-shadow: none; }
+-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] td { font-size: .8rem; overflow-wrap: anywhere; white-space: normal; min-width: 0; }
+-    [data-mobile-expanded='false'] [data-stock-identity] > div:first-child > :not(:first-child) { display: none; }
+-    [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(2) > :not(:first-child) { display: none; }
+-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-gap-list] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) {
+-        grid-template-columns: 2.2rem 1.1fr 1fr 1fr;
+-    }
+-
+-    [data-gap-list] tr[data-mobile-expanded='false'] td:first-child { color: transparent; }
+-    [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(7) span { padding: 0; border: 0; background: none; }
+-    [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(7) span > span:first-child { display: none; }
+-    #category-list-modal table { min-width: 52rem; }
+-    #category-list-modal :is(th,td):nth-child(2) { position: sticky; left: 0; background: white; z-index: 1; }
+-    .dark #category-list-modal :is(th,td):nth-child(2) { background: #0f172a; }
+-    .phone-activity { overflow-wrap: anywhere; }
+-    .phone-activity :is(button,a,select,input) { min-height: 44px; max-width: 100%; min-width: 0; }
+-    .phone-activity :is(section,article) { padding: .8rem; }
+-    .phone-activity summary { min-height: 44px; }
+-    .phone-activity pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+-}
+-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+-    html:not([data-motion='reduced']) :is([data-filter-panel], [data-drawer-panel]) { animation: research-sheet-in .17s ease-out; }
+-    @keyframes research-sheet-in { from { transform: translateY(100%); } }
+-}
+-@media (max-width: 767px) {
+-    #app-main .phone-plain { padding: 0; gap: .45rem; background: transparent; box-shadow: none; border: 0; display: block; }
+-    .phone-plain > * + * { margin-top: .5rem; }
+-    .session-tabs, .matrix-tabs { display: flex; gap: 0; margin: 0; }
+-    .session-tabs a, .matrix-tabs a { margin: 0; padding: 0 .4rem; justify-content: center; font-size: .75rem; flex: 1; min-height: 44px; }
+-    .session-tabs a span:first-child, .matrix-tabs a span:first-child { display: none; }
+-    .session-tabs a { flex-direction: column; gap: 0; }
+-    .matrix-tabs a span:last-child:not(.md\:hidden) { display: none; }
+-    #matrix-search, #reemergence-search { min-height: 44px; font-size: 1rem; }
+-    #matrix-scroll-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .25rem; }
+-    #matrix-scroll-nav > span { display: none; }
+-    #matrix-scroll-nav button { font-size: .76rem; min-height: 44px; padding: .25rem; }
+-    #scroll-status-badge { grid-area: 1 / 1 / auto / -1; text-align: center; }
+-    #matrix-scroll-wrapper { max-height: none; overscroll-behavior-inline: contain; }
+-    #matrix-col-preset { max-width: 100%; min-height: 44px; }
+-    #matrix-table th { overflow-wrap: anywhere; padding: .5rem .25rem; }
+-    #matrix-table td { padding: .2rem; }
+-    #floating-occurrence-bar { bottom: calc(66px + env(safe-area-inset-bottom)); width: max-content; max-width: 95vw; flex-wrap: wrap; }
+-    :is(#category-list-modal,#stock-timeline-modal) { align-items: end; padding: 0; }
+-    :is(#category-list-modal,#stock-timeline-modal) > div { border-radius: 1.25rem 1.25rem 0 0; max-height: 94dvh; padding-bottom: env(safe-area-inset-bottom); }
+-    :is(#category-list-modal,#stock-timeline-modal) > div > div { padding: .65rem; gap: .35rem; }
+-    :is(#category-list-modal,#stock-timeline-modal) input { min-width: 0; max-width: 100%; }
+-    :is(#category-list-modal,#stock-timeline-modal) button { min-height: 44px; }
+-    .phone-rail[aria-label="Breakout Scanner"] a { min-height: 44px; font-size: .75rem; padding-inline: .5rem; }
+-    #app-main [data-phone-fold] > div { max-width: 100%; }
+-    #app-main [data-phone-fold] > div > * { min-width: 0; max-width: 100%; }
+-}
+diff --git a/resources/js/app.js b/resources/js/app.js
+index d7528aa..f5e1249 100644
+--- a/resources/js/app.js
++++ b/resources/js/app.js
+@@ -1,4 +1,4 @@
+-import { preferences, showMenuSection } from './navigation.js';
++import { preferences } from './navigation.js';
+ 
+ const rememberPreference = (key, value) => {
+     try {
+@@ -64,7 +64,7 @@ const syncBodyScrollLock = () => {
+     document.body.classList.toggle('overflow-hidden', modalOpen || mobileDrawerOpen || mobileFilterOpen);
+ };
+ 
+-const setDrawerOpen = (open, section = 'Menu') => {
++const setDrawerOpen = (open) => {
+     if (!drawer || !drawerPanel) {
+         return;
+     }
+@@ -74,7 +74,6 @@ const setDrawerOpen = (open, section = 'Menu') => {
+     }
+ 
+     if (open) {
+-        showMenuSection(section);
+         drawerReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+     }
+     drawer.classList.toggle('hidden', !open);
+@@ -82,14 +81,12 @@ const setDrawerOpen = (open, section = 'Menu') => {
+     drawerPanel.classList.toggle('-translate-x-full', !open);
+     syncBodyScrollLock();
+     document.querySelectorAll('[data-drawer-open]').forEach((button) => {
+-        button.setAttribute('aria-expanded', String(open && (button.dataset.drawerOpen || 'Menu') === section));
++        button.setAttribute('aria-expanded', String(open));
+     });
+ 
+     if (open) {
+         drawerPanel.querySelector('[data-drawer-close]')?.focus();
+-        const scroll = drawerPanel.querySelector('[data-drawer-scroll]');
+-        const current = scroll.querySelector('[aria-current="page"]');
+-        scroll.scrollTop = current?.offsetParent && section === 'Menu' ? Math.max(0, current.offsetTop - scroll.clientHeight / 2) : 0;
++        drawerPanel.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'center' });
+     } else {
+         drawerReturnFocus?.focus();
+         drawerReturnFocus = null;
+@@ -97,7 +94,7 @@ const setDrawerOpen = (open, section = 'Menu') => {
+ };
+ 
+ document.querySelectorAll('[data-drawer-open]').forEach((button) => {
+-    button.addEventListener('click', () => setDrawerOpen(true, button.dataset.drawerOpen || 'Menu'));
++    button.addEventListener('click', () => setDrawerOpen(true));
+ });
+ 
+ document.querySelectorAll('[data-drawer-close]').forEach((button) => {
+@@ -350,25 +347,6 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
+     const panel = filterDrawer.querySelector('[data-filter-panel]');
+     const backdrop = filterDrawer.querySelector('[data-filter-backdrop]');
+     const closeButton = filterDrawer.querySelector('[data-filter-close]');
+-    const form = panel.querySelector('form');
+-    const apply = panel.querySelector('[data-filter-apply]');
+-    apply.addEventListener('click', () => form.requestSubmit());
+-    let draft = [];
+-    const restoreDraft = () => {
+-        for (const [field, value, checked, disabled] of draft) {
+-            field.value = value;
+-            if (field.type === 'checkbox' || field.type === 'radio') field.checked = checked;
+-            field.disabled = disabled;
+-        }
+-        form.querySelectorAll('#total-periods, #matrix-year, [name="period"]').forEach((field) => field.dispatchEvent(new Event('change')));
+-        draft = [];
+-    };
+-    const fitKeyboard = () => {
+-        const viewport = window.visualViewport;
+-        if (!viewport) return;
+-        panel.style.setProperty('--keyboard-height', viewport.height + 'px');
+-        panel.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
+-    };
+     const originalPanelParent = panel?.parentElement;
+     const originalPanelNextSibling = panel?.nextSibling;
+ 
+@@ -402,14 +380,7 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
+         }
+ 
+         if (open) {
+-            draft = Array.from(form.querySelectorAll('input, select, textarea'), (field) => [field, field.value, field.checked, field.disabled]);
+             moveDrawerToViewport();
+-            window.visualViewport?.addEventListener('resize', fitKeyboard);
+-            fitKeyboard();
+-        } else if (draft.length) {
+-            window.visualViewport?.removeEventListener('resize', fitKeyboard);
+-            panel.style.removeProperty('bottom');
+-            restoreDraft();
+         }
+ 
+         panel?.classList.toggle('hidden', !open);
+@@ -418,23 +389,19 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
+         if (open) {
+             panel?.setAttribute('role', 'dialog');
+             panel?.setAttribute('aria-modal', 'true');
+-            closeButton?.focus({ preventScroll: true });
++            closeButton?.focus();
+         } else {
+             panel?.setAttribute('role', 'region');
+             panel?.removeAttribute('aria-modal');
+             restoreDrawerToSection();
+             if (restoreFocus && isMobile && toggle?.isConnected) {
+-                toggle.focus({ preventScroll: true });
++                toggle.focus();
+             }
+         }
+         syncBodyScrollLock();
+     };
+ 
+-    toggle.addEventListener('click', () => setOpen(true));
+-    if (panel.querySelector('[role="alert"]')) setOpen(true);
+-    window.addEventListener('pageshow', (event) => {
+-        if (event.persisted && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, false);
+-    });
++    toggle?.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+     closeButton?.addEventListener('click', () => setOpen(false));
+     backdrop?.addEventListener('click', () => setOpen(false));
+     panel?.addEventListener('keydown', (event) => {
+@@ -467,12 +434,6 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
+     });
+ });
+ 
+-document.querySelectorAll('[data-export-toggle]').forEach((button) => {
+-    button.addEventListener('click', () => {
+-        button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+-    });
+-});
+-
+ const exportCellText = (cell) => {
+     const clone = cell.cloneNode(true);
+     clone.querySelectorAll('[data-sort-indicator], [data-mobile-row-toggle]').forEach((indicator) => indicator.remove());
+@@ -575,8 +536,7 @@ document.addEventListener('keydown', (event) => {
+     const openModals = Array.from(document.querySelectorAll('[data-ui-modal]:not(.hidden)'));
+     const activeModal = openModals.at(-1);
+     const activeDrawer = drawer?.getAttribute('aria-hidden') === 'false' ? drawerPanel : null;
+-    const matrixDialog = document.querySelector('#category-list-modal:not(.hidden), #stock-timeline-modal:not(.hidden)');
+-    const focusRegion = activeModal?.querySelector('section') ?? activeModal ?? activeDrawer ?? matrixDialog;
++    const focusRegion = activeModal?.querySelector('section') ?? activeModal ?? activeDrawer;
+     if (focusRegion && event.key === 'Tab') {
+         const focusable = Array.from(focusRegion.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+             .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0);
+@@ -603,7 +563,7 @@ document.addEventListener('keydown', (event) => {
+         } else {
+             const openFilter = Array.from(document.querySelectorAll('[data-filter-toggle][aria-expanded="true"]')).at(-1);
+             if (openFilter) {
+-                document.getElementById(openFilter.getAttribute('aria-controls'))?.querySelector('[data-filter-close]')?.click();
++                openFilter.closest('[data-filter-drawer]')?.querySelector('[data-filter-close]')?.click();
+             }
+         }
+     }
+@@ -862,12 +822,7 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
+                 }
+ 
+                 const button = document.createElement('button');
+-                const gapList = table.closest('[data-gap-list]');
+-                const symbolCell = gapList ? row.cells[1] : identityCell;
+-                for (const index of gapList ? [1, 6, 8] : [1, 2]) {
+-                    row.cells[index]?.setAttribute('data-preview', '');
+-                }
+-                const identity = symbolCell.textContent.trim().split(/\s+/)[0];
++                const identity = identityCell.textContent.trim().split(/\s+/)[0];
+                 button.type = 'button';
+                 button.className = 'mobile-stock-row-toggle';
+                 button.dataset.mobileRowToggle = '';
+diff --git a/resources/js/navigation.js b/resources/js/navigation.js
+index 1c65aac..6def4f2 100644
+--- a/resources/js/navigation.js
++++ b/resources/js/navigation.js
+@@ -133,77 +133,6 @@ if (topButton && 'IntersectionObserver' in window) {
+  * same place, including inside long tables and with the same phone rows opened. Changing a filter on
+  * the page you are on keeps you where you were.
+  */
+-const quickMenu = document.getElementById('mobile-nav-drawer');
+-const userKey = document.querySelector('.phone-tabs')?.dataset.user;
+-const moduleKey = (path) => `module:${userKey}:${path}`;
+-const resumeKey = (section) => `last:${userKey}:${section}`;
+-const isList = (url) => url.origin === location.origin && url.pathname === location.pathname;
+-
+-quickMenu?.querySelectorAll('[data-module]').forEach((link) => {
+-    const url = new URL(link.href);
+-    const section = link.closest('[data-menu-group]').dataset.menuGroup;
+-    if (!['Market', 'Mutual Funds'].includes(section)) return;
+-    if (isList(url)) {
+-        writeJson(session, moduleKey(url.pathname), location.search);
+-        writeJson(session, resumeKey(section), url.pathname);
+-    }
+-    link.addEventListener('click', () => writeJson(session, 'resume-page', link.pathname + link.search));
+-});
+-
+-export const showMenuSection = (section) => {
+-    const full = section === 'Menu';
+-    const input = quickMenu.querySelector('[data-menu-filter]');
+-    input.value = '';
+-    input.dispatchEvent(new Event('input'));
+-    input.closest('label').hidden = !full;
+-    quickMenu.querySelector('[data-account-actions]').hidden = !full;
+-    const title = section === 'Market' ? 'Stocks' : section;
+-    quickMenu.querySelector('[data-drawer-title]').textContent = title;
+-    quickMenu.querySelector('[data-drawer-panel]').setAttribute('aria-label', title);
+-    const resume = quickMenu.querySelector('[data-resume]');
+-    resume.hidden = true;
+-    quickMenu.querySelectorAll('[data-menu-group]').forEach((group) => {
+-        const key = group.dataset.menuGroup;
+-        group.hidden = !full && !(section === 'Admin' ? key.startsWith('Admin') : section === key);
+-        if (!full) group.querySelector('[data-menu-heading]').setAttribute('aria-expanded', 'true');
+-        if (!['Market', 'Mutual Funds'].includes(key)) return;
+-        group.querySelectorAll('[data-module]').forEach((link) => {
+-            const filter = readJson(session, moduleKey(link.pathname), '');
+-            link.search = filter;
+-            const combined = group.querySelector('[data-confluence]');
+-            if (combined && link.dataset.module === 'date-matrix.index') {
+-                const query = new URLSearchParams(filter);
+-                query.set('tab', 'combined');
+-                combined.search = query.toString();
+-            }
+-            if (key === section && link.pathname !== location.pathname && link.pathname === readJson(session, resumeKey(section), null)) {
+-                resume.href = link.href;
+-                resume.textContent = 'Resume · ' + link.title;
+-                resume.hidden = false;
+-            }
+-        });
+-    });
+-};
+-quickMenu?.querySelector('[data-resume]')?.addEventListener('click', (event) => {
+-    writeJson(session, 'resume-page', event.currentTarget.pathname + event.currentTarget.search);
+-});
+-
+-document.querySelectorAll('[data-phone-fold]').forEach((region, index) => {
+-    const control = document.createElement('button');
+-    control.type = 'button';
+-    control.className = 'phone-disclosure md:hidden';
+-    region.id ||= 'phone-section-' + index;
+-    control.setAttribute('aria-controls', region.id);
+-    control.textContent = region.dataset.phoneFold;
+-    const expand = (open) => {
+-        control.setAttribute('aria-expanded', String(open));
+-        region.toggleAttribute('data-phone-closed', !open);
+-    };
+-    control.addEventListener('click', () => expand(control.getAttribute('aria-expanded') === 'false'));
+-    region.before(control);
+-    expand(false);
+-});
+-
+ const PANES = '.data-table-region, #matrix-scroll-wrapper';
+ const pageKey = () => `scroll:${window.location.pathname}${window.location.search}`;
+ const KEEP_KEY = 'scroll-keep';
+@@ -219,10 +148,6 @@ window.addEventListener('pagehide', () => {
+         rows: Array.from(document.querySelectorAll('tr[data-mobile-expanded]'), (row, index) => (row.dataset.mobileExpanded === 'true' ? index : null))
+             .filter((index) => index !== null),
+         shown: Array.from(document.querySelectorAll('[data-data-table]'), (table) => table.querySelectorAll('tbody tr:not(.row-deferred)').length),
+-        sorts: Array.from(document.querySelectorAll('[data-data-table] table'), (table) => {
+-            const header = table.tHead?.querySelector('[aria-sort][data-sort-enabled]');
+-            return header ? { column: header.cellIndex, label: header.dataset.sortLabel, direction: header.dataset.sortDirection } : null;
+-        }),
+     });
+ });
+ 
+@@ -249,7 +174,7 @@ document.addEventListener('submit', (event) => {
+ // form.submit() from an "onchange" handler fires no submit event, so watch the change itself.
+ document.addEventListener('change', (event) => {
+     const form = event.target instanceof Element ? event.target.closest('#app-main form, [data-filter-panel] form') : null;
+-    if (form && !form.closest('[aria-modal="true"]') && form.method.toLowerCase() === 'get') {
++    if (form && form.method.toLowerCase() === 'get') {
+         keepPosition(new URL(form.action, window.location.href));
+     }
+ }, true);
+@@ -262,15 +187,9 @@ document.addEventListener('DOMContentLoaded', () => {
+     writeJson(session, KEEP_KEY, null);
+ 
+     let y = null;
+-    const resume = readJson(session, 'resume-page', null);
+-    writeJson(session, 'resume-page', null);
+-    if (type === 'back_forward' || type === 'reload' || resume === location.pathname + location.search) {
++    if (type === 'back_forward' || type === 'reload') {
+         const saved = readJson(session, pageKey(), null);
+         if (saved) {
+-            document.querySelectorAll('[data-data-table] table').forEach((table, index) => {
+-                const sort = saved.sorts?.[index];
+-                if (sort) table.dispatchEvent(new CustomEvent('iq:restore-sort', { detail: sort }));
+-            });
+             document.querySelectorAll('[data-data-table]').forEach((table, index) => {
+                 table.dispatchEvent(new CustomEvent('iq:show-rows', { detail: saved.shown?.[index] ?? 0 }));
+             });
+diff --git a/resources/views/admin/dashboard.blade.php b/resources/views/admin/dashboard.blade.php
+index fd78c62..c49b7b1 100644
+--- a/resources/views/admin/dashboard.blade.php
++++ b/resources/views/admin/dashboard.blade.php
+@@ -210,7 +210,6 @@
+             </div>
+ 
+             <!-- Search and Filter Form -->
+-            <x-ui.filter-drawer id="users-filters" :defaults="['status' => 'ALL', 'tier' => 'ALL', 'search' => null]">
+             <form method="GET" action="{{ route('admin.dashboard') }}" class="flex flex-wrap items-center gap-2 text-xs">
+                 <input type="text" name="search" value="{{ $search }}" placeholder="Search name, email, phone..." class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                 <select name="tier" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white">
+@@ -230,7 +229,6 @@
+                     Filter
+                 </button>
+             </form>
+-            </x-ui.filter-drawer>
+         </div>
+ 
+         <!-- Users Table -->
+diff --git a/resources/views/admin/imports/index.blade.php b/resources/views/admin/imports/index.blade.php
+index 729db2d..c96b243 100644
+--- a/resources/views/admin/imports/index.blade.php
++++ b/resources/views/admin/imports/index.blade.php
+@@ -3,12 +3,10 @@
+ @section('title', 'Data imports - InvestingIQ')
+ 
+ @section('content')
+-<div class="phone-activity space-y-6">
++<div class="space-y-6">
+     <header>
+         <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Data imports</h1>
+-    <div data-phone-fold="How resumable uploads work" class="contents">
+         <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Download data here as CSV and upload it on another copy of the portal. Large files go up in small pieces, then the server writes them in the background.</p>
+-    </div>
+     </header>
+ 
+     {{-- Upload --}}
+@@ -192,16 +190,12 @@
+         wrap.append(element('div', 'mb-1', `${label} ${percent}%`));
+         const track = element('div', 'h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700');
+         const fill = element('div', 'h-full bg-indigo-500');
+-        track.setAttribute('role', 'progressbar');
+-        track.setAttribute('aria-label', label);
+-        track.setAttribute('aria-valuenow', percent);
+         fill.style.width = percent + '%';
+         track.append(fill);
+         wrap.append(track);
+         return wrap;
+     };
+     const openLogs = new Map();
+-    const expanded = new Set();
+ 
+     const card = (item) => {
+         const box = element('article', 'space-y-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700');
+@@ -258,19 +252,6 @@
+             box.append(element('pre', 'overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-2 text-[11px] dark:bg-slate-800',
+                 openLogs.get(item.id).map((event) => `${new Date(event.at).toLocaleString()}  ${event.message}`).join('\n')));
+         }
+-        if (item.status === 'completed' && matchMedia('(max-width: 767px)').matches) {
+-            const details = element('details', 'rounded-xl border border-slate-300 px-3');
+-            const summary = element('summary', 'cursor-pointer py-3 text-sm font-semibold', box.firstChild.textContent);
+-            details.open = expanded.has(item.id);
+-            details.addEventListener('toggle', () => {
+-                if (!details.isConnected) return;
+-                if (details.open) expanded.add(item.id);
+-                else expanded.delete(item.id);
+-            });
+-            box.firstChild.remove();
+-            details.append(summary, box);
+-            return details;
+-        }
+         return box;
+     };
+ 
+@@ -283,24 +264,7 @@
+             if (response.ok) {
+                 const { imports, queue_stalled: stalled } = await response.json();
+                 $('import-stalled').classList.toggle('hidden', !stalled);
+-                const shown = matchMedia('(max-width: 767px)').matches
+-                    ? imports.slice().sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed'))
+-                    : imports;
+-                const list = $('import-list');
+-                const focused = list.contains(document.activeElement) ? document.activeElement : null;
+-                const id = focused?.closest('[data-job]')?.dataset.job;
+-                const cards = shown.map((item) => {
+-                    const node = card(item);
+-                    node.dataset.job = item.id;
+-                    return node;
+-                });
+-                list.replaceChildren(...cards);
+-                if (id) {
+-                    const job = cards.find((node) => node.dataset.job === id);
+-                    const control = Array.from(job?.querySelectorAll('summary, button, a') ?? [])
+-                        .find((node) => node.textContent === focused.textContent);
+-                    control?.focus({ preventScroll: true });
+-                }
++                $('import-list').replaceChildren(...imports.map(card));
+                 busy = imports.some((item) => ['uploading', 'uploaded', 'validating', 'processing', 'finalizing'].includes(item.status));
+             }
+         } catch (error) { /* try again */ }
+diff --git a/resources/views/admin/support/index.blade.php b/resources/views/admin/support/index.blade.php
+index 964744f..987dcbf 100644
+--- a/resources/views/admin/support/index.blade.php
++++ b/resources/views/admin/support/index.blade.php
+@@ -40,7 +40,6 @@
+         @endif
+     </form>
+ 
+-    <x-ui.filter-drawer id="support-filters" :defaults="['status' => 'active', 'category' => null, 'search' => null]">
+     <form method="GET" action="{{ route('admin.support.index') }}" class="flex flex-wrap items-end gap-3">
+         <label class="space-y-1 text-xs">
+             <span class="block font-bold text-slate-600 dark:text-slate-300">Status</span>
+@@ -67,7 +66,6 @@
+         </label>
+         <button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">Filter</button>
+     </form>
+-    </x-ui.filter-drawer>
+ 
+     @if($tickets->isEmpty())
+         <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">No requests match.</div>
+diff --git a/resources/views/archives/index.blade.php b/resources/views/archives/index.blade.php
+index 13476da..e110931 100644
+--- a/resources/views/archives/index.blade.php
++++ b/resources/views/archives/index.blade.php
+@@ -96,7 +96,6 @@ class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:unde
+ 
+     <!-- Filters, page size and bulk download (admin only) -->
+     <div class="glass-card space-y-4 rounded-2xl p-4">
+-        <x-ui.filter-drawer id="archive-filters" :defaults="['status' => 'ALL', 'from' => null, 'to' => null, 'per_page' => 25]">
+         <form method="GET" action="{{ route('archives.index') }}" class="flex flex-wrap items-end gap-3">
+             <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                 <span class="block">From</span>
+@@ -125,7 +124,6 @@ class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:unde
+             <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500">Apply</button>
+             <a href="{{ route('archives.index') }}" class="rounded-lg px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Clear</a>
+         </form>
+-        </x-ui.filter-drawer>
+ 
+         <form id="archives-bulk-form" method="GET" action="{{ route('archives.bulk-download') }}" class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+             <span class="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Bulk download (ZIP)</span>
+diff --git a/resources/views/components/ui/data-table.blade.php b/resources/views/components/ui/data-table.blade.php
+index 428f910..139feb0 100644
+--- a/resources/views/components/ui/data-table.blade.php
++++ b/resources/views/components/ui/data-table.blade.php
+@@ -32,9 +32,6 @@ class="max-w-52 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs
+                 </label>
+             @endif
+             @if($canExport)
+-                <button type="button" data-export-toggle aria-expanded="false" class="min-h-11 rounded-xl px-3 text-xs font-bold text-indigo-700 md:hidden dark:text-indigo-300">
+-                    Export
+-                </button>
+                 <button
+                     type="button"
+                     data-table-export="csv"
+diff --git a/resources/views/components/ui/filter-drawer.blade.php b/resources/views/components/ui/filter-drawer.blade.php
+index dea04da..39302c4 100644
+--- a/resources/views/components/ui/filter-drawer.blade.php
++++ b/resources/views/components/ui/filter-drawer.blade.php
+@@ -1,55 +1,30 @@
+-@props([
+-    'id', 'label' => 'Filters', 'title' => null, 'context' => null, 'metrics' => [],
+-    'defaults' => [], 'searchable' => false, 'reset' => null,
+-])
+-
+-@php
+-    $applied = collect(request()->only(array_keys($defaults)))->filter(
+-        static fn (mixed $value, string $field): bool => filled($value) && $value != $defaults[$field]
+-    );
+-@endphp
++@props(['id', 'label' => 'Filters'])
+ 
+ <section {{ $attributes->merge(['class' => 'relative']) }} data-filter-drawer>
+-    <div class="phone-toolbar md:hidden">
+-        <div class="flex items-center justify-between gap-2">
+-            <div class="min-w-0">
+-                @if($title)<h1 class="text-base font-bold">{{ $title }}</h1>@endif
+-                @if($context)<p class="truncate text-xs text-slate-600 dark:text-slate-300">{{ $context }}</p>@endif
+-            </div>
+-            <button type="button" class="flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-bold text-indigo-700 dark:text-indigo-300"
+-                aria-controls="{{ $id }}" aria-expanded="false" data-filter-toggle>
+-                <x-ui.icon name="sliders" /> Filters ({{ $applied->count() }})
++    <button
++        type="button"
++        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 md:hidden"
++        aria-controls="{{ $id }}"
++        aria-expanded="false"
++        data-filter-toggle
++    >
++        <span aria-hidden="true">☷</span>
++        {{ $label }}
++    </button>
++    <div class="fixed inset-0 z-40 hidden bg-slate-950/50 backdrop-blur-sm md:hidden" data-filter-backdrop></div>
++    <div
++        id="{{ $id }}"
++        data-filter-panel
++        class="fixed inset-x-0 bottom-0 z-50 hidden max-h-[85vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:static md:block md:max-h-none md:rounded-2xl md:p-4 md:shadow-none"
++        role="region"
++        aria-label="{{ $label }}"
++    >
++        <div class="mb-4 flex items-center justify-between md:hidden">
++            <h2 class="text-base font-bold text-slate-900 dark:text-white">{{ $label }}</h2>
++            <button type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300" data-filter-close>
++                Close
+             </button>
+         </div>
+-        @if($metrics)
+-            <dl class="phone-metrics">
+-                @foreach($metrics as $name => $value)
+-                    <div><dt>{{ $name }}</dt><dd>{{ $value }}</dd></div>
+-                @endforeach
+-            </dl>
+-        @endif
+-        @if($searchable)
+-            <form action="{{ request()->url() }}" method="GET" role="search" class="phone-search">
+-                @foreach(request()->except(['search', 'page']) as $key => $value)
+-                    @if(is_scalar($value) && array_key_exists($key, $defaults))
+-                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+-                    @endif
+-                @endforeach
+-                <input type="search" name="search" aria-label="Search stock or company" placeholder="Search stock or company" value="{{ request('search') }}" data-instrument-suggestions="stock">
+-                <button aria-label="Search" type="submit"><x-ui.icon name="search" /></button>
+-            </form>
+-        @endif
+-    </div>
+-    <div class="fixed inset-0 z-[65] hidden bg-slate-950/50 md:hidden" data-filter-backdrop></div>
+-    <div id="{{ $id }}" data-filter-panel class="hidden md:block" role="region" aria-label="{{ $label }}">
+-        <div class="phone-sheet-head md:hidden">
+-            <h2 class="text-base font-bold">{{ $label }}</h2>
+-            <button type="button" class="min-h-11 px-3 text-sm font-semibold" data-filter-close>Close</button>
+-        </div>
+-        <div class="phone-sheet-fields">{{ $slot }}</div>
+-        <div class="phone-sheet-actions md:hidden">
+-            <a href="{{ $reset ?? request()->url() }}" class="rounded-xl border border-slate-300 px-5">Reset</a>
+-            <button type="button" data-filter-apply class="flex-1 rounded-xl bg-indigo-600 text-white">Apply filters</button>
+-        </div>
++        {{ $slot }}
+     </div>
+ </section>
+diff --git a/resources/views/components/ui/icon.blade.php b/resources/views/components/ui/icon.blade.php
+index d812fd2..9ed5c95 100644
+--- a/resources/views/components/ui/icon.blade.php
++++ b/resources/views/components/ui/icon.blade.php
+@@ -29,7 +29,6 @@
+         'cog' => 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100',
+         'pulse' => 'M3 12h4l3-7 4 14 3-7h4',
+         'menu' => 'M4 6h16M4 12h16M4 18h16',
+-        'sliders' => 'M3 6h7m4 0h7M3 12h11m4 0h3M3 18h3m4 0h11M10 4v4m6 2v4M8 16v4',
+         'search' => 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+     ];
+ @endphp
+diff --git a/resources/views/components/ui/module-navigation.blade.php b/resources/views/components/ui/module-navigation.blade.php
+index 3ca83bd..e9eb5e9 100644
+--- a/resources/views/components/ui/module-navigation.blade.php
++++ b/resources/views/components/ui/module-navigation.blade.php
+@@ -7,23 +7,22 @@
+ @endphp
+ 
+ @if($variant === 'mobile')
+-    @php
+-        $section = $current['section'] ?? '';
+-        $group = str_starts_with($section, 'Admin') ? 'Admin' : (in_array($section, ['Market', 'Mutual Funds'], true) ? $section : 'Menu');
+-        $tabs = ['Admin' => ['Admin', 'shield'], 'Mutual Funds' => ['MF', 'pie'], 'Market' => ['Stocks', 'trend'], 'Menu' => ['Menu', 'menu']];
+-    @endphp
+-    <div class="phone-tabs" data-user="{{ auth()->id() ?? 'guest' }}">
+-        @foreach($tabs as $key => [$title, $icon])
+-            @continue($key === 'Admin' && ! auth()->user()?->isAdmin())
+-            @continue($key === 'Mutual Funds' && ! $modules->contains('section', $key))
+-            @continue($key === 'Market' && ! $modules->contains('section', $key))
+-            <button type="button" data-drawer-open="{{ $key }}" aria-controls="mobile-nav-drawer" aria-expanded="false"
+-                aria-label="{{ $key === 'Menu' ? 'Main Menu' : ($key === 'Mutual Funds' ? $key : $title) }}"
+-                @if($group === $key) aria-current="true" @endif>
+-                <x-ui.icon :name="$icon" />
+-                <span>{{ $title }}</span>
+-            </button>
++    <div class="grid auto-cols-fr grid-flow-col gap-1 px-1.5 py-1">
++        @foreach($modules->filter(fn ($module) => isset($module['mobile'])) as $module)
++            @php($isActive = ($current['route'] ?? null) === $module['route'])
++            <a
++                href="{{ route($module['route']) }}"
++                @if($isActive) aria-current="page" @endif
++                class="flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}"
++            >
++                <x-ui.icon :name="$module['icon']" />
++                <span class="max-w-full truncate">{{ $module['mobile'] }}</span>
++            </a>
+         @endforeach
++        <button type="button" data-drawer-open aria-controls="mobile-nav-drawer" aria-expanded="false" class="flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold {{ $current !== null && ! isset($current['mobile']) ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}">
++            <x-ui.icon name="menu" />
++            <span>More</span>
++        </button>
+     </div>
+ @else
+     <div data-menu class="space-y-3">
+@@ -44,7 +43,7 @@
+                         @foreach($entries as $module)
+                             @php($isActive = ($current['route'] ?? null) === $module['route'])
+                             <a
+-                                href="{{ route($module['route']) }}" data-module="{{ $module['route'] }}"
++                                href="{{ route($module['route']) }}"
+                                 title="{{ $module['label'] }}"
+                                 data-menu-text="{{ mb_strtolower($module['label'].' '.$section.' '.($module['keywords'] ?? '')) }}"
+                                 @if($isActive) aria-current="page" @endif
+@@ -54,12 +53,6 @@ class="app-sidebar-link flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 te
+                                 <span class="app-sidebar-label min-w-0 truncate">{{ $module['label'] }}</span>
+                             </a>
+                         @endforeach
+-                        @if($variant === 'drawer' && $entries->contains('route', 'date-matrix.index'))
+-                            <a class="app-sidebar-link flex items-center gap-3 px-3 text-sm font-semibold" data-menu-text="combined 52wh vg confluence" data-confluence href="{{ route('date-matrix.index', ['tab' => 'combined']) }}"><x-ui.icon name="grid" />52WH + VG Confluence</a>
+-                        @endif
+-                        @if($variant === 'drawer' && $entries->contains('route', 'trading-engine.candidates'))
+-                            <a class="app-sidebar-link flex items-center gap-3 px-3 text-sm font-semibold" data-menu-text="52w pullbacks" title="52W Pullbacks" data-module="trading-engine.pullbacks" href="{{ route('trading-engine.pullbacks') }}"><x-ui.icon name="trend" />52W Pullbacks</a>
+-                        @endif
+                     </div>
+                 </div>
+             @endforeach
+diff --git a/resources/views/dashboard/index.blade.php b/resources/views/dashboard/index.blade.php
+index cfec5af..d81a899 100644
+--- a/resources/views/dashboard/index.blade.php
++++ b/resources/views/dashboard/index.blade.php
+@@ -18,16 +18,12 @@
+     @endphp
+ 
+     <!-- Top Controls: Date Switcher & Search -->
+-    <x-ui.filter-drawer id="dashboard-filter-drawer" label="Filter 52-week highs" title="52-Week High Stocks" class="glass-panel rounded-2xl"
+-        :context="date('d M Y', strtotime($selectedDate)).' · '.$categories[$category].($sector ? ' · '.$sector : '')"
+-        :searchable="true"
+-        :metrics="['Total highs' => $total52whCount, 'New' => $new52whCount, 'Continuing' => $continuingCount]"
+-        :defaults="['date' => $availableDates[0] ?? null, 'category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'search' => null, 'status' => 'ALL', 'min_streak' => 0, 'sort' => 'streak_desc']">
++    <x-ui.filter-drawer id="dashboard-filter-drawer" label="Date, category & search" class="glass-panel rounded-2xl">
+     <div class="flex flex-col gap-3">
+         <div class="flex flex-wrap items-end gap-3">
+             <span class="text-xs uppercase md:sr-only font-bold tracking-wider text-slate-600 dark:text-slate-400">Trade Date:</span>
+             <form method="GET" action="{{ route('dashboard') }}" id="date-form" class="flex flex-wrap items-end gap-2">
+-                <select name="date" aria-label="Trading date" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="date" aria-label="Trading date" onchange="document.getElementById('date-form').submit()"
+                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
+                     @foreach($availableDates as $d)
+                         <option value="{{ $d }}" {{ $d === $selectedDate ? 'selected' : '' }}>
+@@ -35,7 +31,7 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+                         </option>
+                     @endforeach
+                 </select>
+-                <select name="category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="category" onchange="document.getElementById('date-form').submit()"
+                         aria-label="Filter by market category"
+                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
+                     @foreach($categories as $key => $label)
+@@ -44,7 +40,7 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+                 </select>
+                 <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                     Sector
+-                    <select name="sector" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                    <select name="sector" onchange="document.getElementById('date-form').submit()"
+                             class="mt-1 block bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm rounded-xl px-3 py-2 shadow-sm">
+                         <option value="">All sectors</option>
+                         @foreach($sectors as $availableSector)
+@@ -64,24 +60,15 @@ class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:b
+                 </label>
+                 <input type="hidden" name="search" value="{{ request('search') }}">
+                 @if(request('sort')) <input type="hidden" name="sort" value="{{ request('sort') }}"> @endif
+-                <label class="md:hidden text-xs font-semibold">Breakout status
+-                    <select name="status" class="mt-1 rounded-xl border border-slate-300 bg-white px-3 dark:bg-slate-900">
+-                        <option value="">All</option>
+-                        @foreach(['new' => 'New breakouts', 'continuing' => 'Continuing streaks'] as $key => $label)
+-                            <option value="{{ $key }}" @selected(request('status') == $key)>{{ $label }}</option>
+-                        @endforeach
+-                    </select>
+-                </label>
+-                <label class="md:hidden text-xs font-semibold">Minimum streak
+-                    <input type="number" min="0" name="min_streak" value="{{ request('min_streak') }}" class="mt-1 rounded-xl border border-slate-300 px-3">
+-                </label>
++                @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
++                @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+                 <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
+                     Apply filters
+                 </button>
+             </form>
+         </div>
+ 
+-        <form method="GET" action="{{ route('dashboard') }}" class="hidden md:flex flex-wrap items-center gap-2">
++        <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-center gap-2">
+             <input type="hidden" name="date" value="{{ $selectedDate }}">
+             <input type="hidden" name="category" value="{{ $category }}">
+             <input type="hidden" name="sector" value="{{ $sector }}">
+@@ -121,7 +108,6 @@ class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-sla
+     @endif
+ 
+     <!-- 5 Daily Summary Metric Cards -->
+-    <div data-phone-fold="Dropped stocks & streak leader" class="contents">
+     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+         <x-ui.kpi-card
+             label="Total 52W Highs"
+@@ -163,7 +149,6 @@ class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-sla
+             </div>
+         </div>
+     </div>
+-    </div>
+ 
+     <!-- Main Content Area: Left Table & Right Highlight Sidebar -->
+     <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+@@ -172,9 +157,8 @@ class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-sla
+         <div class="lg:col-span-3 space-y-4">
+             
+             <!-- Filter Pills Bar -->
+-            <div class="max-md:justify-between flex flex-wrap items-center justify-between gap-2">
+-                <h2 class="text-sm font-bold md:hidden">Stock results</h2>
+-                <div class="max-md:hidden flex flex-wrap items-center gap-2">
++            <div class="flex flex-wrap items-center justify-between gap-2">
++                <div class="flex flex-wrap items-center gap-2">
+                     <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['status' => null, 'min_streak' => null])) }}"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ !request('min_streak') && !request('status') ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+                         All ({{ $total52whCount }})
+@@ -245,7 +229,7 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+                             @forelse($records as $row)
+                                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group">
+                                     <!-- Symbol & Company -->
+-                                    <td class="py-3 px-4" data-label="Symbol & Company" data-stock-identity>
++                                    <td class="py-3 px-4" data-label="Symbol & Company">
+                                         <div class="flex flex-wrap items-center gap-2">
+                                             <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                                 {{ $row->stock->symbol }}
+diff --git a/resources/views/date_matrix/index.blade.php b/resources/views/date_matrix/index.blade.php
+index 983693f..fc9719a 100644
+--- a/resources/views/date_matrix/index.blade.php
++++ b/resources/views/date_matrix/index.blade.php
+@@ -6,8 +6,7 @@
+ <div class="space-y-6">
+ 
+     <!-- Top Header & Banner -->
+-    <div class="phone-plain flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+-    <div data-phone-fold="About date-wise analysis" class="contents">
++    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+         <div>
+             <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
+                 <span class="p-2 rounded-xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-emerald-400 text-white shadow-lg shadow-indigo-500/20">
+@@ -21,52 +20,38 @@
+                 Multi-session calendar matrix tracking stock appearances across trading dates with algorithmic momentum highlights.
+             </p>
+         </div>
+-    </div>
+ 
+         <!-- Controls: Days selector, Sort & Export CSV -->
+-        <div class="phone-plain flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
++        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
+             <!-- Days Window Form -->
+-            @php
+-                $userIsPro = app(\App\Services\FeatureAccess::class)->allows('date_matrix_extended', auth()->user());
+-                $windowOptions = [3, 5, 7, 10, 15, 20, 30, 45];
+-            @endphp
+-            <x-ui.filter-drawer id="matrix-filters" title="Stock Matrix" label="Matrix filters"
+-                :context="$days.' sessions · '.$marketCategories[$category]"
+-                :metrics="['Stocks' => $uniqueCount, 'Appearances' => $totalAppearances, 'Daily avg' => $avgStocksPerDay]"
+-                :defaults="['days' => $userIsPro ? 10 : 7, 'sort' => 'streak_surge', 'category' => 'MAIN_BOARD', 'search' => null]"
+-                :reset="route('date-matrix.index', ['tab' => $tab])">
+             <form method="GET" action="{{ route('date-matrix.index') }}" class="flex min-w-0 max-w-full flex-wrap items-center gap-2 [&>select]:max-w-full">
+                 <input type="hidden" name="tab" value="{{ $tab }}">
+-                <label class="md:hidden text-sm font-bold">Trading window
+-                    <select class="mt-1 rounded-xl border bg-white px-2 dark:bg-slate-900" name="days">
+-                        @foreach(array_unique([...$windowOptions, $days]) as $d)
+-                            <option value="{{ $d }}" @selected($days == $d) @disabled(!$userIsPro && $d > 7)>{{ $d }} sessions{{ !$userIsPro && $d > 7 ? ' · Pro' : '' }}</option>
+-                        @endforeach
+-                    </select>
+-                </label>
++                <input type="hidden" name="days" value="{{ $days }}">
+                 @if($search !== '')
+                     <input type="hidden" name="search" value="{{ $search }}">
+                     <a class="text-sm font-bold text-indigo-700 dark:text-indigo-300" href="{{ request()->fullUrlWithoutQuery('search') }}">Clear “{{ $search }}”</a>
+                 @endif
+-
+-                <div class="max-md:hidden no-scrollbar flex max-w-full items-center space-x-1 overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
++                
++                <div class="no-scrollbar flex max-w-full items-center space-x-1 overflow-x-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
+                     <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2">Window:</label>
+-
++                    @php
++                        $userIsPro = app(\App\Services\FeatureAccess::class)->allows('date_matrix_extended', auth()->user());
++                        $windowOptions = [3, 5, 7, 10, 15, 20, 30, 45];
++                    @endphp
+                     @foreach($windowOptions as $d)
+                         @php
+                             $isLocked = !$userIsPro && $d > 7;
+                         @endphp
+-                        <a href="{{ route('date-matrix.index', ['tab' => $tab, 'days' => $d, 'sort' => $sort, 'category' => $category, 'search' => $search !== '' ? $search : null]) }}"
+-                                @if($days == $d) aria-current="true" @endif
++                        <button type="submit" name="days" value="{{ $d }}" 
+                                 class="px-2 py-1 text-xs font-semibold rounded-lg transition {{ $days == $d ? 'bg-indigo-600 text-white shadow-sm' : ($isLocked ? 'text-slate-400 dark:text-slate-600 opacity-60 hover:opacity-100' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800') }}"
+                                 title="{{ $isLocked ? "{$d}D requires Pro Tier (Starter is 7D max)" : "Show {$d} trading sessions" }}">
+                             {{ $d }}D{{ $isLocked ? '🔒' : '' }}
+-                        </a>
++                        </button>
+                     @endforeach
+                 </div>
+ 
+                 <!-- Sort Dropdown -->
+-                <select name="sort" aria-label="Sort matrix" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="sort" aria-label="Sort matrix" onchange="this.form.submit()"
+                         class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                     <option value="streak_surge" {{ $sort === 'streak_surge' ? 'selected' : '' }}>Sort: Momentum / Streak</option>
+                     <option value="p_change" {{ $sort === 'p_change' ? 'selected' : '' }}>Sort: % Change (High to Low)</option>
+@@ -76,7 +61,7 @@ class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800
+                     @endif
+                 </select>
+ 
+-                <select name="category" aria-label="Market category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="category" aria-label="Market category" onchange="this.form.submit()"
+                         class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                     @foreach($marketCategories as $key => $label)
+                         <option value="{{ $key }}" {{ $category === $key ? 'selected' : '' }}>{{ $label }}</option>
+@@ -95,12 +80,10 @@ class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-
+                 Export CSV
+             </a>
+             @endif
+-            </x-ui.filter-drawer>
+         </div>
+     </div>
+ 
+     <!-- Summary Statistics Cards -->
+-    <div data-phone-fold="Window statistics & persistent runners" class="contents">
+     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+         <div class="glass-card p-4 rounded-2xl">
+             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Trading Days Window</div>
+@@ -158,17 +141,16 @@ class="symbol-chip px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition
+         </div>
+     </div>
+     @endif
+-    </div>
+ 
+     <!-- 3 Facility Sub-Tabs Navigation -->
+     <div class="border-b border-slate-200 dark:border-slate-800">
+-        <div class="phone-plain flex flex-wrap items-center justify-between gap-4">
+-            <nav class="matrix-tabs no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
++        <div class="flex flex-wrap items-center justify-between gap-4">
++            <nav class="no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
+                 <!-- Facility 1: 52-Week High Matrix -->
+                 <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
+                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '52wh' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                     <span class="text-base">📈</span>
+-                    <span class="hidden md:inline">1. 52-Week High Matrix</span><span class="md:hidden">52W High</span>
++                    <span>1. 52-Week High Matrix</span>
+                     @if($tab === '52wh')
+                         <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 font-semibold">{{ $totalAppearances }}</span>
+                     @endif
+@@ -178,7 +160,7 @@ class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-c
+                 <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
+                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'vg' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                     <span class="text-base">⚡</span>
+-                    <span class="hidden md:inline">2. Volume Gainers Matrix</span><span class="md:hidden">Volume</span>
++                    <span>2. Volume Gainers Matrix</span>
+                     @if($tab === 'vg')
+                         <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 font-semibold">{{ $totalAppearances }}</span>
+                     @endif
+@@ -188,7 +170,7 @@ class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-c
+                 <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
+                    class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'combined' ? 'border-violet-500 text-violet-600 dark:text-violet-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                     <span class="text-base">🚀</span>
+-                    <span class="hidden md:inline">3. Combined 52WH + VG Confluence</span><span class="md:hidden">Combined</span>
++                    <span>3. Combined 52WH + VG Confluence</span>
+                     @if($tab === 'combined')
+                         <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 font-semibold">{{ $totalAppearances }}</span>
+                     @endif
+@@ -207,7 +189,6 @@ class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-sla
+     </div>
+ 
+     <!-- Color Scheme Legend Bar (Click any category to open Pop-Up Stock List) -->
+-    <div data-phone-fold="Streaks & stock lists" class="contents">
+     <div class="glass-panel p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
+         <div class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+             <span class="text-base">🎨</span>
+@@ -309,13 +290,11 @@ class="legend-btn group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl
+             * Click any badge to pop up matching stock list
+         </div>
+     </div>
+-    </div>
+ 
+     <!-- View & Display Layout Controls Bar (Screen Fit vs Horizontal Scroll Mode) -->
+-    <div class="phone-plain glass-panel p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm bg-slate-50/50 dark:bg-slate-900/50">
+-
++    <div class="glass-panel p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm bg-slate-50/50 dark:bg-slate-900/50">
++        
+         <!-- Left: Display Mode & Columns per Screen Selector -->
+-    <div data-phone-fold="Matrix options" class="contents">
+         <div class="flex flex-wrap items-center gap-2.5">
+             <!-- Mode Toggle: Single Screen Fit vs Scroll Mode -->
+             <div class="inline-flex rounded-xl p-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm" role="group">
+@@ -339,7 +318,6 @@ class="px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap
+                 <select id="matrix-col-preset" onchange="applyColumnPreset(this.value)" 
+                         class="bg-transparent border-0 text-xs font-bold text-slate-800 dark:text-slate-200 focus:ring-0 focus:outline-none cursor-pointer">
+                     <option value="fit">🖥️ Auto-Fit (All {{ count($availableDates) }} Dates)</option>
+-                        <option value="auto">Responsive columns</option>
+                     <option value="3">3 Dates per screen</option>
+                     <option value="5">5 Dates per screen</option>
+                     <option value="7" selected>7 Dates per screen</option>
+@@ -359,22 +337,21 @@ class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg
+                 <span id="density-text">Compact View</span>
+             </button>
+         </div>
+-    </div>
+ 
+         <!-- Right: Horizontal Scroll Navigator Controls (Active in Scroll Mode) -->
+         <div id="matrix-scroll-nav" class="flex max-w-full flex-wrap items-center gap-1.5">
+             <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 hidden sm:inline mr-1">Scroll Dates:</span>
+-
++            
+             <button type="button" onclick="scrollMatrixTo('start')"
+                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
+-                    title="Jump to Latest Trading Date (Leftmost / Today)">
+-                Latest
++                    title="Jump to Oldest Available Date (Leftmost)">
++                ⏪ Oldest
+             </button>
+-
++            
+             <button type="button" onclick="scrollMatrixBy(-1)"
+                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
+-                    title="Scroll Left (Next Date Column)">
+-                ◀ Next
++                    title="Scroll Left (Previous Date Column)">
++                ◀ Prev
+             </button>
+ 
+             <!-- Active Visible Columns Tracker -->
+@@ -384,21 +361,21 @@ class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-20
+ 
+             <button type="button" onclick="scrollMatrixBy(1)"
+                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
+-                    title="Scroll Right (Previous Date Column)">
+-                Prev ▶
++                    title="Scroll Right (Next Date Column)">
++                Next ▶
+             </button>
+-
++            
+             <button type="button" onclick="scrollMatrixTo('end')"
+                     class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-300 font-bold transition shadow-sm hover:scale-105"
+-                    title="Jump to Oldest Available Date (Rightmost)">
+-                Oldest
++                    title="Jump to Latest Trading Date (Rightmost / Today)">
++                Latest ⏩
+             </button>
+         </div>
+     </div>
+ 
+     <!-- Calendar Column Matrix Table Container with Interactive Screen-Fit & Horizontal Scroll -->
+     <div id="matrix-container-panel" data-skeleton-region class="glass-panel rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl transition-all">
+-        <div tabindex="0" role="region" aria-label="Trading dates, latest first" id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[70dvh] md:max-h-[calc(100dvh-7rem)] relative scroll-smooth">
++        <div id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[70dvh] md:max-h-[calc(100dvh-7rem)] relative scroll-smooth">
+             <table id="matrix-table" class="w-full text-left border-collapse transition-all">
+                 <!-- Table Headers: Trading Dates in Header with Blue Theme -->
+                 <thead class="sticky top-0 z-20 shadow-md">
+@@ -470,7 +447,7 @@ class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-20
+                                                  onmouseenter="highlightSymbol('{{ $sym }}')"
+                                                  onmouseleave="unhighlightSymbol()"
+                                                  onclick="openStockTimelineModal('{{ $sym }}')">
+-
++                                                
+                                                 <!-- Top Row: Stock Symbol & Confluence Icon -->
+                                                 <div class="flex items-center justify-between gap-1">
+                                                     <span class="stock-item-symbol font-black text-xs tracking-tight group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+@@ -513,9 +490,9 @@ class="p-1.5 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-20
+ </div>
+ 
+ <!-- Stock Lifetime Journey & Appearance Timeline Modal -->
+-<div role="dialog" aria-modal="true" aria-label="Stock timeline" tabindex="-1" id="stock-timeline-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
++<div id="stock-timeline-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+     <div class="glass-panel w-full max-w-4xl max-h-[92vh] rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+-
++        
+         <!-- Modal Top Header -->
+         <div class="p-5 border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 flex items-center justify-between gap-4">
+             <div class="flex items-center space-x-3.5">
+@@ -542,7 +519,7 @@ class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hov
+ 
+         <!-- Modal Scrollable Content -->
+         <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar flex-1 bg-white/40 dark:bg-slate-950/40">
+-
++            
+             <!-- Executive Metrics Grid -->
+             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
+@@ -647,9 +624,9 @@ class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-95
+ </div>
+ 
+ <!-- Dedicated Category Pop-Up List Modal (Triggered by clicking any Legend Badge) -->
+-<div role="dialog" aria-modal="true" aria-label="Stock list" tabindex="-1" id="category-list-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
++<div id="category-list-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+     <div class="glass-panel w-full max-w-4xl max-h-[90vh] rounded-3xl border border-slate-200 dark:border-slate-700/80 shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+-
++        
+         <!-- Modal Top Header -->
+         <div class="p-5 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 flex items-center justify-between gap-4">
+             <div class="flex items-center space-x-3">
+@@ -771,33 +748,21 @@ class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-
+     let currentCategoryStockList = [];
+ 
+     // Open Category Pop-Up List Modal
+-    const dialogTriggers = new WeakMap();
+-    document.querySelectorAll('#category-list-modal, #stock-timeline-modal').forEach((dialog) => {
+-        new MutationObserver(() => {
+-            if (dialog.classList.contains('hidden')) {
+-                dialogTriggers.get(dialog)?.focus({ preventScroll: true });
+-            } else {
+-                dialogTriggers.set(dialog, document.activeElement);
+-                dialog.focus({ preventScroll: true });
+-            }
+-        }).observe(dialog, { attributes: true, attributeFilter: ['class'] });
+-    });
+-
+     function openCategoryModal(catKey, catTitle, colorTheme) {
+         currentCategoryKey = catKey;
+         currentCategoryTitle = catTitle;
+-
++        
+         const catObj = window.categoryData[catKey] || { stocks: [], total_appearances: 0, unique_count: 0 };
+         currentCategoryStockList = catObj.stocks || [];
+ 
+         // Set titles and badge counts
+         document.getElementById('cat-modal-title').innerText = catTitle;
+         document.getElementById('cat-modal-count-badge').innerText = `${catObj.unique_count || currentCategoryStockList.length} Unique Stocks (${catObj.total_appearances || 0} Entries)`;
+-
++        
+         // Theme color styling for icon container
+         const iconContainer = document.getElementById('cat-modal-icon-container');
+         const iconElem = document.getElementById('cat-modal-icon');
+-
++        
+         if (colorTheme === 'violet') {
+             iconContainer.className = 'w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-black shadow-md bg-violet-600 text-white shadow-violet-600/30';
+             iconElem.innerText = '⚡';
+@@ -830,6 +795,7 @@ function closeCategoryModal() {
+         document.getElementById('category-list-modal').classList.add('hidden');
+     }
+ 
++
+         // Same board and sector labels as x-ui.stock-tags on every other page.
+         function stockTagsHtml(category, sector) {
+             const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+@@ -855,7 +821,7 @@ function renderCategoryModalRows(stockList) {
+         stockList.forEach((stk, index) => {
+             const tr = document.createElement('tr');
+             tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors';
+-
++            
+             const numP = parseFloat(stk.p_change || 0);
+             const pClass = numP >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+             const pSign = numP >= 0 ? '+' : '';
+@@ -878,7 +844,7 @@ function renderCategoryModalRows(stockList) {
+                 </td>
+                 <td class="py-2.5 px-3">
+                     <div class="flex flex-wrap items-center gap-1 max-w-[220px]">
+-                        ${stk.dates?.length > 4 ? `<details><summary class="cursor-pointer py-2 font-semibold">${stk.dates.length} dates</summary><div class="flex flex-wrap gap-1">${dateBadges}</div></details>` : dateBadges}
++                        ${dateBadges}
+                     </div>
+                 </td>
+                 <td class="py-2.5 px-3">
+@@ -956,7 +922,7 @@ function exportCategoryListCsv() {
+             const compName = `"${(stk.company_name || '').replace(/"/g, '""')}"`;
+             const sector = `"${(stk.sector || '').replace(/"/g, '""')}"`;
+             const badge = `"${(stk.badge_text || '').replace(/"/g, '""')}"`;
+-
++            
+             csvContent += `${stk.symbol},${compName},${sector},${stk.ltp},${stk.p_change},${badge},${datesStr}\r\n`;
+         });
+ 
+@@ -979,7 +945,7 @@ function highlightSymbol(symbol) {
+         if (!symbol) return;
+         activeHighlightSymbol = symbol;
+         clearTimeout(floatingBarTimeout);
+-
++        
+         let matchCount = 0;
+         const allCards = document.querySelectorAll('.stock-item');
+         allCards.forEach(card => {
+@@ -1225,20 +1191,13 @@ function closeStockTimelineModal() {
+        ========================================================================== */
+     const totalDatesCount = {{ count($availableDates) }};
+     let currentMatrixViewMode = 'fit'; // 'fit' or 'scroll'
+-    function matrixPreference(key, value) {
+-        const suffix = matchMedia('(max-width: 767px)').matches ? '_phone' : '';
+-        try {
+-            if (value !== undefined) localStorage.setItem(key + suffix, value);
+-            return localStorage.getItem(key + suffix);
+-        } catch { return null; }
+-    }
+     let currentColumnPreset = '7'; // 'fit', '3', '5', '7', '10', '12', 'compact', 'standard', 'spacious'
+     let isCompactDensity = false;
+ 
+     // Apply View Mode: 'fit' (Single Screen Width) or 'scroll' (Horizontal Scrollable)
+     function setMatrixViewMode(mode) {
+         currentMatrixViewMode = mode;
+-        matrixPreference('date_matrix_view_mode', mode);
++        localStorage.setItem('date_matrix_view_mode', mode);
+ 
+         const btnFit = document.getElementById('btn-mode-fit');
+         const btnScroll = document.getElementById('btn-mode-scroll');
+@@ -1253,7 +1212,7 @@ function setMatrixViewMode(mode) {
+             // Highlight Fit button
+             btnFit.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
+             btnScroll.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+-
++            
+             // Single screen fit: 100% width, fixed equal column distribution
+             table.style.minWidth = '100%';
+             table.style.width = '100%';
+@@ -1273,12 +1232,12 @@ function setMatrixViewMode(mode) {
+             // Highlight Scroll button
+             btnScroll.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
+             btnFit.className = 'px-3 py-1.5 rounded-lg font-bold text-xs transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+-
++            
+             wrapper.style.overflowX = 'auto';
+             table.style.tableLayout = 'auto';
+ 
+             if (scrollNav) scrollNav.classList.remove('opacity-40', 'pointer-events-none');
+-
++            
+             // Apply column width according to preset
+             applyColumnPreset(currentColumnPreset === 'fit' ? '7' : currentColumnPreset, false);
+         }
+@@ -1287,7 +1246,7 @@ function setMatrixViewMode(mode) {
+     // Apply specific Column Width preset or columns per view
+     function applyColumnPreset(preset, switchMode = true) {
+         currentColumnPreset = preset;
+-        matrixPreference('date_matrix_col_preset', preset);
++        localStorage.setItem('date_matrix_col_preset', preset);
+ 
+         const table = document.getElementById('matrix-table');
+         const wrapper = document.getElementById('matrix-scroll-wrapper');
+@@ -1307,9 +1266,7 @@ function applyColumnPreset(preset, switchMode = true) {
+         let colWidthPx = 185; // default standard
+         const containerWidth = wrapper ? wrapper.clientWidth || 1100 : 1100;
+ 
+-        if (preset === 'auto') {
+-            colWidthPx = Math.floor(containerWidth / Math.max(1, Math.floor(containerWidth / 145)));
+-        } else if (preset === '3') {
++        if (preset === '3') {
+             colWidthPx = Math.max(260, Math.floor((containerWidth - 40) / 3));
+         } else if (preset === '5') {
+             colWidthPx = Math.max(200, Math.floor((containerWidth - 40) / 5));
+@@ -1346,7 +1303,7 @@ function applyColumnPreset(preset, switchMode = true) {
+     // Toggle Card Density (Compact vs Comfortable)
+     function toggleDensity() {
+         isCompactDensity = !isCompactDensity;
+-        matrixPreference('date_matrix_density', isCompactDensity ? 'compact' : 'standard');
++        localStorage.setItem('date_matrix_density', isCompactDensity ? 'compact' : 'standard');
+         applyDensityStyles(isCompactDensity);
+     }
+ 
+@@ -1370,7 +1327,7 @@ function applyDensityStyles(isCompact) {
+     function scrollMatrixBy(direction) {
+         const wrapper = document.getElementById('matrix-scroll-wrapper');
+         if (!wrapper) return;
+-        const scrollAmount = (wrapper.querySelector('th')?.offsetWidth || wrapper.clientWidth) * direction;
++        const scrollAmount = wrapper.clientWidth * 0.45 * direction;
+         wrapper.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+     }
+ 
+@@ -1407,7 +1364,7 @@ function updateScrollTracker() {
+ 
+         const colWidth = thElements[0].offsetWidth || 185;
+         const firstVisibleIdx = Math.max(1, Math.floor(scrollLeft / colWidth) + 1);
+-        const visibleColsCount = Math.max(1, Math.ceil((scrollLeft % colWidth + viewWidth - 2) / colWidth));
++        const visibleColsCount = Math.ceil(viewWidth / colWidth);
+         const lastVisibleIdx = Math.min(totalDatesCount, firstVisibleIdx + visibleColsCount - 1);
+ 
+         updateScrollStatusBadge(`Cols ${firstVisibleIdx}–${lastVisibleIdx} of ${totalDatesCount}`);
+@@ -1420,10 +1377,9 @@ function updateScrollStatusBadge(text) {
+ 
+     // Initialize layout preferences on load
+     document.addEventListener('DOMContentLoaded', function() {
+-        const phone = matchMedia('(max-width: 767px)').matches;
+-        const savedMode = matrixPreference('date_matrix_view_mode') || (!phone && totalDatesCount <= 7 ? 'fit' : 'scroll');
+-        const savedPreset = matrixPreference('date_matrix_col_preset') || (phone ? 'auto' : '7');
+-        const savedDensity = matrixPreference('date_matrix_density') === 'compact';
++        const savedMode = localStorage.getItem('date_matrix_view_mode') || (totalDatesCount <= 7 ? 'fit' : 'scroll');
++        const savedPreset = localStorage.getItem('date_matrix_col_preset') || (totalDatesCount <= 7 ? 'fit' : '7');
++        const savedDensity = localStorage.getItem('date_matrix_density') === 'compact';
+ 
+         isCompactDensity = savedDensity;
+         applyDensityStyles(savedDensity);
+@@ -1432,13 +1388,13 @@ function updateScrollStatusBadge(text) {
+             setMatrixViewMode('fit');
+         } else {
+             setMatrixViewMode('scroll');
+-            applyColumnPreset(savedPreset === 'fit' ? 'auto' : savedPreset, false);
++            applyColumnPreset(savedPreset, false);
+         }
+ 
+         const wrapper = document.getElementById('matrix-scroll-wrapper');
+         if (wrapper) {
+             wrapper.addEventListener('scroll', updateScrollTracker, { passive: true });
+-
++            
+             // Allow horizontal scrolling via Shift + MouseWheel
+             wrapper.addEventListener('wheel', function(e) {
+                 if (currentMatrixViewMode === 'scroll' && Math.abs(e.deltaX) < Math.abs(e.deltaY) && e.shiftKey) {
+diff --git a/resources/views/layouts/app.blade.php b/resources/views/layouts/app.blade.php
+index 7238523..c55d4e4 100644
+--- a/resources/views/layouts/app.blade.php
++++ b/resources/views/layouts/app.blade.php
+@@ -2,7 +2,7 @@
+ <html lang="en">
+ <head>
+     <meta charset="UTF-8">
+-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+     <meta name="csrf-token" content="{{ csrf_token() }}">
+     <title>@yield('title', 'InvestingIQ - Intelligent Stock Momentum & Analytics')</title>
+     
+@@ -50,7 +50,7 @@
+             <div class="flex h-14 items-center gap-2 sm:gap-3 md:h-16">
+                 <button
+                     type="button"
+-                    class="hidden md:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
++                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
+                     aria-label="Open navigation menu"
+                     aria-controls="mobile-nav-drawer"
+                     aria-expanded="false"
+@@ -69,7 +69,7 @@ class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border b
+                 </button>
+                 <div class="flex min-w-0 items-center gap-3">
+                     <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
+-                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl md:block md:h-10 md:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
++                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl min-[400px]:block md:h-10 md:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
+                             <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
+                                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
+                                 <svg class="w-6 h-6 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+@@ -90,8 +90,7 @@ class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border b
+                             </div>
+                         </div>
+                         <div class="min-w-0">
+-                            <span class="font-heading text-lg font-extrabold tracking-tight md:hidden">Algo<span class="text-indigo-600 dark:text-indigo-300">Dhara</span></span>
+-                            <span class="hidden md:flex text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white items-center gap-1 sm:gap-2 font-heading whitespace-nowrap">
++                            <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-1 sm:gap-2 font-heading whitespace-nowrap">
+                                 Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
+                                 <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 xl:inline-flex">NSE Data</span>
+                             </span>
+@@ -215,18 +214,12 @@ class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/9
+         <button type="button" class="absolute inset-0 h-full w-full bg-slate-950/60 backdrop-blur-sm" aria-label="Close navigation menu" data-drawer-close></button>
+         <aside data-drawer-panel role="dialog" aria-modal="true" aria-label="Menu" class="relative z-10 flex h-full w-[min(20rem,85vw)] -translate-x-full flex-col border-r border-slate-200 bg-white shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-950">
+             <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+-                <strong data-drawer-title class="font-heading text-lg font-extrabold">Menu</strong>
++                <a href="{{ route('dashboard') }}" class="font-heading text-lg font-extrabold text-slate-900 dark:text-white">Investing<span class="text-indigo-600 dark:text-cyan-400">IQ</span></a>
+                 <button type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" aria-label="Close navigation menu" data-drawer-close>Close</button>
+             </div>
+             <div data-drawer-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+-                <a data-resume hidden class="mb-2 rounded-xl bg-indigo-50 px-3 py-3 text-sm font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200"></a>
+-                <x-ui.module-navigation variant="drawer" />
+-                <div data-account-actions>
++                <x-ui.module-navigation />
+                 @auth
+-                    <form method="POST" action="{{ route('logout') }}" class="mt-3">
+-                        @csrf
+-                        <button class="min-h-11 px-3 text-sm font-semibold">Sign out</button>
+-                    </form>
+                     <a href="{{ route('settings.display') }}" class="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                         <span aria-hidden="true">Aa</span> Display settings
+                     </a>
+@@ -235,7 +228,6 @@ class="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white/9
+                         <span aria-hidden="true">→</span> Sign in
+                     </a>
+                 @endauth
+-                </div>
+             </div>
+         </aside>
+     </div>
+@@ -725,7 +717,8 @@ class="mt-3 max-h-[50vh] space-y-1 overflow-y-auto"
+                 return { type: 'text', value: rawValue.toLocaleLowerCase() };
+             };
+ 
+-            const sortTable = (table, header, columnIndex, direction = header.dataset.sortDirection === 'asc' ? 'desc' : 'asc') => {
++            const sortTable = (table, header, columnIndex) => {
++                const direction = header.dataset.sortDirection === 'asc' ? 'desc' : 'asc';
+                 const multiplier = direction === 'asc' ? 1 : -1;
+ 
+                 Array.from(table.tHead.rows[0].cells).forEach((cell) => {
+@@ -818,13 +811,6 @@ class="mt-3 max-h-[50vh] space-y-1 overflow-y-auto"
+                     });
+                 });
+ 
+-                table.addEventListener('iq:restore-sort', ({ detail }) => {
+-                    const header = headerRow.cells[detail.column];
+-                    if (header?.dataset.sortEnabled === 'true' && header.dataset.sortLabel === detail.label) {
+-                        sortTable(table, header, detail.column, detail.direction);
+-                    }
+-                });
+-
+                 const mobileSort = table.closest('[data-data-table]')?.querySelector('[data-table-mobile-sort]');
+                 if (mobileSort) {
+                     Array.from(headerRow.cells).forEach((header, columnIndex) => {
+@@ -838,9 +824,6 @@ class="mt-3 max-h-[50vh] space-y-1 overflow-y-auto"
+                         mobileSort.appendChild(option);
+                     });
+                     mobileSort.addEventListener('change', () => {
+-                        if (mobileSort.value === '') {
+-                            return;
+-                        }
+                         const columnIndex = Number(mobileSort.value);
+                         const header = headerRow.cells[columnIndex];
+                         if (header?.dataset.sortEnabled === 'true') {
+diff --git a/resources/views/mutual_funds/index.blade.php b/resources/views/mutual_funds/index.blade.php
+index 2613e80..e83d8d8 100644
+--- a/resources/views/mutual_funds/index.blade.php
++++ b/resources/views/mutual_funds/index.blade.php
+@@ -4,7 +4,6 @@
+ 
+ @section('content')
+ <div class="space-y-6">
+-    <div data-phone-fold="How to read holding changes" class="contents">
+     <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-emerald-50/80 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 border border-emerald-200 dark:border-emerald-500/30">
+         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+             <div>
+@@ -27,10 +26,8 @@
+             @endif
+         </div>
+     </div>
+-    </div>
+ 
+     @if(auth()->user()?->isAdmin())
+-    <div data-phone-fold="Download & sync holdings" class="contents">
+         <div id="mf-sync-panel" class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/70 sm:flex-row sm:items-center sm:justify-between"
+              data-start-url="{{ route('admin.mutual-funds.sync') }}" data-status-url="{{ route('admin.mutual-funds.sync.status') }}" data-csrf="{{ csrf_token() }}">
+             <div class="min-w-0">
+@@ -51,7 +48,6 @@
+                 </button>
+             </div>
+         </div>
+-    </div>
+     @endif
+ 
+     @if($schemeCode !== null)
+@@ -63,7 +59,7 @@
+         </div>
+     @endif
+ 
+-    <div class="max-md:hidden grid grid-cols-2 lg:grid-cols-3 gap-4">
++    <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+         <x-ui.kpi-card
+             label="Schemes"
+             :value="number_format($matrix['scheme_count'])"
+@@ -82,7 +78,7 @@
+     </div>
+ 
+     @if($months->isNotEmpty())
+-        <div class="phone-rail flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" aria-label="Months of holdings on file">
++        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" aria-label="Months of holdings on file">
+             <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Holdings on file</span>
+             @foreach($months->reverse() as $fileMonth)
+                 <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono font-bold dark:border-slate-700 dark:bg-slate-900 {{ in_array($fileMonth->month_label, $matrix['transitions'], true) || $fileMonth->month_label === ($matrix['oldest_compared'] ?? null) || $monthHoldings !== null ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400 dark:text-slate-500' }}">{{ $fileMonth->month_label }}</span>
+@@ -105,16 +101,11 @@
+         </div>
+     @endif
+ 
+-    <x-ui.filter-drawer id="mutual-fund-filters" label="Mutual-fund trend filters" title="Scheme buying & selling" class="glass-panel rounded-2xl"
+-        :context="($months->first()?->month_label ?? 'No holdings').' · '.$marketCategories[$marketCategory]"
+-        :metrics="['Schemes' => number_format($matrix['scheme_count']), 'Stocks' => number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])]"
+-        :searchable="true"
+-        :defaults="['category' => 'ALL', 'amc' => null, 'market_category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'holding_change_min' => null, 'holding_change_max' => null, 'total_periods' => min(3, $maxPeriods), 'target_count' => min(2, $totalPeriods), 'smart_filter' => null, 'search' => null, 'stock' => null, 'scheme_code' => null]">
++    <x-ui.filter-drawer id="mutual-fund-filters" label="Mutual-fund trend filters" class="glass-panel rounded-2xl">
+     <form method="GET" action="{{ route('mutual-funds.index') }}" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6 gap-3 items-end p-4">
+         @if($focusStock)
+             <input type="hidden" name="stock" value="{{ $focusStock->symbol }}">
+         @endif
+-        <h3 class="md:hidden">Funds</h3>
+         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+             Category
+             <select name="category" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+@@ -135,7 +126,6 @@
+             </select>
+         </label>
+         @endif
+-        <h3 class="md:hidden">Stocks</h3>
+         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+             Stock market category
+             <select name="market_category" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+@@ -154,7 +144,6 @@
+             </select>
+         </label>
+         @if($fullAccess)
+-        <h3 class="md:hidden">Market capitalisation</h3>
+         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+             Min market cap (₹ Cr)
+             <input type="number" min="0" step="0.01" name="market_cap_min" value="{{ $marketCapMin }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+@@ -167,7 +156,6 @@
+         </label>
+         @endif
+         @if($fullAccess)
+-        <h3 class="md:hidden">Monthly holding change</h3>
+         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+             Min 1M holding change (%)
+             <input type="number" min="-100" max="100" step="0.01" name="holding_change_min" value="{{ $holdingChangeMin }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+@@ -179,7 +167,6 @@
+             <input type="number" min="-100" max="100" step="0.01" name="holding_change_max" value="{{ $holdingChangeMax }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+         </label>
+         @endif
+-        <h3 class="md:hidden">Periods & pattern</h3>
+         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+             Total periods
+             <select id="total-periods" name="total_periods" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+@@ -215,7 +202,7 @@
+                 🔒 Your plan shows the last {{ $maxPeriods }} months. <a href="{{ route('pricing.index', ['required_tier' => 'PRO']) }}" class="font-bold text-indigo-700 underline dark:text-indigo-300">{{ config('plans.plans.PRO.name') }}</a> adds 12 months of history and fund-house, scheme, market-cap, holding-change and buying/selling filters.
+             </p>
+         @endunless
+-        <div data-desktop-actions class="flex gap-2">
++        <div class="flex gap-2">
+             <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Apply</button>
+             <a href="{{ route('mutual-funds.index') }}" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold">Reset</a>
+         </div>
+@@ -223,11 +210,11 @@
+             <input type="hidden" name="scheme_code" value="{{ $schemeCode }}">
+         @endif
+         @error('target_count')
+-            <p role="alert" class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
++            <p class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
+         @enderror
+         @foreach(['category', 'amc', 'sector', 'market_cap_min', 'market_cap_max', 'holding_change_min', 'holding_change_max'] as $filterError)
+             @error($filterError)
+-                <p role="alert" class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
++                <p class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
+             @enderror
+         @endforeach
+     </form>
+diff --git a/resources/views/mutual_funds/signals.blade.php b/resources/views/mutual_funds/signals.blade.php
+index 166b482..49310ad 100644
+--- a/resources/views/mutual_funds/signals.blade.php
++++ b/resources/views/mutual_funds/signals.blade.php
+@@ -74,7 +74,6 @@
+ 
+ @section('content')
+ <div class="space-y-6">
+-    <div data-phone-fold="About fund flows" class="contents">
+     <div class="glass-panel rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-white p-6 dark:border-indigo-500/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
+         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+             <div>
+@@ -97,14 +96,13 @@
+             </div>
+         </div>
+     </div>
+-    </div>
+ 
+     @if($months->isEmpty())
+         <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">
+             Fund flows compare one month with the month before, so they need at least two months of holdings. They are worked out by themselves after each holdings import.
+         </div>
+     @else
+-        <nav class="phone-rail flex flex-wrap gap-2" aria-label="Fund flow tracker views">
++        <nav class="flex flex-wrap gap-2" aria-label="Fund flow tracker views">
+             @foreach($views as $key => $label)
+                 @if(! $advanced && in_array($key, $advancedViews, true))
+                     <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" title="Comes with the {{ config('plans.plans.ELITE.name') }} plan"
+@@ -117,10 +115,6 @@ class="rounded-xl px-3.5 py-2 text-xs font-bold transition {{ $view === $key ? '
+             @endforeach
+         </nav>
+ 
+-        <x-ui.filter-drawer id="flow-filters" title="Fund Flow Tracker" label="Signal filters"
+-            :context="($month['label'] ?? $months->first()['label']).' · '.$views[$view]"
+-            :reset="route('mutual-funds.signals', ['view' => $view])"
+-            :defaults="['category' => 'ALL', 'amcs' => [], 'periods' => min(3, $maxPeriods), 'month' => $months->first()['date'], 'matrix_month' => $months->first()['date'], 'passive' => false, 'listings' => false, 'ipo_window' => 6, 'min_months' => 2, 'stock_search' => null]">
+         <form method="GET" action="{{ route('mutual-funds.signals') }}" class="glass-card space-y-4 rounded-2xl p-5" aria-label="Signal filters">
+             <input type="hidden" name="view" value="{{ $view }}">
+             <input type="hidden" name="side" value="{{ $side }}">
+@@ -228,9 +222,8 @@ class="rounded-xl px-3.5 py-2 text-xs font-bold transition {{ $view === $key ? '
+                     <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500">Show signals</button>
+                 </div>
+             </div>
+-            @error('amcs')<p role="alert" class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
++            @error('amcs')<p class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
+         </form>
+-        </x-ui.filter-drawer>
+ 
+         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Direction">
+             @foreach($sides as $key => $label)
+diff --git a/resources/views/portfolio/index.blade.php b/resources/views/portfolio/index.blade.php
+index 3cf217f..e71c35e 100644
+--- a/resources/views/portfolio/index.blade.php
++++ b/resources/views/portfolio/index.blade.php
+@@ -158,8 +158,7 @@
+         <section class="glass-panel rounded-2xl overflow-hidden">
+             <div class="p-4 border-b border-slate-200 dark:border-slate-800">
+                 <h2 class="font-bold text-slate-900 dark:text-white">Open holdings &amp; stock signals</h2>
+-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Stock values use the latest available quote. The daily close wins ties. Manual prices take precedence.</p>
+-                <x-ui.filter-drawer id="holdings-filters" :defaults="['market_category' => 'ALL']" :context="$marketCategories[$marketCategory]" :reset="route('portfolio.index', ['portfolio' => $selectedPortfolio->id])">
++                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Stock values use the latest local OHLCV close, then 52-week or volume archive price. Manual price overrides take precedence.</p>
+                 <form method="GET" action="{{ route('portfolio.index') }}" class="mt-3 flex flex-wrap items-end gap-2">
+                     <input type="hidden" name="portfolio" value="{{ $selectedPortfolio->id }}">
+                     <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+@@ -172,7 +171,6 @@
+                     </label>
+                     <button type="submit" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">Filter holdings</button>
+                 </form>
+-                </x-ui.filter-drawer>
+             </div>
+             <x-ui.data-table :own-data="true" label="Portfolio holdings" export-name="portfolio-holdings" data-mobile-layout="expanded">
+                     <thead>
+diff --git a/resources/views/re_emergence/index.blade.php b/resources/views/re_emergence/index.blade.php
+index dae2f82..32e508d 100644
+--- a/resources/views/re_emergence/index.blade.php
++++ b/resources/views/re_emergence/index.blade.php
+@@ -6,7 +6,6 @@
+ <div class="space-y-6">
+ 
+     <!-- Header Banner -->
+-    <div data-phone-fold="About re-emergence & actions" class="contents">
+     <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-blue-50/80 via-white to-white dark:from-blue-950/40 dark:via-slate-900 dark:to-slate-900 border border-blue-200 dark:border-blue-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+         <div>
+             <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-400 text-xs font-bold uppercase tracking-wider mb-2">
+@@ -31,11 +30,10 @@ class="inline-flex items-center px-3.5 py-2 text-xs font-bold rounded-xl bg-emer
+             @endif
+         </div>
+     </div>
+-    </div>
+ 
+     <!-- 3 SEPARATE TAB FACILITIES REQUESTED BY USER -->
+     <div class="border-b border-slate-200 dark:border-slate-800">
+-        <nav class="phone-rail session-tabs flex flex-wrap space-x-2 sm:space-x-4 -mb-px">
++        <nav class="flex flex-wrap space-x-2 sm:space-x-4 -mb-px">
+             <a href="{{ route('re-emergence.index', ['tab' => '5', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory, 'search' => $search]) }}"
+                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '5' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                 <span class="text-base">🕒</span>
+@@ -66,7 +64,7 @@ class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-c
+     </div>
+ 
+     <!-- Summary Metrics Cards -->
+-    <div class="max-md:hidden grid grid-cols-2 sm:grid-cols-4 gap-4">
++    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+         <div class="glass-card p-4 rounded-2xl">
+             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Re-Emergences</div>
+             <div class="mt-1 text-2xl font-black text-slate-900 dark:text-white flex items-baseline gap-2">
+@@ -101,29 +99,18 @@ class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-c
+     </div>
+ 
+     <!-- Filter Toolbar -->
+-    <div class="phone-plain glass-panel p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
++    <div class="glass-panel p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
+         
+         <!-- Filter Form -->
+-        <x-ui.filter-drawer id="return-filters" title="Re-Emergence Scanner" label="Session & source"
+-            :context="($activeDate === 'ALL' ? 'All dates' : ($activeDate ? date('d M Y', strtotime($activeDate)) : 'No session')).' · '.$marketCategories[$marketCategory]"
+-            :metrics="['Total' => count($allEmergences), 'Highs' => $count52w, 'Volume' => $countVg, 'Max gap' => $maxGap]"
+-            :defaults="['market_category' => 'MAIN_BOARD', 'date' => 'LATEST', 'source' => 'ALL', 'search' => null]"
+-            :reset="route('re-emergence.index', ['tab' => $tab])">
+         <form method="GET" action="{{ route('re-emergence.index') }}" class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+             <input type="hidden" name="tab" value="{{ $tab }}">
+-            <label class="md:hidden text-xs font-semibold">Source
+-                <select name="source" class="mt-1 rounded-xl border bg-white px-3 dark:bg-slate-900">
+-                    @foreach(['ALL' => 'All lists', '52WH' => '52-week highs only', 'VG' => 'Volume gainers only'] as $key => $label)
+-                        <option value="{{ $key }}" @selected($sourceFilter === $key)>{{ $label }}</option>
+-                    @endforeach
+-                </select>
+-            </label>
++            <input type="hidden" name="source" value="{{ $sourceFilter }}">
+             @if($search !== '')
+                 <input type="hidden" name="search" value="{{ $search }}">
+                 <a class="text-sm font-bold text-indigo-700 dark:text-indigo-300" href="{{ request()->fullUrlWithoutQuery('search') }}">Clear “{{ $search }}”</a>
+             @endif
+ 
+-            <select name="market_category" aria-label="Market category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++            <select name="market_category" aria-label="Market category" onchange="this.form.submit()"
+                     class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-white">
+                 @foreach($marketCategories as $key => $label)
+                     <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
+@@ -131,7 +118,7 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+             </select>
+ 
+             <!-- Source Filter (All / 52WH / VG) -->
+-            <div class="max-md:hidden flex flex-wrap items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
++            <div class="flex flex-wrap items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
+                 <button type="submit" name="source" value="ALL" 
+                         class="px-3 py-1 text-xs font-bold rounded-lg transition {{ $sourceFilter === 'ALL' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+                     All Lists
+@@ -149,7 +136,7 @@ class="px-3 py-1 text-xs font-bold rounded-lg transition {{ $sourceFilter === 'V
+             <!-- Date Selector -->
+             <div class="flex items-center space-x-2">
+                 <label class="text-xs font-bold text-slate-600 dark:text-slate-400">Date:</label>
+-                <select name="date" aria-label="Session" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="date" aria-label="Session" onchange="this.form.submit()"
+                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                     <option value="LATEST" {{ $selectedDate === 'LATEST' ? 'selected' : '' }}>Latest Session ({{ $latestDate ? \Carbon\Carbon::parse($latestDate)->format('d-M-Y') : '-' }})</option>
+                     <option value="ALL" {{ $selectedDate === 'ALL' ? 'selected' : '' }}>All Available Dates ({{ count($allDates) }} Sessions)</option>
+@@ -159,7 +146,6 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+                 </select>
+             </div>
+         </form>
+-        </x-ui.filter-drawer>
+ 
+         <!-- Live In-Table Search Input -->
+         <div class="relative w-full md:w-64">
+@@ -174,7 +160,7 @@ class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-sla
+ 
+     <!-- Re-Emergence Stocks Table -->
+     <div class="glass-panel rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl">
+-        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates" data-mobile-layout="expanded" data-gap-list>
++        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates" data-mobile-layout="expanded">
+                 <thead class="sticky top-0 z-20 shadow-md">
+                     <tr class="bg-slate-900 text-white uppercase text-[11px] font-bold tracking-wider divide-x divide-slate-800">
+                         <th class="py-3 px-3 text-center">#</th>
+diff --git a/resources/views/trade_journal/index.blade.php b/resources/views/trade_journal/index.blade.php
+index e3f3e3f..51d6466 100644
+--- a/resources/views/trade_journal/index.blade.php
++++ b/resources/views/trade_journal/index.blade.php
+@@ -81,7 +81,6 @@ class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ $statusFilte
+         </a>
+     </div>
+ 
+-    <x-ui.filter-drawer id="journal-filters" :defaults="['market_category' => 'MAIN_BOARD', 'status' => 'ALL']" :context="$marketCategories[$marketCategory]">
+     <form method="GET" action="{{ route('journal.index') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-3">
+         @if($statusFilter !== 'ALL')
+             <input type="hidden" name="status" value="{{ $statusFilter }}">
+@@ -96,7 +95,6 @@ class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ $statusFilte
+         </label>
+         <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold">Filter trades</button>
+     </form>
+-    </x-ui.filter-drawer>
+ 
+     <!-- Trades Table -->
+     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
+diff --git a/resources/views/trading_engine/_tabs.blade.php b/resources/views/trading_engine/_tabs.blade.php
+index ebed86f..a72990d 100644
+--- a/resources/views/trading_engine/_tabs.blade.php
++++ b/resources/views/trading_engine/_tabs.blade.php
+@@ -6,7 +6,7 @@
+         'patterns' => 'Chart Patterns',
+     ];
+ @endphp
+-<nav aria-label="Breakout Scanner" class="phone-rail flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
++<nav aria-label="Breakout Scanner" class="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+     @foreach($tabs as $key => $label)
+         @php($active = request()->routeIs('trading-engine.'.$key))
+         <a href="{{ route('trading-engine.'.$key) }}" @if($active) aria-current="page" @endif
+diff --git a/resources/views/trading_engine/avoid.blade.php b/resources/views/trading_engine/avoid.blade.php
+index 10b7259..a95493a 100644
+--- a/resources/views/trading_engine/avoid.blade.php
++++ b/resources/views/trading_engine/avoid.blade.php
+@@ -8,7 +8,6 @@
+     @include('trading_engine._tabs', ['count' => $totalRejected])
+ 
+     <!-- Diagnostic Banner -->
+-    <div data-phone-fold="About risk flags" class="contents">
+     <div class="glass-panel p-5 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-gradient-to-r from-rose-50/80 via-white to-white dark:from-rose-950/20 dark:to-slate-900 flex items-start space-x-4">
+         <div class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex-shrink-0">
+             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+@@ -22,13 +21,9 @@
+             </p>
+         </div>
+     </div>
+-    </div>
+ 
+     <!-- Search & Filter Bar -->
+     <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+-    <x-ui.filter-drawer id="avoid-filters" label="Risk filters"
+-        :context="$marketCategories[$marketCategory]" :searchable="true"
+-        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'reason' => 'ALL']">
+         <form method="GET" action="{{ route('trading-engine.avoid') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+             <input type="text" name="search" aria-label="Search symbol or company" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
+                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-rose-500 focus:outline-none shadow-sm">
+@@ -56,7 +51,6 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+                 </a>
+             @endif
+         </form>
+-    </x-ui.filter-drawer>
+ 
+         <div class="text-xs text-slate-600 dark:text-slate-400">
+             Total Rejections: <span class="font-bold text-rose-600 dark:text-rose-400">{{ $totalRejected }}</span>
+diff --git a/resources/views/trading_engine/candidates.blade.php b/resources/views/trading_engine/candidates.blade.php
+index a6393d3..9097bda 100644
+--- a/resources/views/trading_engine/candidates.blade.php
++++ b/resources/views/trading_engine/candidates.blade.php
+@@ -41,7 +41,6 @@
+     @endif
+ 
+     <!-- Summary -->
+-    <div data-phone-fold="Signal summary & outcomes" class="contents">
+     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+         <div class="glass-card p-4 rounded-2xl">
+             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Signals from</span>
+@@ -107,12 +106,8 @@
+             @endif
+         </div>
+     </div>
+-    </div>
+ 
+     <!-- Filters -->
+-    <x-ui.filter-drawer id="candidates-filters" label="Screen stocks"
+-        :context="$marketCategories[$marketCategory]" :searchable="true"
+-        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'date' => $signalDates[0] ?? null, 'setup_type' => 'ALL', 'grade' => 'ALL', 'max_risk' => null, 'min_turnover' => null, 'sort' => $showPlans ? 'score' : 'priority', 'hide_extended' => false]">
+     <form method="GET" action="{{ route('trading-engine.candidates') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-2">
+         <label class="space-y-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+             <span class="block">Signals from</span>
+@@ -196,7 +191,6 @@
+         @endif
+         <span class="ml-auto pb-1.5 text-xs text-slate-600 dark:text-slate-400">Showing <strong class="text-slate-900 dark:text-white">{{ $candidates->total() }}</strong> of {{ $totalCandidates }}</span>
+     </form>
+-    </x-ui.filter-drawer>
+ 
+     <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+         @if($showPlans)
+diff --git a/resources/views/trading_engine/patterns.blade.php b/resources/views/trading_engine/patterns.blade.php
+index 3231a63..def1952 100644
+--- a/resources/views/trading_engine/patterns.blade.php
++++ b/resources/views/trading_engine/patterns.blade.php
+@@ -9,9 +9,6 @@
+ 
+     <!-- Filter Bar -->
+     <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+-    <x-ui.filter-drawer id="patterns-filters" label="Pattern filters"
+-        :context="$marketCategories[$marketCategory]" :searchable="true"
+-        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'pattern' => 'ALL', 'confidence' => null]">
+         <form method="GET" action="{{ route('trading-engine.patterns') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+             <input type="text" name="search" aria-label="Search symbol" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol..."
+                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+@@ -46,7 +43,6 @@ class="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-sl
+                 </a>
+             @endif
+         </form>
+-    </x-ui.filter-drawer>
+ 
+         <div class="text-xs text-slate-600 dark:text-slate-400">
+             Total Matches: <span class="font-bold text-slate-900 dark:text-white">{{ $patterns->total() }}</span>
+diff --git a/resources/views/trading_engine/pullbacks.blade.php b/resources/views/trading_engine/pullbacks.blade.php
+index 51b5869..5d1c7c2 100644
+--- a/resources/views/trading_engine/pullbacks.blade.php
++++ b/resources/views/trading_engine/pullbacks.blade.php
+@@ -24,9 +24,6 @@
+         @endif
+     </header>
+ 
+-    <x-ui.filter-drawer id="pullback-filters" label="Pullback filters"
+-        :context="($asOf ? $dateLabel($asOf) : 'No closes').' · '.$marketCategories[$filters['market_category']]"
+-        :defaults="['mode' => 'latest', 'period' => 'month', 'days' => null, 'as_of' => $closeDates[0] ?? null, 'market_category' => 'MAIN_BOARD', 'search' => null, 'min_drop' => 0, 'max_drop' => 100, 'sort' => 'drop']">
+     <form method="GET" action="{{ route('trading-engine.pullbacks') }}" class="glass-panel rounded-2xl p-4">
+         @if($errors->any())
+             <div role="alert" class="mb-3 text-sm font-bold text-rose-700 dark:text-rose-300">
+@@ -82,7 +79,7 @@
+                     @endforeach
+                 </select>
+             </label>
+-            <div data-desktop-actions class="col-span-2 flex items-end gap-3 sm:col-span-1">
++            <div class="col-span-2 flex items-end gap-3 sm:col-span-1">
+                 <button type="submit" class="min-h-10 flex-1 rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700">Scan</button>
+                 <a class="px-2 py-3 hover:underline" href="{{ route('trading-engine.pullbacks') }}">Reset</a>
+             </div>
+@@ -94,7 +91,6 @@
+             <p class="mt-2">Weeks are seven calendar days. Months end on the corresponding date or the last day of a shorter month.</p>
+         </details>
+     </form>
+-    </x-ui.filter-drawer>
+     <script>
+         (() => {
+             const days = document.querySelector('[data-custom-period]');
+diff --git a/resources/views/volume_gainers/index.blade.php b/resources/views/volume_gainers/index.blade.php
+index 6672dbd..61ebadb 100644
+--- a/resources/views/volume_gainers/index.blade.php
++++ b/resources/views/volume_gainers/index.blade.php
+@@ -26,8 +26,7 @@
+     @endphp
+ 
+     <!-- Header Banner -->
+-    <div class="phone-plain glass-panel p-6 rounded-3xl bg-gradient-to-r from-amber-50/80 via-white to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+-    <div data-phone-fold="About volume spurts" class="contents">
++    <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-amber-50/80 via-white to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+         <div>
+             <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
+                 <span>⚡</span> Full Market-Wide Discovery Engine
+@@ -37,17 +36,11 @@
+                 Breaks the 25-stock limitation of NSE's default web widget. Evaluates rolling 5-day (1W) and 10-day (2W) average volumes across listed securities to detect volume surges.
+             </p>
+         </div>
+-    </div>
+ 
+-        <x-ui.filter-drawer id="volume-gainer-filters" label="Confidence & search filters" title="NSE Volume Gainers"
+-            :context="date('d M Y', strtotime($selectedDate)).' · '.$categories[$category].($sector ? ' · '.$sector : '')"
+-        :searchable="true"
+-            :metrics="['Gainers' => $totalGainers, 'Top 1W' => $topGainer?->week1_change ? number_format($topGainer->week1_change, 1).'×' : '—', 'Persistent' => $persistentCount]"
+-            :defaults="['date' => $availableDates[0] ?? null, 'category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'search' => null, 'confidence' => 'ALL', 'min_multiplier' => 0, 'min_turnover' => 0, 'sort' => 'spurt_desc']">
+         <div class="flex max-w-full min-w-0 flex-wrap items-center gap-3">
+             <span class="text-xs uppercase font-bold tracking-wider text-slate-600 dark:text-slate-400">Date:</span>
+             <form method="GET" action="{{ route('volume-gainers.index') }}" id="date-form" class="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+-                <select name="date" aria-label="Trading date" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="date" aria-label="Trading date" onchange="document.getElementById('date-form').submit()"
+                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
+                     @foreach($availableDates as $d)
+                         <option value="{{ $d }}" {{ $d === $selectedDate ? 'selected' : '' }}>
+@@ -55,7 +48,7 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+                         </option>
+                     @endforeach
+                 </select>
+-                <select name="category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
++                <select name="category" onchange="document.getElementById('date-form').submit()"
+                         aria-label="Filter by market category"
+                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
+                     @foreach($categories as $key => $label)
+@@ -81,30 +74,16 @@ class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:b
+                     <input type="number" min="0" step="0.01" name="market_cap_max" value="{{ $marketCapMax }}"
+                            class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
+                 </label>
+-                @foreach(['search', 'sort'] as $preservedField)
++                @foreach(['search', 'confidence', 'min_multiplier', 'min_turnover', 'sort'] as $preservedField)
+                     @if(request($preservedField))
+                         <input type="hidden" name="{{ $preservedField }}" value="{{ request($preservedField) }}">
+                     @endif
+                 @endforeach
+-                <label class="md:hidden text-xs font-semibold">Signal confidence
+-                    <select name="confidence" class="mt-1 rounded-xl border border-slate-300 bg-white px-3 dark:bg-slate-900">
+-                        <option value="">All</option>
+-                        @foreach(['★★★' => 'Persistent', '★★' => 'Repeating', '★' => 'Single session'] as $key => $label)
+-                            <option value="{{ $key }}" @selected(request('confidence') == $key)>{{ $label }}</option>
+-                        @endforeach
+-                    </select>
+-                </label>
+-                @foreach(['min_multiplier' => 'Minimum spurt (×)', 'min_turnover' => 'Minimum turnover (₹ lakh)'] as $key => $label)
+-                    <label class="md:hidden text-xs font-semibold">{{ $label }}
+-                        <input type="number" step="any" min="0" name="{{ $key }}" value="{{ request($key) }}" class="mt-1 rounded-xl border border-slate-300 px-3">
+-                    </label>
+-                @endforeach
+                 <button type="submit" class="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">
+                     Apply filters
+                 </button>
+             </form>
+         </div>
+-        </x-ui.filter-drawer>
+     </div>
+     @if($errors->any())
+         <p role="alert" class="text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $errors->first() }}</p>
+@@ -116,7 +95,6 @@ class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:b
+     @endif
+ 
+     <!-- Summary Metrics -->
+-    <div data-phone-fold="Turnover, repeat signals & confidence chart" class="contents">
+     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+         <x-ui.kpi-card
+             label="Total Volume Gainers"
+@@ -183,10 +161,9 @@ class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:b
+             </div>
+         </div>
+     </x-ui.chart-container>
+-    </div>
+ 
+     <!-- Filters & Search Bar -->
+-    <div class="glass-panel rounded-2xl max-md:hidden">
++    <x-ui.filter-drawer id="volume-gainer-filters" label="Confidence & search filters" class="glass-panel rounded-2xl">
+     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4">
+         <!-- Confidence Pills -->
+         <div class="flex flex-wrap items-center gap-2">
+@@ -237,7 +214,7 @@ class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700
+             @endif
+         </form>
+     </div>
+-    </div>
++    </x-ui.filter-drawer>
+ 
+     <!-- Volume Gainers Data Table -->
+     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
+diff --git a/resources/views/watchlists/index.blade.php b/resources/views/watchlists/index.blade.php
+index e113434..8a4a7a4 100644
+--- a/resources/views/watchlists/index.blade.php
++++ b/resources/views/watchlists/index.blade.php
+@@ -26,7 +26,6 @@
+         </div>
+     </div>
+ 
+-    <x-ui.filter-drawer id="watchlist-filters" :defaults="['market_category' => 'ALL']" :context="$marketCategories[$marketCategory]">
+     <form method="GET" action="{{ route('watchlists.index') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-3">
+         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+             Stock market category
+@@ -38,7 +37,6 @@
+         </label>
+         <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Filter</button>
+     </form>
+-    </x-ui.filter-drawer>
+ 
+     @if(session('success'))
+         <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
+diff --git a/tests/Feature/AppShellTest.php b/tests/Feature/AppShellTest.php
+index 5c8c4d4..94aeee3 100644
+--- a/tests/Feature/AppShellTest.php
++++ b/tests/Feature/AppShellTest.php
+@@ -50,23 +50,15 @@ public function test_admin_sees_the_admin_module_in_navigation(): void
+             ->assertSee('Admin Panel');
+     }
+ 
+-    public function test_bottom_bar_groups_research_and_reserves_the_first_tab_for_admins(): void
++    public function test_bottom_bar_has_four_entries_and_a_button_for_the_full_menu(): void
+     {
+-        $user = User::factory()->subscribed('PRO')->create();
++        $user = User::factory()->create();
+ 
+         $html = $this->actingAs($user)->get(route('risk-calculator.index'))->assertOk()->getContent();
+         $bar = str($html)->betweenFirst('id="app-bottom-nav"', '</nav>');
+ 
+-        $this->assertSame(3, $bar->substrCount('data-drawer-open'));
+-        $this->assertFalse($bar->contains('Admin'));
+-        $this->assertMatchesRegularExpression('/>MF<.*?>Stocks<.*?>Menu</s', (string) $bar);
+-
+-        $admin = User::factory()->create(['role' => 'admin']);
+-        $html = $this->actingAs($admin)->get(route('dashboard'))->assertOk()->getContent();
+-        $bar = str($html)->betweenFirst('id="app-bottom-nav"', '</nav>');
+-        $this->assertSame(4, $bar->substrCount('data-drawer-open'));
+-        $this->assertMatchesRegularExpression('/>Admin<.*?>MF<.*?>Stocks<.*?>Menu</s', (string) $bar);
+-        $this->assertMatchesRegularExpression('/aria-label="Stocks".*?aria-current="true".*?>Stocks</s', (string) $bar);
++        $this->assertSame(4, $bar->substrCount('<a'));
++        $this->assertTrue($bar->contains('data-drawer-open'));
+     }
+ 
+     public function test_every_menu_entry_has_a_route_and_an_icon(): void

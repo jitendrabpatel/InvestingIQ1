@@ -18,12 +18,16 @@
     @endphp
 
     <!-- Top Controls: Date Switcher & Search -->
-    <x-ui.filter-drawer id="dashboard-filter-drawer" label="Date, category & search" class="glass-panel rounded-2xl">
+    <x-ui.filter-drawer id="dashboard-filter-drawer" label="Filter 52-week highs" title="52-Week High Stocks" class="glass-panel rounded-2xl"
+        :context="date('d M Y', strtotime($selectedDate)).' · '.$categories[$category].($sector ? ' · '.$sector : '')"
+        :searchable="true"
+        :metrics="['Total highs' => $total52whCount, 'New' => $new52whCount, 'Continuing' => $continuingCount]"
+        :defaults="['date' => $availableDates[0] ?? null, 'category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'search' => null, 'status' => 'ALL', 'min_streak' => 0, 'sort' => 'streak_desc']">
     <div class="flex flex-col gap-3">
         <div class="flex flex-wrap items-end gap-3">
             <span class="text-xs uppercase md:sr-only font-bold tracking-wider text-slate-600 dark:text-slate-400">Trade Date:</span>
             <form method="GET" action="{{ route('dashboard') }}" id="date-form" class="flex flex-wrap items-end gap-2">
-                <select name="date" onchange="document.getElementById('date-form').submit()" 
+                <select name="date" aria-label="Trading date" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($availableDates as $d)
                         <option value="{{ $d }}" {{ $d === $selectedDate ? 'selected' : '' }}>
@@ -31,7 +35,7 @@
                         </option>
                     @endforeach
                 </select>
-                <select name="category" onchange="document.getElementById('date-form').submit()"
+                <select name="category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         aria-label="Filter by market category"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($categories as $key => $label)
@@ -40,7 +44,7 @@
                 </select>
                 <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Sector
-                    <select name="sector" onchange="document.getElementById('date-form').submit()"
+                    <select name="sector" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                             class="mt-1 block bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm rounded-xl px-3 py-2 shadow-sm">
                         <option value="">All sectors</option>
                         @foreach($sectors as $availableSector)
@@ -60,15 +64,24 @@
                 </label>
                 <input type="hidden" name="search" value="{{ request('search') }}">
                 @if(request('sort')) <input type="hidden" name="sort" value="{{ request('sort') }}"> @endif
-                @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
-                @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+                <label class="md:hidden text-xs font-semibold">Breakout status
+                    <select name="status" class="mt-1 rounded-xl border border-slate-300 bg-white px-3 dark:bg-slate-900">
+                        <option value="">All</option>
+                        @foreach(['new' => 'New breakouts', 'continuing' => 'Continuing streaks'] as $key => $label)
+                            <option value="{{ $key }}" @selected(request('status') == $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="md:hidden text-xs font-semibold">Minimum streak
+                    <input type="number" min="0" name="min_streak" value="{{ request('min_streak') }}" class="mt-1 rounded-xl border border-slate-300 px-3">
+                </label>
                 <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
-                    Apply facets
+                    Apply filters
                 </button>
             </form>
         </div>
 
-        <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-center gap-2">
+        <form method="GET" action="{{ route('dashboard') }}" class="hidden md:flex flex-wrap items-center gap-2">
             <input type="hidden" name="date" value="{{ $selectedDate }}">
             <input type="hidden" name="category" value="{{ $category }}">
             <input type="hidden" name="sector" value="{{ $sector }}">
@@ -78,7 +91,7 @@
             @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
             @if(request('sort')) <input type="hidden" name="sort" value="{{ request('sort') }}"> @endif
             <div class="relative w-full sm:w-64">
-                <input type="text" name="search" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol, company, or sector..."
+                <input type="text" name="search" aria-label="Search stocks" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol, company, or sector..."
                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 pl-9 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -98,13 +111,17 @@
         @enderror
     </div>
     </x-ui.filter-drawer>
+    @if($errors->any())
+        <p role="alert" class="text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $errors->first() }}</p>
+    @endif
     @if($dateWasAdjusted)
         <div role="status" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
-            No 52-week-high data was available for the requested date. Showing the latest available trading date, {{ date('D, d M Y', strtotime($selectedDate)) }}.
+            No 52-week-high data was available for the requested date. Showing {{ date('D, d M Y', strtotime($selectedDate)) }}.
         </div>
     @endif
 
     <!-- 5 Daily Summary Metric Cards -->
+    <div data-phone-fold="Dropped stocks & streak leader" class="contents">
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <x-ui.kpi-card
             label="Total 52W Highs"
@@ -126,7 +143,7 @@
         />
         <x-ui.kpi-card
             label="Dropped"
-            :value="$summary52wh->dropped_count ?? ($category === 'ALL' ? 0 : '—')"
+            :value="$summary52wh->dropped_count ?? '—'"
             description="Fell off the list"
             trend="negative"
         />
@@ -141,10 +158,11 @@
                 </div>
                 <div class="text-xs text-indigo-700 dark:text-indigo-300 mt-1 font-semibold flex items-center gap-1">
                     <span>Consecutive:</span>
-                    <span class="text-amber-600 dark:text-amber-400 font-bold">{{ $topStreaks->first()?->consecutive_days ?? 1 }} Days 🔥</span>
+                    <span class="text-amber-600 dark:text-amber-400 font-bold">{{ $topStreaks->isEmpty() ? '—' : $topStreaks->first()->consecutive_days.' days' }}</span>
                 </div>
             </div>
         </div>
+    </div>
     </div>
 
     <!-- Main Content Area: Left Table & Right Highlight Sidebar -->
@@ -154,8 +172,9 @@
         <div class="lg:col-span-3 space-y-4">
             
             <!-- Filter Pills Bar -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-2">
+            <div class="max-md:justify-between flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-bold md:hidden">Stock results</h2>
+                <div class="max-md:hidden flex flex-wrap items-center gap-2">
                     <a href="{{ route('dashboard', array_merge($dashboardQuery, $preservedDashboardFilters, ['status' => null, 'min_streak' => null])) }}"
                        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition {{ !request('min_streak') && !request('status') ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                         All ({{ $total52whCount }})
@@ -190,7 +209,7 @@
                         @if(request('search')) <input type="hidden" name="search" value="{{ request('search') }}"> @endif
                         @if(request('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
                         @if(request('min_streak')) <input type="hidden" name="min_streak" value="{{ request('min_streak') }}"> @endif
-                        <select name="sort" onchange="document.getElementById('sort-form').submit()"
+                        <select name="sort" aria-label="Sort stocks" onchange="document.getElementById('sort-form').submit()"
                                 class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
                             <option value="streak_desc" {{ request('sort') == 'streak_desc' ? 'selected' : '' }}>Highest Streak</option>
                             <option value="p_change_desc" {{ request('sort') == 'p_change_desc' ? 'selected' : '' }}>Top % Gainers</option>
@@ -226,7 +245,7 @@
                             @forelse($records as $row)
                                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group">
                                     <!-- Symbol & Company -->
-                                    <td class="py-3 px-4" data-label="Symbol & Company">
+                                    <td class="py-3 px-4" data-label="Symbol & Company" data-stock-identity>
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                                                 {{ $row->stock->symbol }}
@@ -265,7 +284,7 @@
 
                                     <!-- High Price -->
                                     <td class="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300" data-label="New 52WH">
-                                        ₹{{ number_format($row->high_price, 2) }}
+                                        {{ $row->high_price > 0 ? '₹'.number_format($row->high_price, 2) : '—' }}
                                     </td>
 
                                     <!-- Streak Badge -->

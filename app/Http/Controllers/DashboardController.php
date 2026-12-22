@@ -29,6 +29,10 @@ class DashboardController extends Controller
             ->pluck('sector');
         $filters = $request->validate([
             'date' => ['sometimes', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'string', 'max:50'],
+            'min_streak' => ['nullable', 'integer', 'min:0'],
+            'status' => ['nullable', 'in:new,continuing,ALL'],
             'category' => ['sometimes', 'string', 'in:'.implode(',', array_keys(Stock::MARKET_CATEGORIES))],
             'sector' => ['sometimes', 'nullable', 'string', Rule::in($sectors->all())],
             'market_cap_min' => ['sometimes', 'nullable', 'numeric', 'min:0'],
@@ -48,7 +52,8 @@ class DashboardController extends Controller
             ->distinct()
             ->orderByDesc('trade_date')
             ->pluck('trade_date')
-            ->map(fn ($date): string => date_create($date)->format('Y-m-d'))
+            ->map(fn ($date): string => substr((string) $date, 0, 10))
+            ->unique()
             ->filter(fn (string $date): bool => $date <= $latestTradingDay && $calendar->isTradingDay($date))
             ->values()
             ->all();
@@ -91,18 +96,16 @@ class DashboardController extends Controller
             });
         };
 
-        $summary52wh = $category === 'ALL'
+        $summary52wh = $category === 'ALL' && $sector === null && $marketCapMin === null && $marketCapMax === null
             ? $forTradeDate(DailySummary::query())->where('category', '52WH')->first()
-            : null;
-        $summaryVg = $category === 'ALL'
-            ? $forTradeDate(DailySummary::query())->where('category', 'VG')->first()
             : null;
 
         $query = $applyStockFilters(
             $forTradeDate(Daily52wHigh::with('stock.marketIndices'))
         );
 
-        if ($search = trim($request->get('search', ''))) {
+        $search = $filters['search'] ?? '';
+        if ($search !== '') {
             $query->whereHas('stock', function (Builder $query) use ($search): void {
                 $query->where('symbol', 'LIKE', "%{$search}%")
                     ->orWhere('company_name', 'LIKE', "%{$search}%")
@@ -132,7 +135,7 @@ class DashboardController extends Controller
             default => $query->orderBy('consecutive_days', 'desc'),
         };
 
-        $records = $query->paginate(40)->withQueryString();
+        $records = $query->orderBy('daily_52w_highs.stock_id')->paginate(40)->withQueryString();
         $topStreaks = $applyStockFilters(
             $forTradeDate(Daily52wHigh::with('stock.marketIndices'))
         )->orderByDesc('consecutive_days')->limit(5)->get();
@@ -140,12 +143,10 @@ class DashboardController extends Controller
             $forTradeDate(Daily52wHigh::with('stock.marketIndices'))
         )->orderByDesc('p_change')->limit(5)->get();
 
-        $total52whCount = $applyStockFilters(
-            $forTradeDate(Daily52wHigh::query())
-        )->count();
-        $new52whCount = $applyStockFilters(
-            $forTradeDate(Daily52wHigh::query())
-        )->where('is_new', true)->count();
+        $counts = $applyStockFilters($forTradeDate(Daily52wHigh::query()))->toBase()
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN is_new THEN 1 END) AS fresh')->first();
+        $total52whCount = (int) $counts->total;
+        $new52whCount = (int) $counts->fresh;
         $continuingCount = $total52whCount - $new52whCount;
         $totalVgCount = $applyStockFilters(
             $forTradeDate(DailyVolumeGainer::query())
@@ -163,7 +164,6 @@ class DashboardController extends Controller
             'marketCapMin',
             'marketCapMax',
             'summary52wh',
-            'summaryVg',
             'records',
             'topStreaks',
             'topGainers',

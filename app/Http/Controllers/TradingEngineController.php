@@ -7,12 +7,14 @@ use App\Models\Stock;
 use App\Models\TradeSetup;
 use App\Services\ArchiveMarketDataService;
 use App\Services\Compliance;
+use App\Services\HighPullbackScanner;
 use App\Services\TradeCandidateAnalyzer;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TradingEngineController extends Controller
@@ -36,7 +38,8 @@ class TradingEngineController extends Controller
         $user = $request->user();
         $signalDates = $marketData->signalDates(20);
         // Without SEBI registration, trade plans are shown to users only as education examples on old data.
-        $educationDates = $compliance->mayShowRecommendations($user)
+        $canShowPlans = $compliance->mayShowRecommendations($user);
+        $educationDates = $canShowPlans
             ? []
             : $marketData->signalDatesOnOrBefore(now()->subDays((int) config('compliance.education_data_age_days', 90))->toDateString(), 20);
         $validated = $request->validate([
@@ -52,8 +55,8 @@ class TradingEngineController extends Controller
         ]);
         $archiveDate = $validated['date'] ?? ($signalDates[0] ?? null);
         $isLatest = $archiveDate === ($signalDates[0] ?? null);
-        $isEducation = $archiveDate !== null && ! $compliance->mayShowRecommendations($user) && $compliance->isEducationDate($archiveDate);
-        $showPlans = $compliance->mayShowRecommendations($user) || $isEducation;
+        $isEducation = $archiveDate !== null && ! $canShowPlans && $compliance->isEducationDate($archiveDate);
+        $showPlans = $canShowPlans || $isEducation;
         $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
 
         $allCandidates = $marketData->candidatesFor($archiveDate);
@@ -62,14 +65,15 @@ class TradingEngineController extends Controller
                 static fn (object $candidate): bool => $candidate->stock->marketCategoryKey() === $marketCategory
             );
         }
-        $allCandidates = $archiveDate === null ? $allCandidates : $analyzer->analyse($allCandidates->values(), $archiveDate);
+        $allCandidates = $archiveDate === null ? $allCandidates : $analyzer->analyse($allCandidates->values(), $archiveDate, $showPlans && ! $isLatest);
 
         $totalCandidates = $allCandidates->count();
         $highCount = $allCandidates->whereIn('source_type', ['52WH', 'BOTH'])->count();
         $volumeCount = $allCandidates->whereIn('source_type', ['VG', 'BOTH'])->count();
         $confluenceCount = $allCandidates->where('source_type', 'BOTH')->count();
         $gradeCounts = $allCandidates->countBy('grade');
-        $aboveTrendCount = $allCandidates->filter(fn (object $candidate): bool => $candidate->sma50 !== null && $candidate->entry_price > $candidate->sma50)->count();
+        $withTrend = $allCandidates->whereNotNull('sma50');
+        $aboveTrendCount = $withTrend->filter(fn (object $candidate): bool => $candidate->entry_price > $candidate->sma50)->count();
         $outcomes = $isLatest || ! $showPlans ? null : $this->outcomeSummary($allCandidates);
         if ($isLatest && $archiveDate !== null && $compliance->isRegistered()) {
             $this->logTradePlans($compliance, $allCandidates, $archiveDate);
@@ -81,7 +85,7 @@ class TradingEngineController extends Controller
         }
         $setupType = $validated['setup_type'] ?? 'ALL';
         if ($setupType !== 'ALL') {
-            $allCandidates = $allCandidates->where('source_type', $setupType);
+            $allCandidates = $allCandidates->whereIn('source_type', [$setupType, 'BOTH']);
         }
         $grade = $showPlans ? ($validated['grade'] ?? 'ALL') : 'ALL';
         if ($grade !== 'ALL') {
@@ -127,6 +131,7 @@ class TradingEngineController extends Controller
             'confluenceCount' => $confluenceCount,
             'gradeCounts' => $gradeCounts,
             'aboveTrendCount' => $aboveTrendCount,
+            'withTrendCount' => $withTrend->count(),
             'outcomes' => $outcomes,
             'archiveDate' => $archiveDate,
             'isLatest' => $isLatest,
@@ -149,6 +154,54 @@ class TradingEngineController extends Controller
                 'search' => $validated['search'] ?? '',
             ],
             'sorts' => $sorts,
+        ]);
+    }
+
+    public function pullbacks(Request $request, HighPullbackScanner $scanner): View
+    {
+        $closeDates = $scanner->closeDates();
+        $validated = $request->validate([
+            'as_of' => ['nullable', Rule::in($closeDates)],
+            'mode' => ['sometimes', 'in:latest,after,lowest'],
+            'period' => ['sometimes', Rule::in(array_keys(HighPullbackScanner::PERIODS))],
+            'days' => ['exclude_unless:period,custom', 'required', 'integer', 'between:1,364'],
+            'min_drop' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'max_drop' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'market_category' => ['sometimes', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
+            'search' => ['nullable', 'string', 'max:50'],
+            'sort' => ['sometimes', Rule::in(array_keys(HighPullbackScanner::SORTS))],
+        ]);
+        $filters = [
+            'mode' => $validated['mode'] ?? 'latest',
+            'period' => $validated['period'] ?? 'month',
+            'days' => (int) ($validated['days'] ?? 7),
+            'min_drop' => (float) ($validated['min_drop'] ?? 0),
+            'max_drop' => (float) ($validated['max_drop'] ?? 100),
+            'market_category' => $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY,
+            'search' => $validated['search'] ?? '',
+            'sort' => $validated['sort'] ?? 'drop',
+        ];
+        if ($filters['min_drop'] > $filters['max_drop']) {
+            throw ValidationException::withMessages(['max_drop' => 'Maximum drop must be at least the minimum drop.']);
+        }
+
+        $asOf = $validated['as_of'] ?? $closeDates[0] ?? null;
+        $scan = $asOf === null ? ['rows' => collect(), 'missing' => 0, 'from' => null, 'gaps' => []] : $scanner->scan($asOf, $filters, $closeDates);
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $results = new LengthAwarePaginator($scan['rows']->forPage($page, 30)->values(), $scan['rows']->count(), 30, $page,
+            ['path' => $request->url(), 'query' => $request->query()]);
+
+        return view('trading_engine.pullbacks', [
+            'results' => $results,
+            'asOf' => $asOf,
+            'closeDates' => $closeDates,
+            'gaps' => $scan['gaps'],
+            'from' => $scan['from'],
+            'missing' => $scan['missing'],
+            'filters' => $filters,
+            'periods' => HighPullbackScanner::PERIODS,
+            'sorts' => HighPullbackScanner::SORTS,
+            'marketCategories' => Stock::MARKET_CATEGORIES,
         ]);
     }
 
@@ -205,9 +258,11 @@ class TradingEngineController extends Controller
     /**
      * Risk Flags: stocks that fail a screening rule, with the reason (shown as data, not as sell calls).
      */
-    public function avoidList(Request $request)
+    public function avoidList(Request $request, Compliance $compliance): View
     {
         $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'reason' => ['nullable', 'string', 'max:100'],
             'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
         $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
@@ -231,19 +286,23 @@ class TradingEngineController extends Controller
             }
         }
 
-        $totalRejected = (clone $query)->count();
-        $rejected = $query->orderBy('created_at', 'desc')->paginate(40)->withQueryString();
+        $rejected = $query->orderByDesc('trade_date')->orderByDesc('id')->paginate(40)->withQueryString();
+        $totalRejected = $rejected->total();
+        $showPlans = $compliance->mayShowRecommendations($request->user());
         $marketCategories = Stock::MARKET_CATEGORIES;
 
-        return view('trading_engine.avoid', compact('rejected', 'totalRejected', 'marketCategory', 'marketCategories'));
+        return view('trading_engine.avoid', compact('rejected', 'totalRejected', 'marketCategory', 'marketCategories', 'showPlans'));
     }
 
     /**
      * Display Technical Pattern Matches across all 23 patterns.
      */
-    public function patterns(Request $request)
+    public function patterns(Request $request): View
     {
         $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'pattern' => ['nullable', 'string', 'max:150'],
+            'confidence' => ['nullable', 'numeric', 'between:0,100'],
             'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
         ]);
         $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
@@ -270,17 +329,16 @@ class TradingEngineController extends Controller
             }
         }
 
-        if ($conf = $request->get('confidence')) {
-            if ($conf !== 'ALL') {
-                $query->where('confidence', '>=', (float) $conf);
-            }
+        if (isset($validated['confidence'])) {
+            $query->where('confidence', '>=', $validated['confidence']);
         }
 
-        $totalPatterns = (clone $query)->count();
         $patterns = $query->orderBy('trade_date', 'desc')
             ->orderBy('confidence', 'desc')
+            ->orderByDesc('id')
             ->paginate(40)
             ->withQueryString();
+        $totalPatterns = $patterns->total();
 
         $marketCategories = Stock::MARKET_CATEGORIES;
 

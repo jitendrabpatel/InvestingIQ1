@@ -40,6 +40,14 @@ class DailyVolumeGainer extends Model
         'sessions_seen' => 'integer',
     ];
 
+    /** The feed stores multiples of average daily volume, not percentage changes. */
+    public function peakVolumeMultiple(): ?float
+    {
+        $multiple = max((float) $this->week1_change, (float) $this->week2_change);
+
+        return $multiple > 0 ? $multiple : null;
+    }
+
     public function stock(): BelongsTo
     {
         return $this->belongsTo(Stock::class);

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -63,7 +64,7 @@ class VolumeGainersService
                 'week2_avg_volume' => $w2Avg ?: $existing?->week2_avg_volume,
                 'week2_change' => $w2Chg ?: $existing?->week2_change,
                 'ltp' => $ltp ?: $existing?->ltp,
-                'p_change' => $pChg ?: $existing?->p_change,
+                'p_change' => $pChg ?? $existing?->p_change,
                 'turnover_lakhs' => $turnover ?: $existing?->turnover_lakhs,
                 'sessions_seen' => $sessions,
                 'confidence' => $confidence,
@@ -99,15 +100,15 @@ class VolumeGainersService
             $tradeDate,
             $tradeDate,
             $tradeDate,
+            Carbon::parse($tradeDate)->addDay()->toDateString(),
             $minVolume,
             $minMultiplier,
         ]);
 
+        $existingGainers = DailyVolumeGainer::query()->whereDate('trade_date', $tradeDate)->get()->keyBy('stock_id');
         $count = 0;
         foreach ($rows as $row) {
-            $existing = DailyVolumeGainer::where('stock_id', $row->stock_id)
-                ->whereDate('trade_date', $tradeDate)
-                ->first();
+            $existing = $existingGainers->get($row->stock_id);
 
             $attributes = [
                 'volume' => $row->volume,
@@ -153,7 +154,7 @@ class VolumeGainersService
     public function reconcileWithEndOfDay(string $tradeDate): array
     {
         // The same calculation, for every stock that traded that day, without the gainer threshold.
-        $official = collect(DB::select($this->endOfDaySql(), [$tradeDate, $tradeDate, $tradeDate, 0, 0]))->keyBy('stock_id');
+        $official = collect(DB::select($this->endOfDaySql(), [$tradeDate, $tradeDate, $tradeDate, Carbon::parse($tradeDate)->addDay()->toDateString(), 0, 0]))->keyBy('stock_id');
 
         $updated = 0;
         $removed = 0;
@@ -188,7 +189,7 @@ class VolumeGainersService
 
     /**
      * A day's volume and turnover from end-of-day bars, with rolling 5-day (1W) and 10-day (2W)
-     * average volumes before that day. Bindings: date, date, date, minimum volume, minimum 1W spurt.
+     * average volumes before that day. Bindings: date, date, date, next day, minimum volume, minimum 1W spurt.
      */
     private function endOfDaySql(): string
     {
@@ -208,7 +209,7 @@ class VolumeGainersService
                     WHEN COALESCE(w2.avg_vol_10d, 0) > 0 THEN ROUND(b.volume / w2.avg_vol_10d, 2)
                     ELSE 0 
                 END AS week2_change,
-                ROUND((b.volume * b.close) / 100000, 2) AS turnover_lakhs
+                ROUND((b.volume * b.close) / 100000.0, 2) AS turnover_lakhs
             FROM ohlcv_bars b
             -- 5-day rolling average volume prior to today
             LEFT JOIN (
@@ -242,9 +243,9 @@ class VolumeGainersService
                 WHERE rn <= 10
                 GROUP BY stock_id
             ) w2 ON w2.stock_id = b.stock_id
-            WHERE b.bar_date = ?
+            WHERE b.bar_date >= ? AND b.bar_date < ?
               AND b.volume >= ?
-              AND (w1.avg_vol_5d > 0 AND (b.volume / w1.avg_vol_5d) >= ?)
+              AND (w1.avg_vol_5d > 0 AND b.volume >= w1.avg_vol_5d * ?)
             ORDER BY week1_change DESC
         ';
     }

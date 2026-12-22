@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Daily52wHigh;
+use App\Models\DailyVolumeGainer;
 use App\Models\MutualFundHolding;
 use App\Models\OhlcvBar;
 use App\Models\Stock;
@@ -357,5 +359,28 @@ class PortfolioControllerTest extends TestCase
 
         $this->get(route('portfolio.index', ['portfolio' => $portfolio->id]))
             ->assertNotFound();
+    }
+
+    public function test_portfolio_uses_the_newest_positive_quote_and_prefers_the_close_on_a_tie(): void
+    {
+        $this->travelTo('2026-12-18 12:00:00');
+        $user = User::factory()->create();
+        $stock = Stock::create(['symbol' => 'FRESH', 'company_name' => 'Fresh Limited', 'series' => 'EQ']);
+        $portfolio = $user->portfolios()->create(['name' => 'Core', 'portfolio_type' => 'EQUITY']);
+        $service = app(PortfolioService::class);
+        $service->recordTransaction($portfolio, ['asset_type' => 'EQUITY', 'transaction_type' => 'BUY',
+            'transaction_date' => '2026-12-11', 'symbol' => 'FRESH', 'quantity' => 10, 'unit_price' => 100]);
+        foreach (['2026-12-14' => 100, '2026-12-17' => 0, '2026-12-21' => 5] as $date => $price) {
+            OhlcvBar::create(['stock_id' => $stock->id, 'bar_date' => $date, 'close' => $price]);
+        }
+        Daily52wHigh::create(['stock_id' => $stock->id, 'trade_date' => '2026-12-15', 'ltp' => 110]);
+        DailyVolumeGainer::create(['stock_id' => $stock->id, 'trade_date' => '2026-12-16', 'ltp' => 115]);
+
+        $position = $service->analyze($portfolio, $user)['positions'][0];
+
+        $this->assertSame([1150.0, '2026-12-16', 'Volume archive'], [$position['market_value'], $position['price_date'], $position['price_source']]);
+
+        OhlcvBar::create(['stock_id' => $stock->id, 'bar_date' => '2026-12-16', 'close' => 114]);
+        $this->assertSame(1140.0, $service->analyze($portfolio, $user)['summary']['market_value']);
     }
 }

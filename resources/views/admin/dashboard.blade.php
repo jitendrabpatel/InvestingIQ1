@@ -210,6 +210,7 @@
             </div>
 
             <!-- Search and Filter Form -->
+            <x-ui.filter-drawer id="users-filters" :defaults="['status' => 'ALL', 'tier' => 'ALL', 'search' => null]">
             <form method="GET" action="{{ route('admin.dashboard') }}" class="flex flex-wrap items-center gap-2 text-xs">
                 <input type="text" name="search" value="{{ $search }}" placeholder="Search name, email, phone..." class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
                 <select name="tier" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white">
@@ -229,6 +230,7 @@
                     Filter
                 </button>
             </form>
+            </x-ui.filter-drawer>
         </div>
 
         <!-- Users Table -->

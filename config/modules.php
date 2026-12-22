@@ -2,8 +2,7 @@
 
 /*
  * The menu, in the order it is shown: stock screens, mutual funds, the user's own records, tools,
- * account, then the admin groups. 'icon' is a name in x-ui.icon; 'mobile' puts the entry in the
- * phone's bottom bar under that short label.
+ * account, then the admin groups. 'icon' is a name in x-ui.icon.
  */
 return [
     [
@@ -13,7 +12,6 @@ return [
         'active' => ['dashboard'],
         'icon' => 'trend',
         'section' => 'Market',
-        'mobile' => '52W High',
     ],
     [
         'label' => 'Volume Gainers',
@@ -22,7 +20,6 @@ return [
         'active' => ['volume-gainers.*'],
         'icon' => 'bars',
         'section' => 'Market',
-        'mobile' => 'Volume',
     ],
     [
         'label' => 'Date Matrix',
@@ -56,7 +53,6 @@ return [
         'icon' => 'pie',
         'section' => 'Mutual Funds',
         'auth_only' => true,
-        'mobile' => 'Funds',
     ],
     [
         'label' => 'Fund Flow Tracker',
@@ -75,7 +71,6 @@ return [
         'icon' => 'star',
         'section' => 'My Investments',
         'auth_only' => true,
-        'mobile' => 'Watchlist',
     ],
     [
         'label' => 'Portfolio',

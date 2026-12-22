@@ -32,6 +32,9 @@
                 </label>
             @endif
             @if($canExport)
+                <button type="button" data-export-toggle aria-expanded="false" class="min-h-11 rounded-xl px-3 text-xs font-bold text-indigo-700 md:hidden dark:text-indigo-300">
+                    Export
+                </button>
                 <button
                     type="button"
                     data-table-export="csv"

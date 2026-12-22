@@ -74,6 +74,7 @@
 
 @section('content')
 <div class="space-y-6">
+    <div data-phone-fold="About fund flows" class="contents">
     <div class="glass-panel rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-white p-6 dark:border-indigo-500/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
@@ -96,13 +97,14 @@
             </div>
         </div>
     </div>
+    </div>
 
     @if($months->isEmpty())
         <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">
             Fund flows compare one month with the month before, so they need at least two months of holdings. They are worked out by themselves after each holdings import.
         </div>
     @else
-        <nav class="flex flex-wrap gap-2" aria-label="Fund flow tracker views">
+        <nav class="phone-rail flex flex-wrap gap-2" aria-label="Fund flow tracker views">
             @foreach($views as $key => $label)
                 @if(! $advanced && in_array($key, $advancedViews, true))
                     <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" title="Comes with the {{ config('plans.plans.ELITE.name') }} plan"
@@ -115,6 +117,10 @@
             @endforeach
         </nav>
 
+        <x-ui.filter-drawer id="flow-filters" title="Fund Flow Tracker" label="Signal filters"
+            :context="($month['label'] ?? $months->first()['label']).' · '.$views[$view]"
+            :reset="route('mutual-funds.signals', ['view' => $view])"
+            :defaults="['category' => 'ALL', 'amcs' => [], 'periods' => min(3, $maxPeriods), 'month' => $months->first()['date'], 'matrix_month' => $months->first()['date'], 'passive' => false, 'listings' => false, 'ipo_window' => 6, 'min_months' => 2, 'stock_search' => null]">
         <form method="GET" action="{{ route('mutual-funds.signals') }}" class="glass-card space-y-4 rounded-2xl p-5" aria-label="Signal filters">
             <input type="hidden" name="view" value="{{ $view }}">
             <input type="hidden" name="side" value="{{ $side }}">
@@ -222,8 +228,9 @@
                     <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500">Show signals</button>
                 </div>
             </div>
-            @error('amcs')<p class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
+            @error('amcs')<p role="alert" class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
         </form>
+        </x-ui.filter-drawer>
 
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Direction">
             @foreach($sides as $key => $label)
@@ -251,7 +258,7 @@
 
         @if($view === 'basket' && $selectedAmcs === [])
             <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">
-                Choose one or more fund houses above to see where they agree.
+                Choose fund houses above to compare what they bought and sold.
                 @if($suggestedBasket !== [])
                     <a href="{{ route('mutual-funds.signals', ['view' => $view, 'amcs' => $suggestedBasket, 'category' => $view === 'basket' && $categories->contains('Small Cap') ? 'Small Cap' : 'ALL']) }}" class="ml-1 font-bold text-indigo-700 hover:underline dark:text-indigo-300">
                         Try {{ collect($suggestedBasket)->map($shortHouse)->join(', ', ' and ') }}{{ $view === 'basket' && $categories->contains('Small Cap') ? ' in small caps' : '' }} →

@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="space-y-6">
+    <div data-phone-fold="How to read holding changes" class="contents">
     <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-emerald-50/80 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 border border-emerald-200 dark:border-emerald-500/30">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
@@ -26,8 +27,10 @@
             @endif
         </div>
     </div>
+    </div>
 
     @if(auth()->user()?->isAdmin())
+    <div data-phone-fold="Download & sync holdings" class="contents">
         <div id="mf-sync-panel" class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/70 sm:flex-row sm:items-center sm:justify-between"
              data-start-url="{{ route('admin.mutual-funds.sync') }}" data-status-url="{{ route('admin.mutual-funds.sync.status') }}" data-csrf="{{ csrf_token() }}">
             <div class="min-w-0">
@@ -48,6 +51,7 @@
                 </button>
             </div>
         </div>
+    </div>
     @endif
 
     @if($schemeCode !== null)
@@ -59,7 +63,7 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="max-md:hidden grid grid-cols-2 lg:grid-cols-3 gap-4">
         <x-ui.kpi-card
             label="Schemes"
             :value="number_format($matrix['scheme_count'])"
@@ -78,7 +82,7 @@
     </div>
 
     @if($months->isNotEmpty())
-        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" aria-label="Months of holdings on file">
+        <div class="phone-rail flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" aria-label="Months of holdings on file">
             <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Holdings on file</span>
             @foreach($months->reverse() as $fileMonth)
                 <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono font-bold dark:border-slate-700 dark:bg-slate-900 {{ in_array($fileMonth->month_label, $matrix['transitions'], true) || $fileMonth->month_label === ($matrix['oldest_compared'] ?? null) || $monthHoldings !== null ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400 dark:text-slate-500' }}">{{ $fileMonth->month_label }}</span>
@@ -101,11 +105,16 @@
         </div>
     @endif
 
-    <x-ui.filter-drawer id="mutual-fund-filters" label="Mutual-fund trend filters" class="glass-panel rounded-2xl">
+    <x-ui.filter-drawer id="mutual-fund-filters" label="Mutual-fund trend filters" title="Scheme buying & selling" class="glass-panel rounded-2xl"
+        :context="($months->first()?->month_label ?? 'No holdings').' · '.$marketCategories[$marketCategory]"
+        :metrics="['Schemes' => number_format($matrix['scheme_count']), 'Stocks' => number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])]"
+        :searchable="true"
+        :defaults="['category' => 'ALL', 'amc' => null, 'market_category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'holding_change_min' => null, 'holding_change_max' => null, 'total_periods' => min(3, $maxPeriods), 'target_count' => min(2, $totalPeriods), 'smart_filter' => null, 'search' => null, 'stock' => null, 'scheme_code' => null]">
     <form method="GET" action="{{ route('mutual-funds.index') }}" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6 gap-3 items-end p-4">
         @if($focusStock)
             <input type="hidden" name="stock" value="{{ $focusStock->symbol }}">
         @endif
+        <h3 class="md:hidden">Funds</h3>
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Category
             <select name="category" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -126,6 +135,7 @@
             </select>
         </label>
         @endif
+        <h3 class="md:hidden">Stocks</h3>
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Stock market category
             <select name="market_category" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -144,6 +154,7 @@
             </select>
         </label>
         @if($fullAccess)
+        <h3 class="md:hidden">Market capitalisation</h3>
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Min market cap (₹ Cr)
             <input type="number" min="0" step="0.01" name="market_cap_min" value="{{ $marketCapMin }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -156,6 +167,7 @@
         </label>
         @endif
         @if($fullAccess)
+        <h3 class="md:hidden">Monthly holding change</h3>
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Min 1M holding change (%)
             <input type="number" min="-100" max="100" step="0.01" name="holding_change_min" value="{{ $holdingChangeMin }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -167,6 +179,7 @@
             <input type="number" min="-100" max="100" step="0.01" name="holding_change_max" value="{{ $holdingChangeMax }}" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
         </label>
         @endif
+        <h3 class="md:hidden">Periods & pattern</h3>
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Total periods
             <select id="total-periods" name="total_periods" class="mt-1 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
@@ -202,7 +215,7 @@
                 🔒 Your plan shows the last {{ $maxPeriods }} months. <a href="{{ route('pricing.index', ['required_tier' => 'PRO']) }}" class="font-bold text-indigo-700 underline dark:text-indigo-300">{{ config('plans.plans.PRO.name') }}</a> adds 12 months of history and fund-house, scheme, market-cap, holding-change and buying/selling filters.
             </p>
         @endunless
-        <div class="flex gap-2">
+        <div data-desktop-actions class="flex gap-2">
             <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Apply</button>
             <a href="{{ route('mutual-funds.index') }}" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-semibold">Reset</a>
         </div>
@@ -210,11 +223,11 @@
             <input type="hidden" name="scheme_code" value="{{ $schemeCode }}">
         @endif
         @error('target_count')
-            <p class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
+            <p role="alert" class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
         @enderror
         @foreach(['category', 'amc', 'sector', 'market_cap_min', 'market_cap_max', 'holding_change_min', 'holding_change_max'] as $filterError)
             @error($filterError)
-                <p class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
+                <p role="alert" class="text-xs text-rose-600 sm:col-span-2 xl:col-span-4 2xl:col-span-6">{{ $message }}</p>
             @enderror
         @endforeach
     </form>

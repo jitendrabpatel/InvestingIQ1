@@ -7,22 +7,23 @@
 @endphp
 
 @if($variant === 'mobile')
-    <div class="grid auto-cols-fr grid-flow-col gap-1 px-1.5 py-1">
-        @foreach($modules->filter(fn ($module) => isset($module['mobile'])) as $module)
-            @php($isActive = ($current['route'] ?? null) === $module['route'])
-            <a
-                href="{{ route($module['route']) }}"
-                @if($isActive) aria-current="page" @endif
-                class="flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold {{ $isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}"
-            >
-                <x-ui.icon :name="$module['icon']" />
-                <span class="max-w-full truncate">{{ $module['mobile'] }}</span>
-            </a>
+    @php
+        $section = $current['section'] ?? '';
+        $group = str_starts_with($section, 'Admin') ? 'Admin' : (in_array($section, ['Market', 'Mutual Funds'], true) ? $section : 'Menu');
+        $tabs = ['Admin' => ['Admin', 'shield'], 'Mutual Funds' => ['MF', 'pie'], 'Market' => ['Stocks', 'trend'], 'Menu' => ['Menu', 'menu']];
+    @endphp
+    <div class="phone-tabs" data-user="{{ auth()->id() ?? 'guest' }}">
+        @foreach($tabs as $key => [$title, $icon])
+            @continue($key === 'Admin' && ! auth()->user()?->isAdmin())
+            @continue($key === 'Mutual Funds' && ! $modules->contains('section', $key))
+            @continue($key === 'Market' && ! $modules->contains('section', $key))
+            <button type="button" data-drawer-open="{{ $key }}" aria-controls="mobile-nav-drawer" aria-expanded="false"
+                aria-label="{{ $key === 'Menu' ? 'Main Menu' : ($key === 'Mutual Funds' ? $key : $title) }}"
+                @if($group === $key) aria-current="true" @endif>
+                <x-ui.icon :name="$icon" />
+                <span>{{ $title }}</span>
+            </button>
         @endforeach
-        <button type="button" data-drawer-open aria-controls="mobile-nav-drawer" aria-expanded="false" class="flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold {{ $current !== null && ! isset($current['mobile']) ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}">
-            <x-ui.icon name="menu" />
-            <span>More</span>
-        </button>
     </div>
 @else
     <div data-menu class="space-y-3">
@@ -43,7 +44,7 @@
                         @foreach($entries as $module)
                             @php($isActive = ($current['route'] ?? null) === $module['route'])
                             <a
-                                href="{{ route($module['route']) }}"
+                                href="{{ route($module['route']) }}" data-module="{{ $module['route'] }}"
                                 title="{{ $module['label'] }}"
                                 data-menu-text="{{ mb_strtolower($module['label'].' '.$section.' '.($module['keywords'] ?? '')) }}"
                                 @if($isActive) aria-current="page" @endif
@@ -53,6 +54,12 @@
                                 <span class="app-sidebar-label min-w-0 truncate">{{ $module['label'] }}</span>
                             </a>
                         @endforeach
+                        @if($variant === 'drawer' && $entries->contains('route', 'date-matrix.index'))
+                            <a class="app-sidebar-link flex items-center gap-3 px-3 text-sm font-semibold" data-menu-text="combined 52wh vg confluence" data-confluence href="{{ route('date-matrix.index', ['tab' => 'combined']) }}"><x-ui.icon name="grid" />52WH + VG Confluence</a>
+                        @endif
+                        @if($variant === 'drawer' && $entries->contains('route', 'trading-engine.candidates'))
+                            <a class="app-sidebar-link flex items-center gap-3 px-3 text-sm font-semibold" data-menu-text="52w pullbacks" title="52W Pullbacks" data-module="trading-engine.pullbacks" href="{{ route('trading-engine.pullbacks') }}"><x-ui.icon name="trend" />52W Pullbacks</a>
+                        @endif
                     </div>
                 </div>
             @endforeach

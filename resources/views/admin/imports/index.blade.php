@@ -3,10 +3,12 @@
 @section('title', 'Data imports - InvestingIQ')
 
 @section('content')
-<div class="space-y-6">
+<div class="phone-activity space-y-6">
     <header>
         <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Data imports</h1>
+    <div data-phone-fold="How resumable uploads work" class="contents">
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Download data here as CSV and upload it on another copy of the portal. Large files go up in small pieces, then the server writes them in the background.</p>
+    </div>
     </header>
 
     {{-- Upload --}}
@@ -190,12 +192,16 @@
         wrap.append(element('div', 'mb-1', `${label} ${percent}%`));
         const track = element('div', 'h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700');
         const fill = element('div', 'h-full bg-indigo-500');
+        track.setAttribute('role', 'progressbar');
+        track.setAttribute('aria-label', label);
+        track.setAttribute('aria-valuenow', percent);
         fill.style.width = percent + '%';
         track.append(fill);
         wrap.append(track);
         return wrap;
     };
     const openLogs = new Map();
+    const expanded = new Set();
 
     const card = (item) => {
         const box = element('article', 'space-y-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700');
@@ -252,6 +258,19 @@
             box.append(element('pre', 'overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 p-2 text-[11px] dark:bg-slate-800',
                 openLogs.get(item.id).map((event) => `${new Date(event.at).toLocaleString()}  ${event.message}`).join('\n')));
         }
+        if (item.status === 'completed' && matchMedia('(max-width: 767px)').matches) {
+            const details = element('details', 'rounded-xl border border-slate-300 px-3');
+            const summary = element('summary', 'cursor-pointer py-3 text-sm font-semibold', box.firstChild.textContent);
+            details.open = expanded.has(item.id);
+            details.addEventListener('toggle', () => {
+                if (!details.isConnected) return;
+                if (details.open) expanded.add(item.id);
+                else expanded.delete(item.id);
+            });
+            box.firstChild.remove();
+            details.append(summary, box);
+            return details;
+        }
         return box;
     };
 
@@ -264,7 +283,24 @@
             if (response.ok) {
                 const { imports, queue_stalled: stalled } = await response.json();
                 $('import-stalled').classList.toggle('hidden', !stalled);
-                $('import-list').replaceChildren(...imports.map(card));
+                const shown = matchMedia('(max-width: 767px)').matches
+                    ? imports.slice().sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed'))
+                    : imports;
+                const list = $('import-list');
+                const focused = list.contains(document.activeElement) ? document.activeElement : null;
+                const id = focused?.closest('[data-job]')?.dataset.job;
+                const cards = shown.map((item) => {
+                    const node = card(item);
+                    node.dataset.job = item.id;
+                    return node;
+                });
+                list.replaceChildren(...cards);
+                if (id) {
+                    const job = cards.find((node) => node.dataset.job === id);
+                    const control = Array.from(job?.querySelectorAll('summary, button, a') ?? [])
+                        .find((node) => node.textContent === focused.textContent);
+                    control?.focus({ preventScroll: true });
+                }
                 busy = imports.some((item) => ['uploading', 'uploaded', 'validating', 'processing', 'finalizing'].includes(item.status));
             }
         } catch (error) { /* try again */ }

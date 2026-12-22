@@ -248,4 +248,35 @@ class DailyAnalysisArchiveImportTest extends TestCase
         $this->assertSame('archives/2026-11-23/52wh.json', $updatedArchive->raw_file_52wh);
         $this->assertDatabaseCount('data_archives', 1);
     }
+
+    public function test_a_missing_high_is_not_replaced_with_the_last_traded_price(): void
+    {
+        $this->mock(DataArchiveService::class)->shouldReceive('archiveDay')->once()->andReturn(new DataArchive);
+        $highs = [
+            ['symbol' => 'NOHIGH', 'ltp' => 110],
+            ['symbol' => 'DAYHIGH', 'ltp' => 110, 'new52WHL' => 0, 'high' => 120],
+        ];
+
+        app(DailyAnalysisService::class)->importArchiveSnapshot('2026-12-01', $highs, json_encode(['data' => $highs], JSON_THROW_ON_ERROR), [], '{"data":[]}');
+
+        $this->assertDatabaseHas('daily_52w_highs', ['stock_id' => Stock::where('symbol', 'NOHIGH')->firstOrFail()->id, 'ltp' => 110, 'high_price' => null]);
+        $this->assertDatabaseHas('daily_52w_highs', ['stock_id' => Stock::where('symbol', 'DAYHIGH')->firstOrFail()->id, 'high_price' => 120]);
+    }
+
+    public function test_first_import_counts_current_session_once_in_the_last_thirty_and_in_the_daily_summary(): void
+    {
+        $this->mock(DataArchiveService::class)->shouldReceive('archiveDay')->once()->andReturn(new DataArchive);
+        $stock = Stock::create(['symbol' => 'REPEAT', 'series' => 'EQ']);
+        foreach (range(1, 30) as $day) {
+            Daily52wHigh::create(['stock_id' => $stock->id, 'trade_date' => sprintf('2026-11-%02d', $day), 'consecutive_days' => $day]);
+        }
+        $highs = [['symbol' => 'REPEAT', 'new52WHL' => 120, 'ltp' => 117]];
+
+        app(DailyAnalysisService::class)->importArchiveSnapshot('2026-12-01', $highs, json_encode(['data' => $highs], JSON_THROW_ON_ERROR), [], '{"data":[]}');
+
+        $record = Daily52wHigh::query()->latest('trade_date')->firstOrFail();
+        $this->assertSame(30, $record->total_appearances_30d);
+        $this->assertSame(31, $record->consecutive_days);
+        $this->assertDatabaseHas('daily_summaries', ['category' => '52WH', 'total_count' => 1, 'repeated_count' => 1, 'top_stock' => 'REPEAT (31)']);
+    }
 }

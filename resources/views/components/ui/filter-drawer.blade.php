@@ -1,30 +1,55 @@
-@props(['id', 'label' => 'Filters'])
+@props([
+    'id', 'label' => 'Filters', 'title' => null, 'context' => null, 'metrics' => [],
+    'defaults' => [], 'searchable' => false, 'reset' => null,
+])
+
+@php
+    $applied = collect(request()->only(array_keys($defaults)))->filter(
+        static fn (mixed $value, string $field): bool => filled($value) && $value != $defaults[$field]
+    );
+@endphp
 
 <section {{ $attributes->merge(['class' => 'relative']) }} data-filter-drawer>
-    <button
-        type="button"
-        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 md:hidden"
-        aria-controls="{{ $id }}"
-        aria-expanded="false"
-        data-filter-toggle
-    >
-        <span aria-hidden="true">☷</span>
-        {{ $label }}
-    </button>
-    <div class="fixed inset-0 z-40 hidden bg-slate-950/50 backdrop-blur-sm md:hidden" data-filter-backdrop></div>
-    <div
-        id="{{ $id }}"
-        data-filter-panel
-        class="fixed inset-x-0 bottom-0 z-50 hidden max-h-[85vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:static md:block md:max-h-none md:rounded-2xl md:p-4 md:shadow-none"
-        role="region"
-        aria-label="{{ $label }}"
-    >
-        <div class="mb-4 flex items-center justify-between md:hidden">
-            <h2 class="text-base font-bold text-slate-900 dark:text-white">{{ $label }}</h2>
-            <button type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300" data-filter-close>
-                Close
+    <div class="phone-toolbar md:hidden">
+        <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                @if($title)<h1 class="text-base font-bold">{{ $title }}</h1>@endif
+                @if($context)<p class="truncate text-xs text-slate-600 dark:text-slate-300">{{ $context }}</p>@endif
+            </div>
+            <button type="button" class="flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-bold text-indigo-700 dark:text-indigo-300"
+                aria-controls="{{ $id }}" aria-expanded="false" data-filter-toggle>
+                <x-ui.icon name="sliders" /> Filters ({{ $applied->count() }})
             </button>
         </div>
-        {{ $slot }}
+        @if($metrics)
+            <dl class="phone-metrics">
+                @foreach($metrics as $name => $value)
+                    <div><dt>{{ $name }}</dt><dd>{{ $value }}</dd></div>
+                @endforeach
+            </dl>
+        @endif
+        @if($searchable)
+            <form action="{{ request()->url() }}" method="GET" role="search" class="phone-search">
+                @foreach(request()->except(['search', 'page']) as $key => $value)
+                    @if(is_scalar($value) && array_key_exists($key, $defaults))
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+                <input type="search" name="search" aria-label="Search stock or company" placeholder="Search stock or company" value="{{ request('search') }}" data-instrument-suggestions="stock">
+                <button aria-label="Search" type="submit"><x-ui.icon name="search" /></button>
+            </form>
+        @endif
+    </div>
+    <div class="fixed inset-0 z-[65] hidden bg-slate-950/50 md:hidden" data-filter-backdrop></div>
+    <div id="{{ $id }}" data-filter-panel class="hidden md:block" role="region" aria-label="{{ $label }}">
+        <div class="phone-sheet-head md:hidden">
+            <h2 class="text-base font-bold">{{ $label }}</h2>
+            <button type="button" class="min-h-11 px-3 text-sm font-semibold" data-filter-close>Close</button>
+        </div>
+        <div class="phone-sheet-fields">{{ $slot }}</div>
+        <div class="phone-sheet-actions md:hidden">
+            <a href="{{ $reset ?? request()->url() }}" class="rounded-xl border border-slate-300 px-5">Reset</a>
+            <button type="button" data-filter-apply class="flex-1 rounded-xl bg-indigo-600 text-white">Apply filters</button>
+        </div>
     </div>
 </section>

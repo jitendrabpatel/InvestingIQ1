@@ -1,11 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Re-Emergence Breakouts (>5, >10, >15 Sessions) — InvestingIQ')
+@section('title', 'Re-Emergence Breakouts (5+, 10+, 15+ Sessions) — InvestingIQ')
 
 @section('content')
 <div class="space-y-6">
 
     <!-- Header Banner -->
+    <div data-phone-fold="About re-emergence & actions" class="contents">
     <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-blue-50/80 via-white to-white dark:from-blue-950/40 dark:via-slate-900 dark:to-slate-900 border border-blue-200 dark:border-blue-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
             <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-400 text-xs font-bold uppercase tracking-wider mb-2">
@@ -13,14 +14,14 @@
             </div>
             <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Re-Emergence & Base Breakout Scanner</h1>
             <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl">
-                Identifies high-momentum stocks that were previously on the 52-Week High or Volume Gainers list, underwent quiet consolidation for multiple sessions, and have now <strong>re-appeared with fresh momentum</strong>.
+                Find stocks returning to the 52-week high or volume gainers list. The gap counts recorded sessions between appearances on the same list. Earlier gaps are estimated from weekdays and may include market holidays.
             </p>
         </div>
 
         <!-- CSV Export & Quick Actions -->
         <div class="flex items-center gap-2">
             @if(auth()->user()?->isAdmin())
-            <a href="{{ route('re-emergence.export', ['tab' => $tab, 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
+            <a href="{{ route('re-emergence.export', ['tab' => $tab, 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory, 'search' => $search]) }}"
                class="inline-flex items-center px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-600/20 transition shadow-sm">
                 <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -30,35 +31,33 @@
             @endif
         </div>
     </div>
+    </div>
 
     <!-- 3 SEPARATE TAB FACILITIES REQUESTED BY USER -->
     <div class="border-b border-slate-200 dark:border-slate-800">
-        <nav class="flex flex-wrap space-x-2 sm:space-x-4 -mb-px">
-            <!-- Facility 1: >5 Sessions Re-Emergence -->
-            <a href="{{ route('re-emergence.index', ['tab' => '5', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
+        <nav class="phone-rail session-tabs flex flex-wrap space-x-2 sm:space-x-4 -mb-px">
+            <a href="{{ route('re-emergence.index', ['tab' => '5', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory, 'search' => $search]) }}"
                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '5' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                 <span class="text-base">🕒</span>
-                <span>1. &gt;5 Sessions Re-Emergence</span>
+                <span>5+ sessions</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-mono {{ $tab === '5' ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300' }}">
                     {{ $tabCounts['5'] }}
                 </span>
             </a>
 
-            <!-- Facility 2: >10 Sessions Re-Emergence -->
-            <a href="{{ route('re-emergence.index', ['tab' => '10', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
+            <a href="{{ route('re-emergence.index', ['tab' => '10', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory, 'search' => $search]) }}"
                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '10' ? 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-50/30 dark:bg-amber-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                 <span class="text-base">📅</span>
-                <span>2. &gt;10 Sessions Re-Emergence</span>
+                <span>10+ sessions</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-mono {{ $tab === '10' ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300' }}">
                     {{ $tabCounts['10'] }}
                 </span>
             </a>
 
-            <!-- Facility 3: >15 Sessions Re-Emergence -->
-            <a href="{{ route('re-emergence.index', ['tab' => '15', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory]) }}"
+            <a href="{{ route('re-emergence.index', ['tab' => '15', 'source' => $sourceFilter, 'date' => $selectedDate, 'market_category' => $marketCategory, 'search' => $search]) }}"
                class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '15' ? 'border-rose-500 text-rose-600 dark:text-rose-400 bg-rose-50/30 dark:bg-rose-950/20 rounded-t-xl' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
                 <span class="text-base">🚀</span>
-                <span>3. &gt;15 Sessions Re-Emergence</span>
+                <span>15+ sessions</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-mono {{ $tab === '15' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300' }}">
                     {{ $tabCounts['15'] }}
                 </span>
@@ -67,13 +66,13 @@
     </div>
 
     <!-- Summary Metrics Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="max-md:hidden grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="glass-card p-4 rounded-2xl">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Re-Emergences</div>
             <div class="mt-1 text-2xl font-black text-slate-900 dark:text-white flex items-baseline gap-2">
-                {{ count($allEmergences) }} <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">&gt;{{ $minGap }} Sessions</span>
+                {{ count($allEmergences) }} <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{{ $minGap }}+ Sessions</span>
             </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Breakout after consolidation</div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Returns after a gap</div>
         </div>
 
         <div class="glass-card p-4 rounded-2xl">
@@ -89,7 +88,7 @@
             <div class="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400">
                 {{ $countVg }}
             </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Fresh institutional surge</div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Reappeared on the volume list</div>
         </div>
 
         <div class="glass-card p-4 rounded-2xl">
@@ -97,18 +96,34 @@
             <div class="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400">
                 {{ $maxGap }} <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Sessions</span>
             </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Longest quiet base period</div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Longest gap between appearances</div>
         </div>
     </div>
 
     <!-- Filter Toolbar -->
-    <div class="glass-panel p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
+    <div class="phone-plain glass-panel p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
         
         <!-- Filter Form -->
+        <x-ui.filter-drawer id="return-filters" title="Re-Emergence Scanner" label="Session & source"
+            :context="($activeDate === 'ALL' ? 'All dates' : ($activeDate ? date('d M Y', strtotime($activeDate)) : 'No session')).' · '.$marketCategories[$marketCategory]"
+            :metrics="['Total' => count($allEmergences), 'Highs' => $count52w, 'Volume' => $countVg, 'Max gap' => $maxGap]"
+            :defaults="['market_category' => 'MAIN_BOARD', 'date' => 'LATEST', 'source' => 'ALL', 'search' => null]"
+            :reset="route('re-emergence.index', ['tab' => $tab])">
         <form method="GET" action="{{ route('re-emergence.index') }}" class="flex flex-wrap items-center gap-3 w-full md:w-auto">
             <input type="hidden" name="tab" value="{{ $tab }}">
+            <label class="md:hidden text-xs font-semibold">Source
+                <select name="source" class="mt-1 rounded-xl border bg-white px-3 dark:bg-slate-900">
+                    @foreach(['ALL' => 'All lists', '52WH' => '52-week highs only', 'VG' => 'Volume gainers only'] as $key => $label)
+                        <option value="{{ $key }}" @selected($sourceFilter === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @if($search !== '')
+                <input type="hidden" name="search" value="{{ $search }}">
+                <a class="text-sm font-bold text-indigo-700 dark:text-indigo-300" href="{{ request()->fullUrlWithoutQuery('search') }}">Clear “{{ $search }}”</a>
+            @endif
 
-            <select name="market_category" onchange="this.form.submit()"
+            <select name="market_category" aria-label="Market category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                     class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-white">
                 @foreach($marketCategories as $key => $label)
                     <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -116,7 +131,7 @@
             </select>
 
             <!-- Source Filter (All / 52WH / VG) -->
-            <div class="flex items-center space-x-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
+            <div class="max-md:hidden flex flex-wrap items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-sm">
                 <button type="submit" name="source" value="ALL" 
                         class="px-3 py-1 text-xs font-bold rounded-lg transition {{ $sourceFilter === 'ALL' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                     All Lists
@@ -134,7 +149,7 @@
             <!-- Date Selector -->
             <div class="flex items-center space-x-2">
                 <label class="text-xs font-bold text-slate-600 dark:text-slate-400">Date:</label>
-                <select name="date" onchange="this.form.submit()" 
+                <select name="date" aria-label="Session" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
                     <option value="LATEST" {{ $selectedDate === 'LATEST' ? 'selected' : '' }}>Latest Session ({{ $latestDate ? \Carbon\Carbon::parse($latestDate)->format('d-M-Y') : '-' }})</option>
                     <option value="ALL" {{ $selectedDate === 'ALL' ? 'selected' : '' }}>All Available Dates ({{ count($allDates) }} Sessions)</option>
@@ -144,10 +159,11 @@
                 </select>
             </div>
         </form>
+        </x-ui.filter-drawer>
 
         <!-- Live In-Table Search Input -->
         <div class="relative w-full md:w-64">
-            <input type="text" id="reemergence-search" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
+            <input type="text" id="reemergence-search" aria-label="Filter visible stocks" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
                    oninput="filterReemergenceTable(this.value)"
                    class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
             <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -158,7 +174,7 @@
 
     <!-- Re-Emergence Stocks Table -->
     <div class="glass-panel rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl">
-        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates" data-mobile-layout="expanded">
+        <x-ui.data-table label="Re-emergence candidates" export-name="re-emergence-candidates" data-mobile-layout="expanded" data-gap-list>
                 <thead class="sticky top-0 z-20 shadow-md">
                     <tr class="bg-slate-900 text-white uppercase text-[11px] font-bold tracking-wider divide-x divide-slate-800">
                         <th class="py-3 px-3 text-center">#</th>
@@ -179,7 +195,7 @@
                         <tr>
                             <td colspan="11" class="py-16 text-center text-slate-400 text-sm">
                                 <div class="text-3xl mb-2">🔍</div>
-                                No stocks found re-emerging after &gt;{{ $minGap }} sessions for the selected filters.
+                                No stocks found re-emerging after {{ $minGap }}+ sessions for the selected filters.
                             </td>
                         </tr>
                     @else
@@ -246,7 +262,7 @@
                                 <td class="py-3 px-3 text-center">
                                     <span class="inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs border shadow-sm {{ $gapClass }}">
                                         <span>{{ $gapIcon }}</span>
-                                        <span>{{ $gap }} Sessions Gap</span>
+                                        <span>{{ ($row['estimated'] ?? false) ? 'About ' : '' }}{{ $gap }} sessions</span>
                                     </span>
                                 </td>
 

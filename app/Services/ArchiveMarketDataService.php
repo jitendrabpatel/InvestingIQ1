@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Daily52wHigh;
 use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -136,15 +137,16 @@ class ArchiveMarketDataService
             return collect();
         }
 
+        $nextDay = Carbon::parse($archiveDate)->addDay()->toDateString();
         $highs = Daily52wHigh::query()
             ->with('stock.marketIndices')
-            ->whereDate('trade_date', $archiveDate)
+            ->where('trade_date', '>=', $archiveDate)->where('trade_date', '<', $nextDay)
             ->orderBy('stock_id')
             ->get()
             ->keyBy('stock_id');
         $volumeGainers = DailyVolumeGainer::query()
             ->with('stock.marketIndices')
-            ->whereDate('trade_date', $archiveDate)
+            ->where('trade_date', '>=', $archiveDate)->where('trade_date', '<', $nextDay)
             ->orderBy('stock_id')
             ->get()
             ->keyBy('stock_id');
@@ -225,7 +227,7 @@ class ArchiveMarketDataService
             foreach (['daily_52w_highs', 'daily_volume_gainers'] as $table) {
                 foreach (DB::table($table)
                     ->whereIn('stock_id', $chunk)
-                    ->whereDate('trade_date', '>=', $fromDate)
+                    ->where('trade_date', '>=', $fromDate)
                     ->select(['stock_id', 'trade_date', 'ltp'])
                     ->cursor() as $snapshot) {
                     $price = (float) $snapshot->ltp;
@@ -242,7 +244,7 @@ class ArchiveMarketDataService
 
             foreach (DB::table('ohlcv_bars')
                 ->whereIn('stock_id', $chunk)
-                ->whereDate('bar_date', '>=', $fromDate)
+                ->where('bar_date', '>=', $fromDate)
                 ->select(['stock_id', 'bar_date', 'high', 'low', 'close'])
                 ->cursor() as $bar) {
                 $close = (float) $bar->close;
@@ -284,7 +286,7 @@ class ArchiveMarketDataService
                     ->select('stock_id')
                     ->selectRaw("MAX({$dateColumn}) AS latest_date")
                     ->whereIn('stock_id', $stockIdsChunk)
-                    ->whereNotNull($priceColumn)
+                    ->where($dateColumn, '<', now('Asia/Kolkata')->addDay()->toDateString())
                     ->where($priceColumn, '>', 0)
                     ->groupBy('stock_id');
 

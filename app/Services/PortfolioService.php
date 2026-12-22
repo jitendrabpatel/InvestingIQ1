@@ -568,22 +568,19 @@ class PortfolioService
                 $position['current_price'] = (float) $manualPrice->price;
                 $position['price_date'] = $manualPrice->price_date->toDateString();
                 $position['price_source'] = 'Manual override';
-            } elseif ($quote) {
-                $position['current_price'] = (float) $quote->price;
-                $position['price_date'] = $quote->price_date;
-                $position['price_source'] = 'OHLCV close';
-            } elseif ($high && (float) $high->ltp > 0) {
-                $position['current_price'] = (float) $high->ltp;
-                $position['price_date'] = $high->trade_date;
-                $position['price_source'] = '52-week archive';
-            } elseif ($volume && (float) $volume->ltp > 0) {
-                $position['current_price'] = (float) $volume->ltp;
-                $position['price_date'] = $volume->trade_date;
-                $position['price_source'] = 'Volume archive';
             } else {
-                $position['current_price'] = null;
-                $position['price_date'] = null;
-                $position['price_source'] = null;
+                $position['current_price'] = $quote ? (float) $quote->price : null;
+                $position['price_date'] = $quote ? substr((string) $quote->price_date, 0, 10) : null;
+                $position['price_source'] = $quote ? 'OHLCV close' : null;
+
+                // The close wins ties, but a later archive snapshot supersedes a stale close.
+                foreach (['52-week archive' => $high, 'Volume archive' => $volume] as $source => $snapshot) {
+                    if ($snapshot && $snapshot->trade_date->toDateString() > $position['price_date']) {
+                        $position['current_price'] = (float) $snapshot->ltp;
+                        $position['price_date'] = $snapshot->trade_date->toDateString();
+                        $position['price_source'] = $source;
+                    }
+                }
             }
 
             $position['market_value'] = $position['current_price'] === null
@@ -787,7 +784,8 @@ class PortfolioService
             ->select('stock_id')
             ->selectRaw('MAX(bar_date) AS latest_bar_date')
             ->whereIn('stock_id', $stockIds)
-            ->whereNotNull('close')
+            ->where('close', '>', 0)
+            ->where('bar_date', '<', now('Asia/Kolkata')->addDay()->toDateString())
             ->groupBy('stock_id');
 
         return OhlcvBar::query()
@@ -819,7 +817,8 @@ class PortfolioService
         $latestDates = $query->select('stock_id')
             ->selectRaw("MAX({$dateColumn}) AS latest_trade_date")
             ->whereIn('stock_id', $stockIds)
-            ->whereNotNull('ltp')
+            ->where('ltp', '>', 0)
+            ->where($dateColumn, '<', now('Asia/Kolkata')->addDay()->toDateString())
             ->groupBy('stock_id');
 
         return $query->newModelInstance()->newQuery()

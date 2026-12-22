@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DailyVolumeGainer;
+use App\Models\OhlcvBar;
 use App\Models\Stock;
 use App\Models\User;
 use App\Services\VolumeGainersService;
@@ -67,5 +68,16 @@ class VolumeGainerUnitsTest extends TestCase
         }
 
         return $stock;
+    }
+
+    public function test_end_of_day_accepts_timestamped_bars_and_preserves_fractional_lakhs(): void
+    {
+        $stock = $this->stockWithVolumes('SMALL', array_fill(0, 10, 10000));
+        OhlcvBar::create(['stock_id' => $stock->id, 'bar_date' => '2026-11-26', 'volume' => 25000, 'close' => 101]);
+
+        $count = app(VolumeGainersService::class)->computeMarketWideVolumeGainers('2026-11-26');
+
+        $this->assertSame(1, $count);
+        $this->assertSame('25.25', DailyVolumeGainer::sole()->turnover_lakhs);
     }
 }

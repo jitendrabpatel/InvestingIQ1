@@ -26,15 +26,18 @@ class TradeCandidateAnalyzer
      * @param  Collection<int, object>  $candidates  from ArchiveMarketDataService::candidatesFor()
      * @return Collection<int, object>
      */
-    public function analyse(Collection $candidates, string $signalDate): Collection
+    public function analyse(Collection $candidates, string $signalDate, bool $includeOutcomes = true): Collection
     {
         if ($candidates->isEmpty()) {
             return $candidates;
         }
 
+        $session = Carbon::parse($signalDate);
         $bars = DB::table('ohlcv_bars')
             ->whereIn('stock_id', $candidates->map(fn (object $candidate): int => (int) $candidate->stock->id)->all())
-            ->whereDate('bar_date', '>=', Carbon::parse($signalDate)->subDays(self::HISTORY_DAYS)->toDateString())
+            ->where('bar_date', '>=', $session->copy()->subDays(self::HISTORY_DAYS)->toDateString())
+            ->where('bar_date', '<', ($includeOutcomes ? now('Asia/Kolkata') : $session)->addDay()->toDateString())
+            ->where('close', '>', 0)
             ->orderBy('bar_date')
             ->get(['stock_id', 'bar_date', 'high', 'low', 'close', 'volume'])
             ->groupBy('stock_id');
@@ -43,12 +46,11 @@ class TradeCandidateAnalyzer
             $stockBars = ($bars->get($candidate->stock->id) ?? collect())
                 ->map(fn (object $bar): array => [
                     'date' => substr((string) $bar->bar_date, 0, 10),
-                    'high' => (float) $bar->high,
-                    'low' => (float) $bar->low,
+                    'high' => max((float) $bar->high, (float) $bar->close),
+                    'low' => $bar->low > 0 ? min((float) $bar->low, (float) $bar->close) : (float) $bar->close,
                     'close' => (float) $bar->close,
                     'volume' => (float) $bar->volume,
                 ])
-                ->filter(fn (array $bar): bool => $bar['close'] > 0)
                 ->values();
 
             return $this->plan($candidate, $stockBars->where('date', '<=', $signalDate)->values(), $stockBars->where('date', '>', $signalDate)->values());
@@ -87,6 +89,7 @@ class TradeCandidateAnalyzer
         $roomToHighR = $priorHigh !== null && $priorHigh > $entry * 1.005 ? ($priorHigh - $entry) / $risk : null;
 
         $candidate->entry_price = round($entry, 2);
+        $candidate->has_signal_close = $onSignalDay;
         $candidate->stop_loss = round($stop, 2);
         $candidate->stop_method = $stopMethod;
         $candidate->risk_pct = round($riskPct, 2);
@@ -174,8 +177,8 @@ class TradeCandidateAnalyzer
             if ($candidate->extension_pct > 20) {
                 $add(-15, sprintf('Extended %.0f%% above the 20-day average: chase risk', $candidate->extension_pct));
                 $flags[] = 'Extended';
-            } elseif ($candidate->extension_pct <= 8) {
-                $add(10, sprintf('Close to its base (%.0f%% above the 20-day average)', $candidate->extension_pct));
+            } elseif (abs($candidate->extension_pct) <= 8) {
+                $add(10, sprintf('Close to its base (%+.1f%% from the 20-day average)', $candidate->extension_pct));
             }
         }
 

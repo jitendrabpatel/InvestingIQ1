@@ -26,7 +26,8 @@
     @endphp
 
     <!-- Header Banner -->
-    <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-amber-50/80 via-white to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div class="phone-plain glass-panel p-6 rounded-3xl bg-gradient-to-r from-amber-50/80 via-white to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div data-phone-fold="About volume spurts" class="contents">
         <div>
             <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
                 <span>⚡</span> Full Market-Wide Discovery Engine
@@ -36,11 +37,17 @@
                 Breaks the 25-stock limitation of NSE's default web widget. Evaluates rolling 5-day (1W) and 10-day (2W) average volumes across listed securities to detect volume surges.
             </p>
         </div>
+    </div>
 
+        <x-ui.filter-drawer id="volume-gainer-filters" label="Confidence & search filters" title="NSE Volume Gainers"
+            :context="date('d M Y', strtotime($selectedDate)).' · '.$categories[$category].($sector ? ' · '.$sector : '')"
+        :searchable="true"
+            :metrics="['Gainers' => $totalGainers, 'Top 1W' => $topGainer?->week1_change ? number_format($topGainer->week1_change, 1).'×' : '—', 'Persistent' => $persistentCount]"
+            :defaults="['date' => $availableDates[0] ?? null, 'category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'search' => null, 'confidence' => 'ALL', 'min_multiplier' => 0, 'min_turnover' => 0, 'sort' => 'spurt_desc']">
         <div class="flex max-w-full min-w-0 flex-wrap items-center gap-3">
             <span class="text-xs uppercase font-bold tracking-wider text-slate-600 dark:text-slate-400">Date:</span>
             <form method="GET" action="{{ route('volume-gainers.index') }}" id="date-form" class="flex max-w-full min-w-0 flex-wrap items-center gap-2">
-                <select name="date" onchange="document.getElementById('date-form').submit()" 
+                <select name="date" aria-label="Trading date" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($availableDates as $d)
                         <option value="{{ $d }}" {{ $d === $selectedDate ? 'selected' : '' }}>
@@ -48,7 +55,7 @@
                         </option>
                     @endforeach
                 </select>
-                <select name="category" onchange="document.getElementById('date-form').submit()"
+                <select name="category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
                         aria-label="Filter by market category"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($categories as $key => $label)
@@ -74,24 +81,42 @@
                     <input type="number" min="0" step="0.01" name="market_cap_max" value="{{ $marketCapMax }}"
                            class="mt-1 block w-36 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white">
                 </label>
-                @foreach(['search', 'confidence', 'min_multiplier', 'min_turnover', 'sort'] as $preservedField)
+                @foreach(['search', 'sort'] as $preservedField)
                     @if(request($preservedField))
                         <input type="hidden" name="{{ $preservedField }}" value="{{ request($preservedField) }}">
                     @endif
                 @endforeach
+                <label class="md:hidden text-xs font-semibold">Signal confidence
+                    <select name="confidence" class="mt-1 rounded-xl border border-slate-300 bg-white px-3 dark:bg-slate-900">
+                        <option value="">All</option>
+                        @foreach(['★★★' => 'Persistent', '★★' => 'Repeating', '★' => 'Single session'] as $key => $label)
+                            <option value="{{ $key }}" @selected(request('confidence') == $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @foreach(['min_multiplier' => 'Minimum spurt (×)', 'min_turnover' => 'Minimum turnover (₹ lakh)'] as $key => $label)
+                    <label class="md:hidden text-xs font-semibold">{{ $label }}
+                        <input type="number" step="any" min="0" name="{{ $key }}" value="{{ request($key) }}" class="mt-1 rounded-xl border border-slate-300 px-3">
+                    </label>
+                @endforeach
                 <button type="submit" class="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">
-                    Apply facets
+                    Apply filters
                 </button>
             </form>
         </div>
+        </x-ui.filter-drawer>
     </div>
+    @if($errors->any())
+        <p role="alert" class="text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $errors->first() }}</p>
+    @endif
     @if($dateWasAdjusted)
         <div role="status" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
-            No volume-gainer data was available for the requested date. Showing the latest available trading date, {{ date('D, d M Y', strtotime($selectedDate)) }}.
+            No volume-gainer data was available for the requested date. Showing {{ date('D, d M Y', strtotime($selectedDate)) }}.
         </div>
     @endif
 
     <!-- Summary Metrics -->
+    <div data-phone-fold="Turnover, repeat signals & confidence chart" class="contents">
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <x-ui.kpi-card
             label="Total Volume Gainers"
@@ -158,15 +183,16 @@
             </div>
         </div>
     </x-ui.chart-container>
+    </div>
 
     <!-- Filters & Search Bar -->
-    <x-ui.filter-drawer id="volume-gainer-filters" label="Confidence & search filters" class="glass-panel rounded-2xl">
+    <div class="glass-panel rounded-2xl max-md:hidden">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4">
         <!-- Confidence Pills -->
         <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold text-slate-600 dark:text-slate-400 mr-1">Confidence:</span>
             <a href="{{ $volumeUrl(['confidence' => null, 'min_multiplier' => null]) }}"
-               class="px-3 py-1 rounded-lg text-xs font-semibold transition {{ !request('confidence') ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
+               class="px-3 py-1 rounded-lg text-xs font-semibold transition {{ !request('confidence') && !request('min_multiplier') ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                 All ({{ $totalGainers }})
             </a>
             <a href="{{ $volumeUrl(['confidence' => '★★★', 'min_multiplier' => null]) }}"
@@ -199,7 +225,7 @@
                     <input type="hidden" name="{{ $preservedField }}" value="{{ request($preservedField) }}">
                 @endif
             @endforeach
-            <input type="text" name="search" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
+            <input type="text" name="search" aria-label="Search stocks" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-amber-500 focus:outline-none shadow-sm">
             <button type="submit" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow-sm transition">
                 Search
@@ -211,7 +237,7 @@
             @endif
         </form>
     </div>
-    </x-ui.filter-drawer>
+    </div>
 
     <!-- Volume Gainers Data Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">

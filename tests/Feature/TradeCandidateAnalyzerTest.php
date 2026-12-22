@@ -84,6 +84,27 @@ class TradeCandidateAnalyzerTest extends TestCase
         $this->assertSame('C', $thin->grade);
     }
 
+    public function test_a_large_decline_earns_no_points_for_proximity_to_the_twenty_day_average(): void
+    {
+        DB::table('ohlcv_bars')->where('bar_date', $this->signalDate)
+            ->update(['open' => 100, 'close' => 100, 'high' => 101, 'low' => 99]);
+        $signals = app(ArchiveMarketDataService::class)->candidatesFor($this->signalDate);
+        $candidates = app(TradeCandidateAnalyzer::class)->analyse($signals->values(), $this->signalDate);
+        $acme = $candidates->firstWhere('stock.symbol', 'ACME');
+
+        $this->assertLessThan(-20, $acme->extension_pct);
+        $this->assertStringNotContainsString('Close to its base', implode(' ', array_column($acme->reasons, 'text')));
+    }
+
+    public function test_trend_summary_only_compares_stocks_with_fifty_observations(): void
+    {
+        $this->actingAs(User::factory()->subscribed('PRO')->create())
+            ->get(route('trading-engine.candidates', ['date' => $this->signalDate]))
+            ->assertOk()->assertViewHas('totalCandidates', 2)
+            ->assertViewHas('withTrendCount', 1)->assertViewHas('aboveTrendCount', 1)
+            ->assertSeeText('No prior high available');
+    }
+
     public function test_past_sessions_show_outcomes_and_filters_narrow_the_list(): void
     {
         // Trade plans are recommendations: the admin sees them in analytics mode (see ComplianceTest for users).

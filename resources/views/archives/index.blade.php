@@ -96,6 +96,7 @@
 
     <!-- Filters, page size and bulk download (admin only) -->
     <div class="glass-card space-y-4 rounded-2xl p-4">
+        <x-ui.filter-drawer id="archive-filters" :defaults="['status' => 'ALL', 'from' => null, 'to' => null, 'per_page' => 25]">
         <form method="GET" action="{{ route('archives.index') }}" class="flex flex-wrap items-end gap-3">
             <label class="space-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
                 <span class="block">From</span>
@@ -124,6 +125,7 @@
             <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500">Apply</button>
             <a href="{{ route('archives.index') }}" class="rounded-lg px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">Clear</a>
         </form>
+        </x-ui.filter-drawer>
 
         <form id="archives-bulk-form" method="GET" action="{{ route('archives.bulk-download') }}" class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
             <span class="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Bulk download (ZIP)</span>

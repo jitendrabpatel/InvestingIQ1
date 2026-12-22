@@ -50,15 +50,23 @@ class AppShellTest extends TestCase
             ->assertSee('Admin Panel');
     }
 
-    public function test_bottom_bar_has_four_entries_and_a_button_for_the_full_menu(): void
+    public function test_bottom_bar_groups_research_and_reserves_the_first_tab_for_admins(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->subscribed('PRO')->create();
 
         $html = $this->actingAs($user)->get(route('risk-calculator.index'))->assertOk()->getContent();
         $bar = str($html)->betweenFirst('id="app-bottom-nav"', '</nav>');
 
-        $this->assertSame(4, $bar->substrCount('<a'));
-        $this->assertTrue($bar->contains('data-drawer-open'));
+        $this->assertSame(3, $bar->substrCount('data-drawer-open'));
+        $this->assertFalse($bar->contains('Admin'));
+        $this->assertMatchesRegularExpression('/>MF<.*?>Stocks<.*?>Menu</s', (string) $bar);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $html = $this->actingAs($admin)->get(route('dashboard'))->assertOk()->getContent();
+        $bar = str($html)->betweenFirst('id="app-bottom-nav"', '</nav>');
+        $this->assertSame(4, $bar->substrCount('data-drawer-open'));
+        $this->assertMatchesRegularExpression('/>Admin<.*?>MF<.*?>Stocks<.*?>Menu</s', (string) $bar);
+        $this->assertMatchesRegularExpression('/aria-label="Stocks".*?aria-current="true".*?>Stocks</s', (string) $bar);
     }
 
     public function test_every_menu_entry_has_a_route_and_an_icon(): void

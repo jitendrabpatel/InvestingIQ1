@@ -5,21 +5,10 @@
 @section('content')
 <div class="space-y-6">
 
-    <!-- Navigation Subtabs -->
-    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-slate-800 pb-3 [&>*]:shrink-0">
-        <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>🎯</span> Breakouts
-        </a>
-        <a href="{{ route('trading-engine.avoid') }}" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-50 dark:bg-rose-600/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 flex items-center gap-2">
-            <span>⚠️</span> Risk Flags
-            <span class="px-2 py-0.5 text-xs rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200 font-bold">{{ $totalRejected }}</span>
-        </a>
-        <a href="{{ route('trading-engine.patterns') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>📈</span> Chart Patterns
-        </a>
-    </div>
+    @include('trading_engine._tabs', ['count' => $totalRejected])
 
     <!-- Diagnostic Banner -->
+    <div data-phone-fold="About risk flags" class="contents">
     <div class="glass-panel p-5 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-gradient-to-r from-rose-50/80 via-white to-white dark:from-rose-950/20 dark:to-slate-900 flex items-start space-x-4">
         <div class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex-shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -29,24 +18,28 @@
         <div>
             <h3 class="text-base font-bold text-slate-900 dark:text-white">Risk flags from the screening rules</h3>
             <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                Stocks from the signal lists that fail one of the screening rules: price stretched far above its averages, thin trading, a low reward-to-risk on the rule-based levels, or very high volatility. These are data filters describing the stock today, not sell calls or advice.
+                Stocks from the signal lists that fail one of the screening rules: price stretched far above its averages, thin trading, a low reward-to-risk on the rule-based levels, or very high volatility. These are data filters describing the stock on the date shown, not sell calls or advice.
             </p>
         </div>
+    </div>
     </div>
 
     <!-- Search & Filter Bar -->
     <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+    <x-ui.filter-drawer id="avoid-filters" label="Risk filters"
+        :context="$marketCategories[$marketCategory]" :searchable="true"
+        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'reason' => 'ALL']">
         <form method="GET" action="{{ route('trading-engine.avoid') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input type="text" name="search" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
+            <input type="text" name="search" aria-label="Search symbol or company" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-rose-500 focus:outline-none shadow-sm">
 
-            <select name="market_category" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
+            <select name="market_category" aria-label="Market category" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
                 @foreach($marketCategories as $key => $label)
                     <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>
             
-            <select name="reason" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
+            <select name="reason" aria-label="Rejection reason" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
                 <option value="ALL">All Rejection Reasons</option>
                 <option value="extended" {{ request('reason') == 'extended' ? 'selected' : '' }}>Extended / Climax</option>
                 <option value="volume" {{ request('reason') == 'volume' ? 'selected' : '' }}>Low Liquidity / Volume</option>
@@ -63,6 +56,7 @@
                 </a>
             @endif
         </form>
+    </x-ui.filter-drawer>
 
         <div class="text-xs text-slate-600 dark:text-slate-400">
             Total Rejections: <span class="font-bold text-rose-600 dark:text-rose-400">{{ $totalRejected }}</span>
@@ -75,9 +69,11 @@
                 <thead>
                     <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <th class="py-3.5 px-4">Symbol & Company</th>
-                        <th class="py-3.5 px-4 text-right">Tested Entry</th>
-                        <th class="py-3.5 px-4 text-right">Stop Loss</th>
-                        <th class="py-3.5 px-4 text-center">Score</th>
+                        <th class="py-3.5 px-4 text-center">Session</th>
+                        @if($showPlans)
+                            <th class="py-3.5 px-4 text-right">Tested entry</th>
+                            <th class="py-3.5 px-4 text-right">Stop loss</th>
+                        @endif
                         <th class="py-3.5 px-4">Diagnostic Rejection Reason</th>
                     </tr>
                 </thead>
@@ -95,29 +91,21 @@
                                 <x-index-membership-hint :indices="$r->stock->marketIndices" />
                             </td>
 
-                            <td class="py-3 px-4 text-right font-mono font-semibold text-slate-800 dark:text-slate-300">
-                                ₹{{ number_format($r->entry_price, 2) }}
-                            </td>
-
-                            <td class="py-3 px-4 text-right font-mono text-rose-600 dark:text-rose-400">
-                                ₹{{ number_format($r->stop_loss, 2) }}
-                            </td>
-
-                            <td class="py-3 px-4 text-center">
-                                <span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
-                                    {{ number_format($r->setup_score, 0) }}/100
-                                </span>
-                            </td>
+                            <td class="px-4 py-3 text-center text-xs text-slate-700 dark:text-slate-300">{{ $r->trade_date->format('d M Y') }}</td>
+                            @if($showPlans)
+                                <td class="px-4 py-3 text-right font-mono text-slate-800 dark:text-slate-300">₹{{ number_format($r->entry_price, 2) }}</td>
+                                <td class="px-4 py-3 text-right font-mono text-rose-700 dark:text-rose-400">₹{{ number_format($r->stop_loss, 2) }}</td>
+                            @endif
 
                             <td class="py-3 px-4">
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
-                                    🚫 {{ $r->reject_reason ?: 'Failed Risk/Reward threshold (< 2.0)' }}
+                                    🚫 {{ $r->rejection_reason ?: 'No reason recorded' }}
                                 </span>
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="5" class="py-12 text-center text-slate-500 dark:text-slate-400">
+                        <tr data-empty-state>
+                            <td colspan="{{ $showPlans ? 5 : 3 }}" class="py-12 text-center text-slate-500 dark:text-slate-400">
                                 No rejected stocks matching criteria.
                             </td>
                         </tr>

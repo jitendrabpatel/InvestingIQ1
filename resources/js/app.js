@@ -1,4 +1,13 @@
-import './navigation.js';
+import { preferences, showMenuSection } from './navigation.js';
+
+const rememberPreference = (key, value) => {
+    try {
+        preferences?.setItem(key, value);
+    } catch {
+        // Continue with this page's settings if the storage quota is exhausted.
+    }
+};
+
 const root = document.documentElement;
 const sidebarStorageKey = 'sidebar-collapsed';
 const modalReturnFocus = new WeakMap();
@@ -6,7 +15,7 @@ const modalReturnFocus = new WeakMap();
 window.toggleTheme = () => {
     const isDark = root.classList.toggle('dark');
     const theme = isDark ? 'dark' : 'light';
-    localStorage.setItem('theme', theme);
+    rememberPreference('theme', theme);
     if (window.displayPrefs) {
         window.displayPrefs.theme = theme;
         root.setAttribute('data-theme', theme);
@@ -35,12 +44,13 @@ const setSidebarCollapsed = (collapsed) => {
     root.classList.toggle('sidebar-collapsed', collapsed);
     sidebarToggle?.setAttribute('aria-expanded', String(!collapsed));
     sidebarToggle?.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-    localStorage.setItem(sidebarStorageKey, String(collapsed));
 };
 
-setSidebarCollapsed(localStorage.getItem(sidebarStorageKey) === 'true');
+setSidebarCollapsed(preferences?.getItem(sidebarStorageKey) === 'true');
 sidebarToggle?.addEventListener('click', () => {
-    setSidebarCollapsed(!root.classList.contains('sidebar-collapsed'));
+    const collapsed = !root.classList.contains('sidebar-collapsed');
+    setSidebarCollapsed(collapsed);
+    rememberPreference(sidebarStorageKey, String(collapsed));
 });
 
 const drawer = document.getElementById('mobile-nav-drawer');
@@ -54,7 +64,7 @@ const syncBodyScrollLock = () => {
     document.body.classList.toggle('overflow-hidden', modalOpen || mobileDrawerOpen || mobileFilterOpen);
 };
 
-const setDrawerOpen = (open) => {
+const setDrawerOpen = (open, section = 'Menu') => {
     if (!drawer || !drawerPanel) {
         return;
     }
@@ -64,6 +74,7 @@ const setDrawerOpen = (open) => {
     }
 
     if (open) {
+        showMenuSection(section);
         drawerReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     drawer.classList.toggle('hidden', !open);
@@ -71,12 +82,14 @@ const setDrawerOpen = (open) => {
     drawerPanel.classList.toggle('-translate-x-full', !open);
     syncBodyScrollLock();
     document.querySelectorAll('[data-drawer-open]').forEach((button) => {
-        button.setAttribute('aria-expanded', String(open));
+        button.setAttribute('aria-expanded', String(open && (button.dataset.drawerOpen || 'Menu') === section));
     });
 
     if (open) {
         drawerPanel.querySelector('[data-drawer-close]')?.focus();
-        drawerPanel.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'center' });
+        const scroll = drawerPanel.querySelector('[data-drawer-scroll]');
+        const current = scroll.querySelector('[aria-current="page"]');
+        scroll.scrollTop = current?.offsetParent && section === 'Menu' ? Math.max(0, current.offsetTop - scroll.clientHeight / 2) : 0;
     } else {
         drawerReturnFocus?.focus();
         drawerReturnFocus = null;
@@ -84,11 +97,18 @@ const setDrawerOpen = (open) => {
 };
 
 document.querySelectorAll('[data-drawer-open]').forEach((button) => {
-    button.addEventListener('click', () => setDrawerOpen(true));
+    button.addEventListener('click', () => setDrawerOpen(true, button.dataset.drawerOpen || 'Menu'));
 });
 
 document.querySelectorAll('[data-drawer-close]').forEach((button) => {
     button.addEventListener('click', () => setDrawerOpen(false));
+});
+
+window.matchMedia('(min-width: 64rem)').addEventListener('change', (event) => {
+    if (event.matches && drawer && !drawer.classList.contains('hidden')) {
+        setDrawerOpen(false);
+        sidebarToggle?.focus();
+    }
 });
 
 drawerPanel?.querySelectorAll('a').forEach((link) => {
@@ -330,6 +350,25 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
     const panel = filterDrawer.querySelector('[data-filter-panel]');
     const backdrop = filterDrawer.querySelector('[data-filter-backdrop]');
     const closeButton = filterDrawer.querySelector('[data-filter-close]');
+    const form = panel.querySelector('form');
+    const apply = panel.querySelector('[data-filter-apply]');
+    apply.addEventListener('click', () => form.requestSubmit());
+    let draft = [];
+    const restoreDraft = () => {
+        for (const [field, value, checked, disabled] of draft) {
+            field.value = value;
+            if (field.type === 'checkbox' || field.type === 'radio') field.checked = checked;
+            field.disabled = disabled;
+        }
+        form.querySelectorAll('#total-periods, #matrix-year, [name="period"]').forEach((field) => field.dispatchEvent(new Event('change')));
+        draft = [];
+    };
+    const fitKeyboard = () => {
+        const viewport = window.visualViewport;
+        if (!viewport) return;
+        panel.style.setProperty('--keyboard-height', viewport.height + 'px');
+        panel.style.bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px';
+    };
     const originalPanelParent = panel?.parentElement;
     const originalPanelNextSibling = panel?.nextSibling;
 
@@ -363,7 +402,14 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
         }
 
         if (open) {
+            draft = Array.from(form.querySelectorAll('input, select, textarea'), (field) => [field, field.value, field.checked, field.disabled]);
             moveDrawerToViewport();
+            window.visualViewport?.addEventListener('resize', fitKeyboard);
+            fitKeyboard();
+        } else if (draft.length) {
+            window.visualViewport?.removeEventListener('resize', fitKeyboard);
+            panel.style.removeProperty('bottom');
+            restoreDraft();
         }
 
         panel?.classList.toggle('hidden', !open);
@@ -372,19 +418,23 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
         if (open) {
             panel?.setAttribute('role', 'dialog');
             panel?.setAttribute('aria-modal', 'true');
-            closeButton?.focus();
+            closeButton?.focus({ preventScroll: true });
         } else {
             panel?.setAttribute('role', 'region');
             panel?.removeAttribute('aria-modal');
             restoreDrawerToSection();
             if (restoreFocus && isMobile && toggle?.isConnected) {
-                toggle.focus();
+                toggle.focus({ preventScroll: true });
             }
         }
         syncBodyScrollLock();
     };
 
-    toggle?.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+    toggle.addEventListener('click', () => setOpen(true));
+    if (panel.querySelector('[role="alert"]')) setOpen(true);
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, false);
+    });
     closeButton?.addEventListener('click', () => setOpen(false));
     backdrop?.addEventListener('click', () => setOpen(false));
     panel?.addEventListener('keydown', (event) => {
@@ -414,6 +464,12 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
         if (event.matches) {
             setOpen(false, false);
         }
+    });
+});
+
+document.querySelectorAll('[data-export-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
     });
 });
 
@@ -518,33 +574,36 @@ document.addEventListener('keydown', (event) => {
 
     const openModals = Array.from(document.querySelectorAll('[data-ui-modal]:not(.hidden)'));
     const activeModal = openModals.at(-1);
-    if (activeModal && event.key === 'Tab') {
-        const focusable = Array.from(activeModal.querySelectorAll('section a[href], section button:not([disabled]), section input:not([disabled]):not([type="hidden"]), section select:not([disabled]), section textarea:not([disabled]), section [tabindex]:not([tabindex="-1"])'))
+    const activeDrawer = drawer?.getAttribute('aria-hidden') === 'false' ? drawerPanel : null;
+    const matrixDialog = document.querySelector('#category-list-modal:not(.hidden), #stock-timeline-modal:not(.hidden)');
+    const focusRegion = activeModal?.querySelector('section') ?? activeModal ?? activeDrawer ?? matrixDialog;
+    if (focusRegion && event.key === 'Tab') {
+        const focusable = Array.from(focusRegion.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
             .filter((element) => element instanceof HTMLElement && element.getClientRects().length > 0);
         if (focusable.length === 0) {
             event.preventDefault();
-            activeModal.focus();
+            focusRegion.focus();
             return;
         }
 
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+        if (event.shiftKey && (document.activeElement === first || !focusRegion.contains(document.activeElement))) {
             event.preventDefault();
             last.focus();
-        } else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+        } else if (!event.shiftKey && (document.activeElement === last || !focusRegion.contains(document.activeElement))) {
             event.preventDefault();
             first.focus();
         }
     } else if (event.key === 'Escape') {
         if (activeModal) {
             closeModal(activeModal);
+        } else if (activeDrawer) {
+            setDrawerOpen(false);
         } else {
             const openFilter = Array.from(document.querySelectorAll('[data-filter-toggle][aria-expanded="true"]')).at(-1);
             if (openFilter) {
-                openFilter.closest('[data-filter-drawer]')?.querySelector('[data-filter-close]')?.click();
-            } else {
-                setDrawerOpen(false);
+                document.getElementById(openFilter.getAttribute('aria-controls'))?.querySelector('[data-filter-close]')?.click();
             }
         }
     }
@@ -798,12 +857,17 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
         Array.from(table.tBodies).forEach((body) => {
             Array.from(body.rows).forEach((row) => {
                 const identityCell = row.cells[0];
-                if (!identityCell || row.hasAttribute('data-empty-state')) {
+                if (!identityCell || identityCell.colSpan > 1 || row.hasAttribute('data-empty-state')) {
                     return;
                 }
 
                 const button = document.createElement('button');
-                const identity = identityCell.textContent.trim().split(/\s+/)[0];
+                const gapList = table.closest('[data-gap-list]');
+                const symbolCell = gapList ? row.cells[1] : identityCell;
+                for (const index of gapList ? [1, 6, 8] : [1, 2]) {
+                    row.cells[index]?.setAttribute('data-preview', '');
+                }
+                const identity = symbolCell.textContent.trim().split(/\s+/)[0];
                 button.type = 'button';
                 button.className = 'mobile-stock-row-toggle';
                 button.dataset.mobileRowToggle = '';

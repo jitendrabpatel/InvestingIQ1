@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DailySummary;
 use App\Models\DailyVolumeGainer;
 use App\Models\Stock;
 use App\Services\TradingCalendarService;
@@ -28,6 +27,11 @@ class VolumeGainersController extends Controller
             ->pluck('sector');
         $filters = $request->validate([
             'date' => ['sometimes', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'string', 'max:50'],
+            'min_multiplier' => ['nullable', 'numeric', 'min:0'],
+            'min_turnover' => ['nullable', 'numeric', 'min:0'],
+            'confidence' => ['nullable', 'in:ALL,★,★★,★★★'],
             'category' => ['sometimes', 'string', 'in:'.implode(',', array_keys(Stock::MARKET_CATEGORIES))],
             'sector' => ['sometimes', 'nullable', 'string', Rule::in($sectors->all())],
             'market_cap_min' => ['sometimes', 'nullable', 'numeric', 'min:0'],
@@ -47,7 +51,8 @@ class VolumeGainersController extends Controller
             ->distinct()
             ->orderByDesc('trade_date')
             ->pluck('trade_date')
-            ->map(fn ($date): string => date_create($date)->format('Y-m-d'))
+            ->map(fn ($date): string => substr((string) $date, 0, 10))
+            ->unique()
             ->filter(fn (string $date): bool => $date <= $latestTradingDay && $calendar->isTradingDay($date))
             ->values()
             ->all();
@@ -94,7 +99,8 @@ class VolumeGainersController extends Controller
             $forTradeDate(DailyVolumeGainer::with('stock.marketIndices'))
         );
 
-        if ($search = trim($request->get('search', ''))) {
+        $search = $filters['search'] ?? '';
+        if ($search !== '') {
             $query->whereHas('stock', function (Builder $query) use ($search): void {
                 $query->where('symbol', 'LIKE', "%{$search}%")
                     ->orWhere('company_name', 'LIKE', "%{$search}%");
@@ -125,26 +131,19 @@ class VolumeGainersController extends Controller
             default => $query->orderBy('week1_change', 'desc'),
         };
 
-        $gainers = $query->paginate(40)->withQueryString();
+        $gainers = $query->orderBy('stock_id')->paginate(40)->withQueryString();
 
-        $totalGainers = $applyStockFilters(
-            $forTradeDate(DailyVolumeGainer::query())
-        )->count();
-        $persistentCount = $applyStockFilters(
-            $forTradeDate(DailyVolumeGainer::query())
-        )->where('confidence', '★★★')->count();
-        $repeatingCount = $applyStockFilters(
-            $forTradeDate(DailyVolumeGainer::query())
-        )->where('confidence', '★★')->count();
+        $stats = $applyStockFilters($forTradeDate(DailyVolumeGainer::query()))->toBase()
+            ->selectRaw('COUNT(*) AS total, SUM(turnover_lakhs) AS turnover')
+            ->selectRaw('COUNT(CASE WHEN confidence = ? THEN 1 END) AS persistent', ['★★★'])
+            ->selectRaw('COUNT(CASE WHEN confidence = ? THEN 1 END) AS repeating', ['★★'])->first();
+        $totalGainers = (int) $stats->total;
+        $persistentCount = (int) $stats->persistent;
+        $repeatingCount = (int) $stats->repeating;
+        $totalTurnoverLakhs = (float) $stats->turnover;
         $topGainer = $applyStockFilters(
             $forTradeDate(DailyVolumeGainer::with('stock.marketIndices'))
         )->orderByDesc('week1_change')->first();
-        $totalTurnoverLakhs = $applyStockFilters(
-            $forTradeDate(DailyVolumeGainer::query())
-        )->sum('turnover_lakhs');
-        $summaryVg = $category === 'ALL'
-            ? $forTradeDate(DailySummary::query())->where('category', 'VG')->first()
-            : null;
         $categories = Stock::MARKET_CATEGORIES;
 
         return view('volume_gainers.index', compact(
@@ -162,8 +161,7 @@ class VolumeGainersController extends Controller
             'persistentCount',
             'repeatingCount',
             'topGainer',
-            'totalTurnoverLakhs',
-            'summaryVg'
+            'totalTurnoverLakhs'
         ));
     }
 }

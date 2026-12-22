@@ -42,7 +42,20 @@ class TrackedStocks
      */
     public function held(User $user): Collection
     {
-        $holdings = PortfolioTransaction::query()
+        $holdings = $this->heldIds($user);
+        $stocks = Stock::query()->whereIn('id', $holdings)->get()->keyBy('id');
+
+        return $holdings->map(fn (int $id): ?Stock => $stocks->get($id))->filter()->values();
+    }
+
+    /**
+     * @param  list<int>|null  $stockIds
+     * @return Collection<int, int>
+     */
+    public function heldIds(User $user, ?array $stockIds = null): Collection
+    {
+        return PortfolioTransaction::query()
+            ->when($stockIds !== null, fn ($query) => $query->whereIn('stock_id', $stockIds))
             ->whereIn('portfolio_id', $user->portfolios()->select('portfolios.id'))
             ->where('asset_type', 'EQUITY')
             ->whereNotNull('stock_id')
@@ -52,10 +65,6 @@ class TrackedStocks
             ->orderByDesc('invested')
             ->orderBy('stock_id')
             ->pluck('stock_id');
-
-        $stocks = Stock::query()->whereIn('id', $holdings)->get()->keyBy('id');
-
-        return $holdings->map(fn (int $id): ?Stock => $stocks->get($id))->filter()->values();
     }
 
     /**

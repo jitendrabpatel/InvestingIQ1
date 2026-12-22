@@ -40,6 +40,7 @@
         @endif
     </form>
 
+    <x-ui.filter-drawer id="support-filters" :defaults="['status' => 'active', 'category' => null, 'search' => null]">
     <form method="GET" action="{{ route('admin.support.index') }}" class="flex flex-wrap items-end gap-3">
         <label class="space-y-1 text-xs">
             <span class="block font-bold text-slate-600 dark:text-slate-300">Status</span>
@@ -66,6 +67,7 @@
         </label>
         <button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">Filter</button>
     </form>
+    </x-ui.filter-drawer>
 
     @if($tickets->isEmpty())
         <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">No requests match.</div>

@@ -23,19 +23,7 @@
 @section('content')
 <div class="space-y-6">
 
-    <!-- Navigation Subtabs -->
-    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-slate-800 pb-3 [&>*]:shrink-0">
-        <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-bold bg-violet-50 dark:bg-violet-600/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30 flex items-center gap-2">
-            <span>🎯</span> {{ $showPlans && ! $isEducation ? 'Trade Candidates' : 'Breakout Screener' }}
-            <span class="px-2 py-0.5 text-xs rounded-full bg-violet-100 dark:bg-violet-500/20 text-violet-800 dark:text-violet-200 font-bold">{{ $totalCandidates }}</span>
-        </a>
-        <a href="{{ route('trading-engine.avoid') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>⚠️</span> Risk Flags
-        </a>
-        <a href="{{ route('trading-engine.patterns') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>📈</span> Chart Patterns
-        </a>
-    </div>
+    @include('trading_engine._tabs', ['count' => $totalCandidates])
 
     {{-- What this page may show under SEBI rules in the current mode --}}
     @if($isInternalView)
@@ -53,6 +41,7 @@
     @endif
 
     <!-- Summary -->
+    <div data-phone-fold="Signal summary & outcomes" class="contents">
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card p-4 rounded-2xl">
             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Signals from</span>
@@ -73,7 +62,7 @@
                 <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">A = score 75+, B = 60–74</div>
             @else
                 <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Above the 50-day average</span>
-                <div class="mt-2 text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ $aboveTrendCount }} <span class="text-sm text-slate-500">of {{ $totalCandidates }}</span></div>
+                <div class="mt-2 text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{{ $aboveTrendCount }} <span class="text-sm text-slate-500">of {{ $withTrendCount }}</span></div>
                 <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Stocks with 50+ days of prices</div>
             @endif
         </div>
@@ -118,8 +107,12 @@
             @endif
         </div>
     </div>
+    </div>
 
     <!-- Filters -->
+    <x-ui.filter-drawer id="candidates-filters" label="Screen stocks"
+        :context="$marketCategories[$marketCategory]" :searchable="true"
+        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'date' => $signalDates[0] ?? null, 'setup_type' => 'ALL', 'grade' => 'ALL', 'max_risk' => null, 'min_turnover' => null, 'sort' => $showPlans ? 'score' : 'priority', 'hide_extended' => false]">
     <form method="GET" action="{{ route('trading-engine.candidates') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-2">
         <label class="space-y-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
             <span class="block">Signals from</span>
@@ -203,12 +196,13 @@
         @endif
         <span class="ml-auto pb-1.5 text-xs text-slate-600 dark:text-slate-400">Showing <strong class="text-slate-900 dark:text-white">{{ $candidates->total() }}</strong> of {{ $totalCandidates }}</span>
     </form>
+    </x-ui.filter-drawer>
 
     <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
         @if($showPlans)
-            Plans are worked out by fixed rules from end-of-day prices. Entry is the signal day’s close. The stop sits below the 10-day swing low or 2 × ATR, whichever is closer, but never within one ATR of entry; targets are 1R, 2R and 3R of that risk. Open a row’s “Why” for every point of its score. Check live prices before acting.
+            Entry uses the signal day’s close or the archived price when a close is unavailable. Targets are 1R, 2R and 3R of the risk shown. Open “Why” for the score breakdown. Check live prices before acting.
         @else
-            All figures are factual, from end-of-day prices: the signal day’s close, its average daily range (ATR), the 20- and 50-day averages, volume against its averages and average daily turnover. Use the risk calculator with your own stop to size any position you decide on.
+            Prices use the signal day’s close when available. Trend, average true range (ATR), volume and turnover use recorded daily bars.
         @endif
     </p>
 
@@ -279,12 +273,17 @@
 
                         <td class="py-3 px-4 text-right font-mono text-xs">
                             <div class="text-sm font-bold text-slate-900 dark:text-white">{{ number_format($c->entry_price, 2) }}</div>
+                            @if(! $c->has_signal_close)
+                                <div class="font-sans text-xs text-amber-700 dark:text-amber-300">Archive price · close unavailable</div>
+                            @endif
                             @if($showPlans)
                                 <div class="font-bold text-rose-600 dark:text-rose-400" title="{{ $c->stop_method }}">Stop {{ number_format($c->stop_loss, 2) }} <span class="font-normal">({{ number_format($c->risk_pct, 1) }}%)</span></div>
                                 <div class="font-sans text-[10px] text-slate-500 dark:text-slate-400">{{ $c->stop_method }}</div>
                                 <div class="mt-0.5 text-emerald-700 dark:text-emerald-300">1R {{ number_format($c->target_1r, 2) }} · 2R {{ number_format($c->target_2r, 2) }}</div>
                             @else
-                                <div class="font-sans text-[10px] text-slate-500 dark:text-slate-400">close on the signal day</div>
+                                @if($c->has_signal_close)
+                                    <div class="font-sans text-xs text-slate-500 dark:text-slate-400">Signal day close</div>
+                                @endif
                                 @if($c->atr !== null)
                                     <div class="mt-0.5 text-slate-600 dark:text-slate-300">ATR {{ number_format($c->atr, 2) }} ({{ number_format($c->atr / $c->entry_price * 100, 1) }}%)</div>
                                 @endif
@@ -307,14 +306,14 @@
                                 <span class="block text-slate-500">Too little history for trend</span>
                             @endif
                             <span class="block font-semibold">
-                                @if($c->prior_high !== null && $c->prior_high > $c->entry_price * 1.005)
+                                @if($c->prior_high !== null)
                                     @if($showPlans && $c->rr_ratio !== null)
                                         {{ number_format($c->rr_ratio, 1) }}R to the prior high (₹{{ number_format($c->prior_high, 2) }})
                                     @else
                                         Prior high ₹{{ number_format($c->prior_high, 2) }} ({{ sprintf('%+.1f', ($c->prior_high / $c->entry_price - 1) * 100) }}%)
                                     @endif
                                 @else
-                                    At its highest price in the stored history
+                                    No prior high available
                                 @endif
                             </span>
                         </td>

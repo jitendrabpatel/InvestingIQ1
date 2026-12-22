@@ -44,6 +44,30 @@ class SiteSearchTest extends TestCase
             ->assertSeeText('Capital Goods');
     }
 
+    public function test_stock_search_shows_only_the_members_own_watchlists_and_current_holdings(): void
+    {
+        $user = User::factory()->subscribed('PRO')->create();
+        $user->watchlists()->create(['name' => 'Local picks'])->stocks()->attach($this->stockId);
+        User::factory()->create()->watchlists()->create(['name' => 'Other private list'])->stocks()->attach($this->stockId);
+        $portfolio = $user->portfolios()->create(['name' => 'Main', 'portfolio_type' => 'EQUITY']);
+        $trade = [
+            'stock_id' => $this->stockId, 'asset_type' => 'EQUITY', 'instrument_key' => 'STOCK:'.$this->stockId,
+            'instrument_name' => 'Tempsens', 'symbol' => 'TEMPSENS', 'transaction_date' => '2026-11-02',
+            'quantity' => 1, 'unit_price' => 100, 'amount' => 100,
+        ];
+
+        $portfolio->transactions()->create(['transaction_type' => 'BUY', ...$trade]);
+        $this->actingAs($user)->get(route('search', ['q' => 'TEMPSENS']))->assertOk()
+            ->assertSeeText('In your portfolio')->assertSeeText('Local picks')->assertDontSeeText('Other private list');
+
+        $portfolio->transactions()->create(['transaction_type' => 'SELL', ...$trade]);
+        $this->get(route('search', ['q' => 'TEMPSENS']))->assertOk()
+            ->assertDontSeeText('In your portfolio')->assertSeeText('Local picks');
+
+        $this->getJson(route('api.instrument-suggestions', ['term' => 'pullbacks']))->assertOk()
+            ->assertJsonFragment(['type' => 'page', 'label' => '52W Pullbacks', 'url' => route('trading-engine.pullbacks')]);
+    }
+
     public function test_guests_are_asked_to_sign_in_for_member_features(): void
     {
         $this->get(route('search', ['q' => 'TEMPSENS']))

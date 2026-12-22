@@ -5,34 +5,25 @@
 @section('content')
 <div class="space-y-6">
 
-    <!-- Navigation Subtabs -->
-    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-200 dark:border-slate-800 pb-3 [&>*]:shrink-0">
-        <a href="{{ route('trading-engine.candidates') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>🎯</span> Breakouts
-        </a>
-        <a href="{{ route('trading-engine.avoid') }}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition flex items-center gap-2">
-            <span>⚠️</span> Risk Flags
-        </a>
-        <a href="{{ route('trading-engine.patterns') }}" class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-50 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 flex items-center gap-2">
-            <span>📈</span> Chart Patterns
-            <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 font-bold">{{ $totalPatterns }}</span>
-        </a>
-    </div>
+    @include('trading_engine._tabs', ['count' => $totalPatterns])
 
     <!-- Filter Bar -->
     <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+    <x-ui.filter-drawer id="patterns-filters" label="Pattern filters"
+        :context="$marketCategories[$marketCategory]" :searchable="true"
+        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'pattern' => 'ALL', 'confidence' => null]">
         <form method="GET" action="{{ route('trading-engine.patterns') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input type="text" name="search" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol..."
+            <input type="text" name="search" aria-label="Search symbol" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol..."
                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
 
-            <select name="market_category" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
+            <select name="market_category" aria-label="Market category" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
                 @foreach($marketCategories as $key => $label)
                     <option value="{{ $key }}" {{ $marketCategory === $key ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>
             
-            <select name="pattern" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none max-w-xs shadow-sm">
-                <option value="ALL">All 23 Technical Patterns</option>
+            <select name="pattern" aria-label="Chart pattern" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none max-w-xs shadow-sm">
+                <option value="ALL">All technical patterns</option>
                 @foreach($availablePatterns as $pat)
                     <option value="{{ $pat }}" {{ request('pattern') == $pat ? 'selected' : '' }}>
                         {{ ucwords(str_replace('_', ' ', strtolower($pat))) }}
@@ -40,12 +31,11 @@
                 @endforeach
             </select>
 
-            <select name="confidence" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none shadow-sm">
-                <option value="ALL">All Confidence Levels</option>
-                <option value="HIGH" {{ request('confidence') == 'HIGH' ? 'selected' : '' }}>High Confidence</option>
-                <option value="MEDIUM" {{ request('confidence') == 'MEDIUM' ? 'selected' : '' }}>Medium Confidence</option>
-                <option value="LOW" {{ request('confidence') == 'LOW' ? 'selected' : '' }}>Low Confidence</option>
-            </select>
+            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Minimum confidence
+                <input type="number" name="confidence" value="{{ request('confidence') }}" min="0" max="100" step="0.01" placeholder="Any"
+                       class="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+            </label>
 
             <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-sm transition">
                 Filter
@@ -56,6 +46,7 @@
                 </a>
             @endif
         </form>
+    </x-ui.filter-drawer>
 
         <div class="text-xs text-slate-600 dark:text-slate-400">
             Total Matches: <span class="font-bold text-slate-900 dark:text-white">{{ $patterns->total() }}</span>
@@ -90,29 +81,19 @@
                             </td>
 
                             <td class="py-3 px-4 text-center">
-                                @if(strtoupper($p->confidence) === 'HIGH')
-                                    <span class="px-2 py-0.5 rounded text-xs font-extrabold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">HIGH</span>
-                                @elseif(strtoupper($p->confidence) === 'MEDIUM')
-                                    <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">MEDIUM</span>
-                                @else
-                                    <span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">LOW</span>
-                                @endif
+                                {{ number_format($p->confidence, 2) }}
                             </td>
 
                             <td class="py-3 px-4 text-center font-mono text-xs text-slate-600 dark:text-slate-400">
-                                {{ date('d M Y', strtotime($p->match_date)) }}
+                                {{ $p->trade_date->format('d M Y') }}
                             </td>
 
-                            <td class="py-3 px-4 text-xs font-mono text-slate-700 dark:text-slate-300 max-w-md truncate">
-                                @if(is_array($p->details))
-                                    {{ json_encode($p->details) }}
-                                @else
-                                    {{ $p->details ?: 'Technical breakout confirmed' }}
-                                @endif
+                            <td class="max-w-md whitespace-normal break-words px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
+                                {{ $p->evidence ?: ($p->details ? json_encode($p->details) : 'No details recorded') }}
                             </td>
                         </tr>
                     @empty
-                        <tr>
+                        <tr data-empty-state>
                             <td colspan="5" class="py-12 text-center text-slate-500 dark:text-slate-400">
                                 No technical pattern matches found.
                             </td>

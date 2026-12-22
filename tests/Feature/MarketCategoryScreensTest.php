@@ -283,4 +283,26 @@ class MarketCategoryScreensTest extends TestCase
             ->assertDontSee('MAINBOARD')
             ->assertViewHas('allEmergences', fn (array $emergences): bool => count($emergences) === 1);
     }
+
+    public function test_matrix_and_re_emergence_use_volume_multiples_and_keep_smaller_gap_counts_on_longer_tabs(): void
+    {
+        $stock = Stock::create(['symbol' => 'REPEAT', 'series' => 'EQ']);
+        $other = Stock::create(['symbol' => 'CALENDAR', 'series' => 'EQ']);
+        foreach (['2026-11-02', '2026-11-10'] as $date) {
+            DailyVolumeGainer::create(['stock_id' => $stock->id, 'trade_date' => $date, 'week1_change' => 5.25, 'week2_change' => 3]);
+        }
+        foreach (['2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-09'] as $date) {
+            Daily52wHigh::create(['stock_id' => $other->id, 'trade_date' => $date]);
+        }
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->get(route('date-matrix.index', ['tab' => 'vg']))->assertOk()
+            ->assertViewHas('matrixData', fn (array $matrix): bool => $matrix['2026-11-10'][0]['category'] === 'high_surge')
+            ->assertSee('5.25x');
+        $this->get(route('re-emergence.index', ['source' => 'VG', 'date' => '2026-11-10']))
+            ->assertOk()->assertSee('5.25x Volume Surge')
+            ->assertViewHas('allEmergences', fn (array $rows): bool => $rows[0]['gap_sessions'] === 5);
+        $this->get(route('re-emergence.index', ['source' => 'VG', 'tab' => 10]))
+            ->assertOk()->assertViewHas('allEmergences', [])->assertViewHas('tabCounts', [5 => 1, 10 => 0, 15 => 0]);
+    }
 }
