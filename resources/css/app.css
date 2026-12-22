@@ -642,8 +642,33 @@ html { scrollbar-gutter: stable; }
 #app-main form label { max-width: 100%; }
 #app-main form label :is(input, select) { max-width: 100%; }
 
-/* Research controls are inline on larger displays. */
+.filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem; }
+.filter-toolbar :is(.phone-search, .phone-metrics) { grid-column: 1 / -1; }
+.phone-search { align-items: center; padding-inline: .25rem; background: white; border: 1px solid #cbd5e1; border-radius: .7rem; }
+.dark .phone-search { background: #0f172a; border-color: #334155; }
+.phone-search input[type=search] { width: 100%; min-width: 0; padding: 0 .5rem; }
+.phone-search button { order: -1; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
+.research-details > summary { cursor: pointer; padding: .85rem 1rem; font-size: .875rem; font-weight: 600; }
+.research-details[open] > summary { margin-bottom: .5rem; }
+
 @media (min-width: 48rem) {
+    [data-research-fold][data-phone-closed] { display: none; }
+    .research-disclosure { display: inline-flex; align-items: center; gap: .75rem; min-height: 36px; padding: .4rem .75rem; border: 1px solid #94a3b855; border-radius: .75rem; font-size: .8rem; font-weight: 600; color: #4338ca; }
+    .research-disclosure::after { content: '+'; font-size: 1rem; }
+    .research-disclosure[aria-expanded=true]::after { content: '−'; }
+    .research-disclosure:hover, .research-disclosure[aria-expanded=true] { background: #6366f117; }
+    .dark .research-disclosure { color: #c7d2fe; }
+    [data-filter-drawer] { min-width: 0; max-width: 100%; }
+    .filter-toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+    .glass-panel > .filter-toolbar { padding: .625rem 1rem; }
+    .filter-toolbar .phone-search { order: 1; margin-left: auto; width: min(100%, 18rem); font-size: .875rem; }
+    .filter-toolbar .phone-search button { height: 38px; }
+    [data-filter-toggle] { min-height: 40px; padding-inline: .875rem; background: #eef2ff; }
+    [data-filter-toggle] span::after { content: '+'; font-size: 1rem; }
+    [data-filter-toggle][aria-expanded=true] span::after { content: '−'; }
+    .dark [data-filter-toggle] { background: #312e81; }
+    [data-filter-panel] { margin-top: .5rem; }
+    .glass-panel > [data-filter-panel] { margin-top: 0; border-top: 1px solid rgb(148 163 184 / .25); }
     .phone-sheet-fields { display: contents; }
     [data-phone-fold] { display: block; }
     .phone-plain > [data-phone-fold] { display: contents; }
@@ -689,7 +714,6 @@ html { scrollbar-gutter: stable; }
     .phone-disclosure::after { content: '+'; font-size: 1.15rem; }
     .phone-disclosure[aria-expanded=true]::after { content: '−'; }
     .dark .phone-disclosure { color: #c7d2fe; }
-    .phone-toolbar { display: grid; gap: .5rem; }
     .phone-metrics { display: flex; gap: .32rem; }
     .phone-metrics > div, .phone-search { background: white; border: 1px solid #e2e8f0; border-radius: .7rem; }
     .dark :is(.phone-metrics > div, .phone-search) { background: #0f172a; border-color: #334155; }
@@ -700,9 +724,7 @@ html { scrollbar-gutter: stable; }
     .dark #app-main:has(#dashboard-filter-drawer) .phone-metrics > div:nth-child(2) dd { color: #34d399; }
     .phone-metrics > div:last-child dd { color: #4f46e5; }
     .dark .phone-metrics > div:last-child dd { color: #a5b4fc; }
-    .phone-search { display: flex; align-items: center; padding-inline: .25rem; }
-    .phone-search input[type=search] { width: 100%; min-width: 0; height: 44px; padding: 0 .5rem; font-size: 1rem; }
-    .phone-search button { order: -1; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
+    .phone-search input[type=search] { height: 44px; font-size: 1rem; }
     [data-filter-panel]:not(.hidden) { display: flex; flex-direction: column; position: fixed; z-index: 70; inset: auto 0 0; max-height: 92vh; max-height: min(92dvh,var(--keyboard-height,92dvh)); background: white; border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -8px 30px #0f172a22; }
     .dark [data-filter-panel] { background: #0f172a; }
     .phone-sheet-head, .phone-sheet-actions { flex: none; display: flex; align-items: center; justify-content: space-between; padding: .4rem 1rem; gap: .75rem; }

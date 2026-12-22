@@ -3,10 +3,10 @@
 @section('title', 'Re-Emergence Breakouts (5+, 10+, 15+ Sessions) — InvestingIQ')
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-3">
 
     <!-- Header Banner -->
-    <div data-phone-fold="About re-emergence & actions" class="contents">
+    <div data-research-fold="Session statistics, methodology & export" class="space-y-3">
     <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-blue-50/80 via-white to-white dark:from-blue-950/40 dark:via-slate-900 dark:to-slate-900 border border-blue-200 dark:border-blue-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
             <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-400 text-xs font-bold uppercase tracking-wider mb-2">
@@ -29,6 +29,40 @@
                 Export List (.csv)
             </a>
             @endif
+        </div>
+    </div>
+    <!-- Summary Metrics Cards -->
+    <div class="max-md:hidden grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="glass-card p-4 rounded-2xl">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Re-Emergences</div>
+            <div class="mt-1 text-2xl font-black text-slate-900 dark:text-white flex items-baseline gap-2">
+                {{ count($allEmergences) }} <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{{ $minGap }}+ Sessions</span>
+            </div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Returns after a gap</div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">52W High Re-Entries</div>
+            <div class="mt-1 text-2xl font-black text-blue-600 dark:text-blue-400">
+                {{ $count52w }}
+            </div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">New 52WH after gap</div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Volume Spurt Revivals</div>
+            <div class="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400">
+                {{ $countVg }}
+            </div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Reappeared on the volume list</div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Maximum Gap Base</div>
+            <div class="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400">
+                {{ $maxGap }} <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Sessions</span>
+            </div>
+            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Longest gap between appearances</div>
         </div>
     </div>
     </div>
@@ -65,46 +99,11 @@
         </nav>
     </div>
 
-    <!-- Summary Metrics Cards -->
-    <div class="max-md:hidden grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="glass-card p-4 rounded-2xl">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Re-Emergences</div>
-            <div class="mt-1 text-2xl font-black text-slate-900 dark:text-white flex items-baseline gap-2">
-                {{ count($allEmergences) }} <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">{{ $minGap }}+ Sessions</span>
-            </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Returns after a gap</div>
-        </div>
-
-        <div class="glass-card p-4 rounded-2xl">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">52W High Re-Entries</div>
-            <div class="mt-1 text-2xl font-black text-blue-600 dark:text-blue-400">
-                {{ $count52w }}
-            </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">New 52WH after gap</div>
-        </div>
-
-        <div class="glass-card p-4 rounded-2xl">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Volume Spurt Revivals</div>
-            <div class="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400">
-                {{ $countVg }}
-            </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Reappeared on the volume list</div>
-        </div>
-
-        <div class="glass-card p-4 rounded-2xl">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Maximum Gap Base</div>
-            <div class="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400">
-                {{ $maxGap }} <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Sessions</span>
-            </div>
-            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">Longest gap between appearances</div>
-        </div>
-    </div>
-
     <!-- Filter Toolbar -->
     <div class="phone-plain glass-panel p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
         
         <!-- Filter Form -->
-        <x-ui.filter-drawer id="return-filters" title="Re-Emergence Scanner" label="Session & source"
+        <x-ui.filter-drawer id="return-filters" title="Re-Emergence Scanner" label="Session & source" :headline="true"
             :context="($activeDate === 'ALL' ? 'All dates' : ($activeDate ? date('d M Y', strtotime($activeDate)) : 'No session')).' · '.$marketCategories[$marketCategory]"
             :metrics="['Total' => count($allEmergences), 'Highs' => $count52w, 'Volume' => $countVg, 'Max gap' => $maxGap]"
             :defaults="['market_category' => 'MAIN_BOARD', 'date' => 'LATEST', 'source' => 'ALL', 'search' => null]"

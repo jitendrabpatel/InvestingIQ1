@@ -73,8 +73,8 @@
 @endphp
 
 @section('content')
-<div class="space-y-6">
-    <div data-phone-fold="About fund flows" class="contents">
+<div class="space-y-3">
+    <div data-research-fold="About fund flows" class="contents">
     <div class="glass-panel rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-white p-6 dark:border-indigo-500/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
@@ -117,7 +117,7 @@
             @endforeach
         </nav>
 
-        <x-ui.filter-drawer id="flow-filters" title="Fund Flow Tracker" label="Signal filters"
+        <x-ui.filter-drawer id="flow-filters" title="Fund Flow Tracker" label="Signal filters" :headline="true"
             :context="($month['label'] ?? $months->first()['label']).' · '.$views[$view]"
             :reset="route('mutual-funds.signals', ['view' => $view])"
             :defaults="['category' => 'ALL', 'amcs' => [], 'periods' => min(3, $maxPeriods), 'month' => $months->first()['date'], 'matrix_month' => $months->first()['date'], 'passive' => false, 'listings' => false, 'ipo_window' => 6, 'min_months' => 2, 'stock_search' => null]">

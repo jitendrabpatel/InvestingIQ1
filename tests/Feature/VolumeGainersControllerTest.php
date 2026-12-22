@@ -114,8 +114,14 @@ class VolumeGainersControllerTest extends TestCase
 
         $response->assertOk()
             ->assertSee('INDEXETF')
-            ->assertSee('id="volume-gainer-filters"', false)
-            ->assertSee('aria-label="Volume gainer stock results"', false)
+            ->assertSeeInOrder([
+                'aria-controls="volume-gainer-filters" aria-expanded="false"',
+                'id="volume-gainer-filters" data-filter-panel class="hidden"',
+                'aria-label="Volume gainer stock results"',
+                '<details class="research-details',
+                'Signal confidence mix',
+                '</details>',
+            ], false)
             ->assertSee('data-table-export="csv"', false)
             ->assertSee('data-table-export="excel"', false)
             ->assertSee('data-label="LTP (₹)"', false)

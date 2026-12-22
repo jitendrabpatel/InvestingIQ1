@@ -21,7 +21,7 @@
 @endphp
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-3">
 
     @include('trading_engine._tabs', ['count' => $totalCandidates])
 
@@ -41,7 +41,7 @@
     @endif
 
     <!-- Summary -->
-    <div data-phone-fold="Signal summary & outcomes" class="contents">
+    <div data-research-fold="Signal summary & outcomes" class="space-y-3">
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card p-4 rounded-2xl">
             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Signals from</span>
