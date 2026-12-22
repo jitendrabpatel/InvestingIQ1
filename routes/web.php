@@ -223,10 +223,10 @@ Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:
 // User guide: a static help page explaining every facility and the terms it uses (pp, streaks, etc.).
 Route::view('/help', 'help.index')->name('help.index');
 
-// Terms of use: shown at the start of every visit; each decision is logged.
+// The terms are public. Only signed-in users can record a decision.
 Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
-Route::post('/terms/accept', [TermsController::class, 'accept'])->middleware('throttle:30,1')->name('terms.accept');
-Route::post('/terms/decline', [TermsController::class, 'decline'])->middleware('throttle:30,1')->name('terms.decline');
+Route::post('/terms/accept', [TermsController::class, 'accept'])->middleware(['auth', 'throttle:30,1'])->name('terms.accept');
+Route::post('/terms/decline', [TermsController::class, 'decline'])->middleware(['auth', 'throttle:30,1'])->name('terms.decline');
 
 // Contact Us: complaints, data errors, suggestions and feedback, followed by reference number.
 // Registered (SEBI Research Analyst) mode: client KYC and acceptance of the client terms.

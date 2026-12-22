@@ -28,15 +28,12 @@
         <form method="POST" action="{{ route('terms.accept') }}" class="glass-card space-y-3 rounded-2xl p-5">
             @csrf
             <input type="hidden" name="return" value="{{ route('home') }}">
-            <label class="flex items-start gap-3 text-sm text-slate-800 dark:text-slate-200">
-                <input type="checkbox" name="agree" value="1" required class="mt-0.5 h-4 w-4 rounded accent-indigo-600">
-                <span>I have read and agree to these terms of use.</span>
-            </label>
+            <p class="text-sm text-slate-800 dark:text-slate-200">By selecting “I agree, continue”, I confirm I have read and agree to the terms of use.</p>
             @error('agree')<p class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
-            <button type="submit" class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500">I agree, continue</button>
+            <button type="submit" name="agree" value="1" class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500">I agree, continue</button>
         </form>
-    @else
-        <p class="text-sm text-emerald-700 dark:text-emerald-300">✓ You have accepted these terms for this visit.</p>
+    @elseif(auth()->user()?->terms_accepted_version === config('terms.version'))
+        <p class="text-sm text-emerald-700 dark:text-emerald-300">✓ You have accepted these terms for this version.</p>
     @endif
 </article>
 @endsection

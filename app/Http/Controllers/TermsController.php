@@ -8,14 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/**
- * Terms of use: the full text, and recording each visitor's acceptance or refusal. Acceptance lasts
- * for the current visit (session) and signed-in user; everyone is asked again on their next visit.
- */
 class TermsController extends Controller
 {
-    public const SESSION_KEY = 'terms_consent';
-
     public function show(): View
     {
         return view('terms', ['terms' => config('terms')]);
@@ -23,14 +17,10 @@ class TermsController extends Controller
 
     public function accept(Request $request): RedirectResponse
     {
-        $request->validate(['agree' => ['accepted']], ['agree.accepted' => 'Please tick the box to confirm you have read and agree to the terms.']);
+        $request->validate(['agree' => ['accepted']], ['agree.accepted' => 'Please confirm you have read and agree to the terms.']);
         $this->log($request, 'accepted');
 
-        if ($user = $request->user()) {
-            $user->forceFill(['terms_accepted_version' => (string) config('terms.version')])->save();
-        }
-
-        $request->session()->put(self::SESSION_KEY, self::marker($request->user()?->id));
+        $request->user()->forceFill(['terms_accepted_version' => (string) config('terms.version')])->save();
 
         return redirect()->to($this->safeReturnUrl($request));
     }
@@ -38,49 +28,25 @@ class TermsController extends Controller
     public function decline(Request $request): RedirectResponse
     {
         $this->log($request, 'declined');
-        $request->session()->forget(self::SESSION_KEY);
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-        if (Auth::check()) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-        }
-
-        return redirect()->route('home')->with('terms_declined', true);
+        return redirect()->route('home');
     }
 
-    /**
-     * Whether this visit still needs to accept the current terms. Admins are never asked, and a
-     * signed-in user who has already accepted the current version is not asked again on later visits.
-     * Guests, who have no account to remember, are asked once per visit until they accept.
-     */
     public static function needsConsent(Request $request): bool
     {
         $user = $request->user();
 
-        if ($user?->isAdmin()) {
-            return false;
-        }
-
-        if ($user && (string) $user->terms_accepted_version === (string) config('terms.version')) {
-            return false;
-        }
-
-        return $request->hasSession() && $request->session()->get(self::SESSION_KEY) !== self::marker($user?->id);
-    }
-
-    /**
-     * @return array{version: string, user_id: int|null}
-     */
-    private static function marker(?int $userId): array
-    {
-        return ['version' => (string) config('terms.version'), 'user_id' => $userId];
+        return $user !== null && ! $user->isAdmin()
+            && $user->terms_accepted_version !== (string) config('terms.version');
     }
 
     private function log(Request $request, string $decision): void
     {
         DB::table('consent_logs')->insert([
-            'user_id' => $request->user()?->id,
+            'user_id' => $request->user()->id,
             'terms_version' => (string) config('terms.version'),
             'decision' => $decision,
             'ip_address' => $request->ip(),

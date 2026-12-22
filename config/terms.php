@@ -5,7 +5,7 @@
 | Terms of use and disclaimers
 |--------------------------------------------------------------------------
 |
-| Shown as a pop-up at the start of every visit (each new session, and again after signing in) and
+| Shown to signed-in non-admins until they accept the current version, and
 | in full at /terms. Each decision is logged in consent_logs. Change 'version' whenever the text
 | changes materially, so everyone is asked again.
 |
