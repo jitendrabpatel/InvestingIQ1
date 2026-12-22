@@ -50,16 +50,6 @@
             <div class="flex h-14 items-center gap-2 sm:gap-3 md:h-16">
                 <button
                     type="button"
-                    class="hidden md:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden"
-                    aria-label="Open navigation menu"
-                    aria-controls="mobile-nav-drawer"
-                    aria-expanded="false"
-                    data-drawer-open
-                >
-                    <x-ui.icon name="menu" />
-                </button>
-                <button
-                    type="button"
                     class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:inline-flex"
                     aria-label="Collapse sidebar"
                     aria-expanded="true"
@@ -205,7 +195,7 @@
         </div>
     </header>
 
-    <aside id="app-sidebar" class="fixed bottom-0 left-0 top-16 z-30 hidden w-20 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white/95 transition-[width] dark:border-slate-800 dark:bg-slate-950/95 md:block lg:w-64">
+    <aside id="app-sidebar" class="fixed bottom-0 left-0 top-16 z-30 hidden w-64 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white/95 transition-[width] dark:border-slate-800 dark:bg-slate-950/95 lg:block">
         <div class="p-3">
             <x-ui.module-navigation />
         </div>
@@ -240,13 +230,13 @@
         </aside>
     </div>
 
-    <nav id="app-bottom-nav" class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95 md:hidden" aria-label="Quick navigation">
+    <nav id="app-bottom-nav" class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.35)] backdrop-blur-lg dark:border-slate-800 dark:bg-slate-950/95 lg:hidden" aria-label="Quick navigation">
         <x-ui.module-navigation variant="mobile" />
     </nav>
 
-    <button type="button" data-back-to-top aria-label="Back to top" class="fixed bottom-20 right-3 z-30 hidden h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg font-bold text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 md:bottom-5">↑</button>
+    <button type="button" data-back-to-top aria-label="Back to top" class="fixed bottom-5 right-3 z-30 hidden h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-lg font-bold text-slate-700 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">↑</button>
 
-    <div id="toast-container" class="pointer-events-none fixed bottom-20 right-5 z-50 flex flex-col space-y-2 md:bottom-5"></div>
+    <div id="toast-container" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col space-y-2"></div>
 
     <main id="app-main" tabindex="-1" class="scroll-mt-16 min-w-0 w-full flex-1 px-4 py-4 sm:px-6 md:py-6 lg:transition-[padding] lg:pl-[17.5rem]">
         <div class="mx-auto w-full max-w-7xl">
@@ -306,7 +296,7 @@
     </main>
 
     <!-- Footer -->
-    <footer id="app-footer" class="border-t border-slate-200 bg-white py-6 pl-0 text-center text-xs text-slate-600 transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 md:pl-20 lg:pl-64">
+    <footer id="app-footer" class="border-t border-slate-200 bg-white py-6 pl-0 text-center text-xs text-slate-600 transition-colors dark:border-slate-800/80 dark:bg-slate-950 dark:text-slate-500 lg:pl-64">
         <div class="mx-auto max-w-7xl space-y-3 px-4">
             <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <div class="flex items-center gap-2">

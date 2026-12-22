@@ -162,17 +162,8 @@ html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
     border-radius: 9999px;
 }
 
-/* The menu as a narrow icon rail: always on tablets, and on computers when collapsed. */
-@media (min-width: 48rem) and (width < 64rem) {
-    #app-main { padding-left: 6.5rem; }
-    #app-sidebar .app-sidebar-label,
-    #app-sidebar [data-menu-heading] { display: none; }
-    #app-sidebar [data-menu-items] { display: block !important; }
-    #app-sidebar .app-sidebar-link { justify-content: center; }
-    #app-sidebar [data-menu-group] + [data-menu-group] { border-top: 1px solid rgb(148 163 184 / 0.35); padding-top: 0.5rem; }
-}
-
-@media (min-width: 1024px) {
+/* Only collapse the desktop sidebar when the user requests it. */
+@media (min-width: 64rem) {
     html.sidebar-collapsed #app-sidebar { width: 5rem; }
     html.sidebar-collapsed #app-main { padding-left: 6.5rem; }
     html.sidebar-collapsed #app-footer { padding-left: 5rem; }
@@ -660,18 +651,25 @@ html { scrollbar-gutter: stable; }
     .glass-panel[data-filter-drawer] > [data-filter-panel] { padding: 1rem; }
 }
 @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 1023px) {
-    #app-sidebar, [data-section-tabs], header [data-drawer-open] { display: none; }
+    [data-section-tabs] { display: none; }
     #app-main { padding: .65rem max(.75rem, env(safe-area-inset-right)) .75rem max(.75rem, env(safe-area-inset-left)); }
-    #app-footer { padding-left: 0; }
-    #app-bottom-nav { display: block; padding-inline: max(.35rem,env(safe-area-inset-left)) max(.35rem,env(safe-area-inset-right)); }
-    .phone-tabs { display: flex; height: 58px; gap: .25rem; padding-block: 4px; }
+}
+
+/* Use the same breakpoint as the lg sidebar, including wide phone viewports. */
+@media (width < 64rem) {
+    html {
+        --navigation-height: max(58px, 3.5rem);
+        --navigation-clearance: calc(var(--navigation-height) + 10px + env(safe-area-inset-bottom));
+        scroll-padding-block: 4rem var(--navigation-clearance);
+    }
+    body { padding-bottom: var(--navigation-clearance); }
+    #app-bottom-nav { padding-inline: max(.35rem,env(safe-area-inset-left)) max(.35rem,env(safe-area-inset-right)); }
+    .phone-tabs { display: flex; height: var(--navigation-height); gap: .25rem; padding-block: 4px; }
     .phone-tabs button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; color: #475569; font-size: .72rem; font-weight: 600; border-radius: .75rem; }
     .dark .phone-tabs button { color: #cbd5e1; }
     .phone-tabs [aria-current] { color: #4338ca; background: #eef2ff; }
     .dark .phone-tabs [aria-current] { color: #c7d2fe; background: #312e81; }
-    body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-    html { scroll-padding-block: 4rem calc(64px + env(safe-area-inset-bottom)); }
-    [data-back-to-top] { bottom: calc(68px + env(safe-area-inset-bottom)); }
+    [data-back-to-top], #toast-container { bottom: var(--navigation-clearance); }
     #mobile-nav-drawer { padding-top: env(safe-area-inset-top); }
     [data-drawer-panel] { margin-inline: auto; width: min(100%, 34rem); height: auto; max-height: 88vh; max-height: 88dvh; position: absolute; inset: auto 0 0; border-radius: 1.25rem 1.25rem 0 0; }
     [data-drawer-scroll] :is(button, .app-sidebar-link, input) { min-height: 44px; }

@@ -9,31 +9,33 @@
 @endphp
 
 <div class="space-y-6">
-    <div class="glass-panel rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-white p-6 dark:border-indigo-500/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
-        <div class="mb-2 inline-flex items-center gap-2 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
-            <span aria-hidden="true">🛡️</span> Admin
-        </div>
-        <h1 class="font-heading text-2xl font-black tracking-tight text-slate-900 dark:text-white">Feature Access</h1>
-        <p class="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-            Choose which users can use each feature. Changes apply immediately and are remembered, so there is nothing to configure in code or
-            <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-800">.env</code>.
-            Admins always keep access to everything.
-        </p>
-        <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-            <li><strong>Live</strong> off puts a feature on hold for everyone except admins.</li>
-            <li><strong>Ticked</strong> category = that kind of user can use it.</li>
-            <li><span class="rounded bg-amber-200/70 px-1.5 py-0.5 font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">Amber</span> = differs from the built-in default.</li>
-        </ul>
-        @if($lastChange)
-            <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-                Last change: {{ $lastChange->updated_at->format('d M Y, H:i') }}@if($lastChange->updatedBy) by {{ $lastChange->updatedBy->name }}@endif
-            </p>
-        @endif
-    </div>
-
     <form method="POST" action="{{ route('admin.features.update') }}" class="space-y-6">
         @csrf
         @method('PUT')
+
+        <div class="glass-panel rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-white p-3 md:p-6 dark:border-indigo-500/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-slate-900">
+            <div class="mb-2 inline-flex items-center gap-2 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                <span aria-hidden="true">🛡️</span> Admin
+            </div>
+            <h1 class="font-heading text-2xl font-black tracking-tight text-slate-900 dark:text-white">Feature Access</h1>
+            <div data-phone-fold="How feature access works">
+                <p class="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
+                    Choose which users can use each feature. Changes apply immediately and are remembered, so there is nothing to configure in code or
+                    <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-800">.env</code>.
+                    Admins always keep access to everything.
+                </p>
+                <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                    <li><strong>Live</strong> off puts a feature on hold for everyone except admins.</li>
+                    <li><strong>Ticked</strong> category = that kind of user can use it.</li>
+                    <li><span class="rounded bg-amber-200/70 px-1.5 py-0.5 font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">Amber</span> = differs from the built-in default.</li>
+                </ul>
+            </div>
+            @if($lastChange)
+                <p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+                    Last change: {{ $lastChange->updated_at->format('d M Y, H:i') }}@if($lastChange->updatedBy) by {{ $lastChange->updatedBy->name }}@endif
+                </p>
+            @endif
+        </div>
 
         @foreach($groups as $group => $items)
             <section class="glass-panel rounded-2xl p-5" aria-label="{{ $group }}">
@@ -103,7 +105,7 @@
             </section>
         @endforeach
 
-        <div class="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur md:bottom-4 dark:border-slate-700 dark:bg-slate-900/95">
+        <div class="sticky bottom-[var(--navigation-clearance,1rem)] z-20 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-xl backdrop-blur md:p-4 dark:border-slate-700 dark:bg-slate-900/95">
             <p class="text-xs text-slate-600 dark:text-slate-400">Review your changes, then save. They take effect immediately for all users.</p>
             <button type="submit" data-loading-label="Saving…"
                     class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500">
