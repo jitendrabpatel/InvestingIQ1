@@ -121,7 +121,7 @@
             :context="($month['label'] ?? $months->first()['label']).' · '.$views[$view]"
             :reset="route('mutual-funds.signals', ['view' => $view])"
             :defaults="['category' => 'ALL', 'amcs' => [], 'periods' => min(3, $maxPeriods), 'month' => $months->first()['date'], 'matrix_month' => $months->first()['date'], 'passive' => false, 'listings' => false, 'ipo_window' => 6, 'min_months' => 2, 'stock_search' => null]">
-        <form method="GET" action="{{ route('mutual-funds.signals') }}" class="glass-card space-y-4 rounded-2xl p-5" aria-label="Signal filters">
+        <form method="GET" action="{{ route('mutual-funds.signals') }}" data-phone-fold="Signal filters" class="glass-card space-y-4 rounded-2xl p-5" aria-label="Signal filters">
             <input type="hidden" name="view" value="{{ $view }}">
             <input type="hidden" name="side" value="{{ $side }}">
             <p class="text-sm text-slate-600 dark:text-slate-300">{{ $explanations[$view] }}</p>

@@ -3,6 +3,7 @@
 @section('title', 'Trader Profile & Subscription - InvestingIQ')
 
 @section('content')
+@php($isAdmin = $user->isAdmin())
 <div class="space-y-6 max-w-5xl mx-auto">
 
     <!-- Page Header -->
@@ -17,10 +18,12 @@
         </div>
 
         <div class="flex items-center gap-3">
+            @unless($isAdmin)
             <a href="{{ route('pricing.index') }}"
                class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5">
                 <span>⚡</span> Upgrade / Change Plan
             </a>
+            @endunless
             <form method="POST" action="{{ route('logout') }}" class="inline">
                 @csrf
                 <button type="submit" class="px-3.5 py-2 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition">
@@ -69,22 +72,24 @@
                         <span>{{ $tierBadge['icon'] }}</span> {{ $tierBadge['name'] }}
                     </span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase {{ $user->hasActiveSubscription() ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20' }}">
-                        {{ $user->subscription_status }}
+                        {{ $isAdmin ? 'ACTIVE' : $user->subscription_status }}
                     </span>
                 </div>
-                <span class="text-xs text-slate-500 font-mono">{{ $user->billing_cycle }} BILLING</span>
+                <span class="text-xs text-slate-500 font-mono">{{ $isAdmin ? 'ADMIN ACCESS' : $user->billing_cycle.' BILLING' }}</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
                     <span class="text-[10px] uppercase font-bold text-slate-400">Plan Tier</span>
-                    <div class="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">{{ $user->subscription_tier }}</div>
+                    <div class="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">{{ $isAdmin ? 'ELITE' : $user->subscription_tier }}</div>
                 </div>
 
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
                     <span class="text-[10px] uppercase font-bold text-slate-400">Valid Until</span>
                     <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">
-                        @if($user->isTrialActive())
+                        @if($isAdmin)
+                            Lifetime
+                        @elseif($user->isTrialActive())
                             {{ $user->trial_ends_at ? $user->trial_ends_at->format('M d, Y') : 'Active' }}
                         @elseif($user->subscription_ends_at)
                             {{ $user->subscription_ends_at->format('M d, Y') }}
@@ -97,7 +102,9 @@
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
                     <span class="text-[10px] uppercase font-bold text-slate-400">Days Remaining</span>
                     <div class="text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                        @if($user->isTrialActive() && $user->trial_ends_at)
+                        @if($isAdmin)
+                            Unlimited
+                        @elseif($user->isTrialActive() && $user->trial_ends_at)
                             {{ (int)ceil(now()->diffInDays($user->trial_ends_at, false)) }} Days (Trial)
                         @elseif($user->subscription_ends_at)
                             {{ (int)ceil(now()->diffInDays($user->subscription_ends_at, false)) }} Days

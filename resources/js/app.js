@@ -856,6 +856,38 @@ document.querySelectorAll('[data-data-table] table').forEach((table) => {
 /**
  * Let phone users scan stock identities first, then reveal one stock's metrics on demand.
  */
+const fundsDialog = document.getElementById('watchlist-funds');
+if (fundsDialog) {
+    const content = fundsDialog.querySelector('[aria-live]');
+    document.querySelectorAll('[data-funds-url]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const controller = new AbortController();
+            fundsDialog.addEventListener('close', () => controller.abort(), { once: true });
+            content.textContent = 'Loading schemes…';
+            fundsDialog.showModal();
+            try {
+                const response = await fetch(button.dataset.fundsUrl, {
+                    signal: controller.signal,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    redirect: 'error',
+                });
+                if (!response.ok) {
+                    content.textContent = response.status === 409
+                        ? 'New holdings are available. Refresh the watchlist for the latest figures.'
+                        : 'Unable to load schemes. Refresh the watchlist and try again.';
+                    return;
+                }
+                content.innerHTML = await response.text();
+                fundsDialog.scrollTop = 0;
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    content.textContent = 'Could not load schemes. Check your connection and try again.';
+                }
+            }
+        });
+    });
+}
+
 if (document.documentElement.dataset.phoneTables !== 'scroll') {
     document.querySelectorAll('[data-data-table] .data-table-region[data-mobile-layout="expanded"] table').forEach((table) => {
         Array.from(table.tBodies).forEach((body) => {
@@ -868,7 +900,8 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
                 const button = document.createElement('button');
                 const gapList = table.closest('[data-gap-list]');
                 const symbolCell = gapList ? row.cells[1] : identityCell;
-                for (const index of gapList ? [1, 6, 8] : [1, 2]) {
+                const previews = table.closest('[data-watchlist]') ? [1, 2, 3] : [1, 2];
+                for (const index of gapList ? [1, 6, 8] : previews) {
                     row.cells[index]?.setAttribute('data-preview', '');
                 }
                 const identity = symbolCell.textContent.trim().split(/\s+/)[0];
@@ -912,7 +945,7 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
         const more = document.createElement('button');
         more.type = 'button';
         more.dataset.rowsMore = '';
-        more.className = 'mt-3 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 md:hidden';
+        more.className = 'mt-3 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:hidden';
         container.append(more);
         let limit = BATCH;
 
@@ -950,7 +983,7 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
  */
 (() => {
     const MIN_WIDTH = 56;
-    const wide = window.matchMedia('(min-width: 768px)');
+    const wide = window.matchMedia('(min-width: 1024px)');
     const tables = [];
 
     document.querySelectorAll('[data-data-table] table').forEach((table, index) => {

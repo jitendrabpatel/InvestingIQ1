@@ -159,6 +159,28 @@ class WatchlistController extends Controller
         return redirect()->route('watchlists.index')->with('success', $message);
     }
 
+    public function funds(Request $request, Watchlist $watchlist, Stock $stock, FeatureAccess $access): View
+    {
+        abort_unless($access->allows('mutual_funds', $request->user()), 403);
+        abort_unless($request->user()->watchlists()->whereKey($watchlist)->exists(), 404);
+        abort_unless($watchlist->stocks()->whereKey($stock)->exists(), 404);
+
+        $month = $request->validate(['month' => ['required', 'date_format:Y-m-d']])['month'];
+        abort_unless($month === DB::table('mutual_fund_flows')->max('holding_month'), 409);
+
+        $schemes = DB::table('mutual_fund_flows')
+            ->where('holding_month', $month)
+            ->where('stock_id', $stock->id)
+            ->where('is_passive', false)
+            ->orderByRaw('ABS(share_change) DESC')
+            ->orderBy('scheme_name')
+            ->selectRaw('shares - share_change AS previous_shares')
+            ->addSelect(['amc', 'scheme_name', 'previous_month', 'shares', 'share_change'])
+            ->get();
+
+        return view('watchlists._funds', compact('stock', 'month', 'schemes'));
+    }
+
     public function removeStock(Request $request, Watchlist $watchlist, Stock $stock): RedirectResponse
     {
         $ownedWatchlist = $request->user()

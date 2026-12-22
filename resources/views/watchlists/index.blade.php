@@ -54,7 +54,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('watchlists.store') }}" class="glass-panel p-4 rounded-2xl grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-3 items-end">
+    <form method="POST" action="{{ route('watchlists.store') }}" @if($watchlists->isNotEmpty() && ! $errors->any()) data-phone-fold="Create a watchlist" @endif class="glass-panel p-4 rounded-2xl grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-3 items-end">
         @csrf
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             New watchlist name
@@ -87,7 +87,7 @@
                     @endif
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <form method="POST" action="{{ route('watchlists.stocks.store', $watchlist) }}" class="flex gap-2">
+                    <form method="POST" action="{{ route('watchlists.stocks.store', $watchlist) }}" class="flex min-w-0 max-w-full gap-2 max-sm:w-full max-sm:[&_input]:min-w-0 max-sm:[&_input]:flex-1 max-sm:[&_button]:shrink-0">
                         @csrf
                         <label class="sr-only" for="symbol-{{ $watchlist->id }}">Stock symbol</label>
                         <input id="symbol-{{ $watchlist->id }}" type="text" name="symbol" data-instrument-suggestions="stock" maxlength="30" required placeholder="Add symbol (e.g. RELIANCE)" class="w-48 sm:w-56 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 uppercase">
@@ -112,7 +112,7 @@
                     {{ $watchlist->stocks_count > 0 ? 'No stocks in this watchlist match the selected market category.' : 'No stocks yet. Add a symbol from the existing stock database to start tracking indicators.' }}
                 </div>
             @else
-                <x-ui.data-table :own-data="true" label="Watchlist stocks" export-name="watchlists-watchlist-stocks" data-mobile-layout="expanded">
+                <x-ui.data-table :own-data="true" label="Watchlist stocks" export-name="watchlists-watchlist-stocks" data-mobile-layout="expanded" data-watchlist>
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-900/90 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                                 <th class="py-3 px-4">Symbol</th>
@@ -164,7 +164,8 @@
                                                 $pct = $fundSignal->change_pct;
                                                 $tone = $pct === null ? 'text-emerald-700 dark:text-emerald-300' : ($pct > 0.05 ? 'text-emerald-700 dark:text-emerald-300' : ($pct < -0.05 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'));
                                             @endphp
-                                            <span class="inline-flex flex-col">
+                                            <button type="button" class="inline-flex min-h-11 flex-col items-start text-left whitespace-normal" aria-haspopup="dialog"
+                                                data-funds-url="{{ route('watchlists.stocks.funds', [$watchlist, $stock, 'month' => $fundSignal->holding_month]) }}">
                                                 <span class="font-bold {{ $tone }}">
                                                     @if($pct === null)
                                                         New: funds started holding
@@ -181,7 +182,8 @@
                                                     @endif
                                                 </small>
                                                 <small class="text-[10px] text-slate-400">Active funds, shares · {{ $fundSignal->previous_month }} → {{ $fundSignal->latest_month }}</small>
-                                            </span>
+                                                <span class="mt-1 text-xs font-semibold text-indigo-700 underline underline-offset-4 dark:text-indigo-300">View schemes →</span>
+                                            </button>
                                         @else
                                             <span class="text-xs text-slate-400">No active fund holds it</span>
                                         @endif
@@ -205,5 +207,14 @@
             <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">You can create up to {{ $watchlistLimit }} personal lists and track up to {{ $stockLimit }} stocks in each.</p>
         </div>
     @endforelse
+    @if($fundActivityAllowed)
+        <dialog id="watchlist-funds" aria-labelledby="funds-title" class="m-auto max-h-[85dvh] w-[94vw] max-w-xl overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-xl backdrop:bg-slate-950/60 dark:bg-slate-900 dark:text-white">
+            <form method="dialog" class="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-2 dark:border-slate-700 dark:bg-slate-900">
+                <h2 id="funds-title" class="font-bold">Mutual-fund activity</h2>
+                <button class="min-h-11 px-2 text-sm font-semibold text-indigo-700 dark:text-indigo-300" autofocus>Close</button>
+            </form>
+            <div class="p-5 text-sm" aria-live="polite"></div>
+        </dialog>
+    @endif
 </div>
 @endsection

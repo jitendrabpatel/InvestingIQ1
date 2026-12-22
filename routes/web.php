@@ -163,6 +163,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [WatchlistController::class, 'store'])->name('store');
         Route::delete('/{watchlist}', [WatchlistController::class, 'destroy'])->name('destroy');
         Route::post('/{watchlist}/stocks', [WatchlistController::class, 'addStock'])->name('stocks.store');
+        Route::get('/{watchlist}/stocks/{stock}/funds', [WatchlistController::class, 'funds'])->name('stocks.funds');
         Route::delete('/{watchlist}/stocks/{stock}', [WatchlistController::class, 'removeStock'])->name('stocks.destroy');
     });
 });

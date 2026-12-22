@@ -361,7 +361,7 @@ class MutualFundTrendService
             $rows = DB::table('mutual_fund_flows')
                 ->select('stock_id')
                 ->selectRaw('MAX(previous_month) AS previous_month')
-                ->selectRaw('SUM(previous_shares) AS previous_shares, SUM(shares) AS shares, SUM(flow_value_cr) AS flow_value_cr')
+                ->selectRaw('SUM(shares - share_change) AS previous_shares, SUM(shares) AS shares, SUM(flow_value_cr) AS flow_value_cr')
                 ->selectRaw('SUM(CASE WHEN share_change > 0 THEN 1 ELSE 0 END) AS buyers, SUM(CASE WHEN share_change < 0 THEN 1 ELSE 0 END) AS sellers')
                 ->selectRaw('SUM(CASE WHEN shares > 0 THEN 1 ELSE 0 END) AS holders')
                 ->where('holding_month', $latestMonth)
@@ -379,6 +379,7 @@ class MutualFundTrendService
                     'sellers' => (int) $row->sellers,
                     'holders' => (int) $row->holders,
                     'flow_value_cr' => round((float) $row->flow_value_cr, 1),
+                    'holding_month' => $latestMonth,
                     'latest_month' => date('M-y', strtotime((string) $latestMonth)),
                     'previous_month' => $row->previous_month ? date('M-y', strtotime((string) $row->previous_month)) : null,
                 ]);

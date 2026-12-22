@@ -21,7 +21,8 @@ class HomeAndPlansTest extends TestCase
             ->assertSee('₹500')
             ->assertSee('₹1,000')
             ->assertSee('₹2,000')
-            ->assertSee('for information only');
+            ->assertSeeText(config('terms.footer'))
+            ->assertDontSee('id="terms-consent"', false);
     }
 
     public function test_the_home_page_can_show_yearly_prices(): void
@@ -102,6 +103,17 @@ class HomeAndPlansTest extends TestCase
 
         $this->actingAs(User::factory()->create(['role' => 'admin', 'subscription_tier' => 'ELITE', 'subscription_status' => 'ACTIVE', 'subscription_ends_at' => now()->addDays(2)]))
             ->get(route('profile'))->assertOk()->assertDontSee('⏳');
+    }
+
+    public function test_admin_profile_shows_lifetime_elite_access_despite_a_starter_payment(): void
+    {
+        $admin = User::factory()->subscribed('STARTER')->create(['role' => 'admin', 'billing_cycle' => 'MONTHLY']);
+
+        $this->actingAs($admin)->get(route('profile'))->assertOk()
+            ->assertSeeTextInOrder(['SUPER ADMIN', 'ACTIVE', 'ADMIN ACCESS', 'Plan Tier', 'ELITE', 'Valid Until', 'Lifetime', 'Days Remaining', 'Unlimited'])
+            ->assertDontSeeText('MONTHLY BILLING')
+            ->assertDontSeeText('Upgrade / Change Plan')
+            ->assertDontSeeText($admin->subscription_ends_at->format('M d, Y'));
     }
 
     public function test_the_upgrade_button_shows_for_everyone_who_is_not_on_elite(): void

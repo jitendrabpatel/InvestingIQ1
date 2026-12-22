@@ -20,7 +20,7 @@
         </p>
         <div class="flex flex-wrap items-end gap-2">
             @if($sortable)
-                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 md:hidden">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 lg:hidden">
                     <span>Sort</span>
                     <select
                         data-table-mobile-sort
@@ -32,7 +32,7 @@
                 </label>
             @endif
             @if($canExport)
-                <button type="button" data-export-toggle aria-expanded="false" class="min-h-11 rounded-xl px-3 text-xs font-bold text-indigo-700 md:hidden dark:text-indigo-300">
+                <button type="button" data-export-toggle aria-expanded="false" class="min-h-11 rounded-xl px-3 text-xs font-bold text-indigo-700 lg:hidden dark:text-indigo-300">
                     Export
                 </button>
                 <button

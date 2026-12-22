@@ -180,10 +180,12 @@ html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+html:has(#watchlist-funds[open]) { overflow: hidden; }
+
 /* The page behind an open dialog must not scroll. */
 html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), #system-sync-modal:not(.hidden)) { overflow: hidden; }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
     /* Room for the bottom bar, so it never covers the end of the page or the footer. */
     body { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
 
@@ -373,7 +375,7 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
 }
 
 /* Closed phone cards show the stock and its next two figures (price and change on most lists). */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
     html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) > td[data-preview] {
         display: block !important;
         border-bottom: 0 !important;
@@ -383,7 +385,7 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
 }
 
 /* Rows held back on phones until "Show more" is tapped. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
     html:not([data-phone-tables='scroll']) .financial-data-table tbody tr.row-deferred { display: none !important; }
 }
 
@@ -431,7 +433,7 @@ button[data-loading] {
 }
 
 /* Phones showing tables as tables: keep the name column in view while swiping across. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
     html[data-phone-tables='scroll'] .data-table-region { max-height: none !important; }
     html[data-phone-tables='scroll'] .financial-data-table :is(tbody td, thead th):first-child {
         position: sticky;
@@ -444,12 +446,12 @@ button[data-loading] {
 }
 
 /* The open/close button of phone cards. */
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .mobile-stock-row-toggle { display: none; }
 }
 
 /* Desktop/tablet data grids: sticky header, pinned first column, scroll shadows. */
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .data-table-region {
         --table-surface: #ffffff;
         max-height: calc(100dvh - 7rem);
@@ -558,7 +560,7 @@ html.dark[data-contrast='high'] :is(.dark\:border-slate-700, .dark\:border-slate
 html.dark[data-contrast='high'] :is(.glass-card, .glass-panel) { border-color: #64748b; }
 
 /* Spacing (tables on tablets and computers; phones use the card layout's own spacing). */
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     html[data-density='compact'] .financial-data-table :is(th, td) { padding-top: 0.35rem; padding-bottom: 0.35rem; }
     html[data-density='spacious'] .financial-data-table :is(th, td) { padding-top: 1rem; padding-bottom: 1rem; }
 }
@@ -585,7 +587,7 @@ html[data-motion='reduced'] *::after {
     display: none;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     .col-resizer {
         position: absolute;
         top: 0;
@@ -739,6 +741,9 @@ html { scrollbar-gutter: stable; }
     .phone-sheet-fields h3 { font-size: .85rem; font-weight: 700; border-top: 1px solid #94a3b850; padding-top: .75rem; grid-column: 1/-1; }
     .phone-rail { display: flex; gap: .375rem; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
     .phone-rail > * { flex: none; display: flex; align-items: center; min-height: 44px; white-space: nowrap; }
+}
+
+@media (max-width: 1023px) {
     .phone-rail[aria-label="Months of holdings on file"] > * { min-height: auto; }
     [data-table-toolbar] { margin-bottom: .25rem; }
     [data-table-toolbar] p { display: none; }
@@ -768,6 +773,32 @@ html { scrollbar-gutter: stable; }
     [data-gap-list] tr[data-mobile-expanded='false'] td:first-child { color: transparent; }
     [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(7) span { padding: 0; border: 0; background: none; }
     [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(7) span > span:first-child { display: none; }
+
+    #app-main :is([data-watchlist], [data-phone-fold]) :is(button, select, input:not([type=checkbox],[type=radio])) { min-height: 44px; }
+    #app-main [data-watchlist] [data-funds-url] { width: 100%; gap: .15rem; }
+    #app-main [data-funds-url] small { font-size: .78rem; line-height: 1.4; }
+    #app-main [data-watchlist] tr[data-mobile-expanded='false'] td:nth-child(4) {
+        grid-column: 1 / -1;
+        border-top: 1px solid #94a3b840;
+        margin-top: .25rem;
+    }
+    #app-main .phone-rail > a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+@media (max-width: 540px) {
+    html:not([data-phone-tables='scroll']) #app-main [data-mobile-layout='expanded']:not([data-gap-list]) tr[data-mobile-expanded='false']:not([data-empty-state]) {
+        grid-template-columns: repeat(2, minmax(0,1fr));
+        padding: .75rem;
+        gap: .5rem;
+    }
+    html:not([data-phone-tables='scroll']) #app-main [data-mobile-layout='expanded']:not([data-gap-list]) tr[data-mobile-expanded='false'] td:first-child {
+        grid-column: 1 / -1;
+        font-size: .94rem;
+    }
+    #app-main tr[data-mobile-expanded='false'] td[data-preview]::before { font-size: .72rem; }
+}
+
+@media (max-width: 767px) {
     #category-list-modal table { min-width: 52rem; }
     #category-list-modal :is(th,td):nth-child(2) { position: sticky; left: 0; background: white; z-index: 1; }
     .dark #category-list-modal :is(th,td):nth-child(2) { background: #0f172a; }

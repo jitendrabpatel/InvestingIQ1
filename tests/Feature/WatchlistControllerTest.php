@@ -45,6 +45,36 @@ class WatchlistControllerTest extends TestCase
             ->assertSeeText('1 stock is hidden by the Main Board filter.');
     }
 
+    public function test_a_cut_opens_the_watched_stocks_active_schemes_using_split_adjusted_shares(): void
+    {
+        $user = User::factory()->subscribed('ELITE')->create();
+        $list = $user->watchlists()->create(['name' => 'ideas']);
+        $stock = Stock::create(['symbol' => 'RATNVEER', 'company_name' => 'Ratnaveer', 'series' => 'EQ']);
+        $list->stocks()->attach($stock);
+        $month = '2026-11-01';
+        foreach ([['Alpha Fund', 300, 483, false], ['Beta Fund', 200, 400, false], ['Index Fund', 500, 0, true]] as [$name, $before, $after, $passive]) {
+            DB::table('mutual_fund_flows')->insert([
+                'holding_month' => $month, 'previous_month' => '2026-10-01', 'scheme_name' => $name,
+                'amc' => 'Example AMC', 'category' => 'Flexi Cap', 'is_passive' => $passive,
+                'stock_key' => 'ratnveer', 'stock_id' => $stock->id, 'stock_name' => $stock->company_name,
+                'previous_shares' => $before, 'shares' => $after, 'split_factor' => 2,
+                'share_change' => $after - 2 * $before, 'action' => $after === 400 ? 'hold' : 'trim',
+            ]);
+        }
+
+        $url = route('watchlists.stocks.funds', [$list, $stock, 'month' => $month]);
+        $this->actingAs($user)->get(route('watchlists.index'))->assertOk()
+            ->assertSeeText('Funds cut 11.7%')->assertSee($url);
+        $this->get($url)->assertOk()->assertSeeText('1,000 → 883')
+            ->assertSeeTextInOrder(['Example AMC', 'Alpha Fund', '600 → 483', 'Sold −117', 'Beta Fund', 'Unchanged'])
+            ->assertDontSeeText('Index Fund');
+        $this->get(route('watchlists.stocks.funds', [$list, $stock, 'month' => '2026-10-01']))->assertStatus(409);
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())->get($url)->assertNotFound();
+        $this->actingAs(User::factory()->subscribed('PRO')->create())->get($url)->assertForbidden();
+        $list->stocks()->detach($stock);
+        $this->actingAs($user)->get($url)->assertNotFound();
+    }
+
     public function test_fund_activity_on_watchlists_is_an_elite_feature(): void
     {
         $user = User::factory()->subscribed('PRO')->create();
