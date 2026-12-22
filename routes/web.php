@@ -220,6 +220,9 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 // Site-wide search: every module's data for a stock, sector, fund or page, as the user's plan allows.
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:60,1')->name('search');
 
+// User guide: a static help page explaining every facility and the terms it uses (pp, streaks, etc.).
+Route::view('/help', 'help.index')->name('help.index');
+
 // Terms of use: shown at the start of every visit; each decision is logged.
 Route::get('/terms', [TermsController::class, 'show'])->name('terms.show');
 Route::post('/terms/accept', [TermsController::class, 'accept'])->middleware('throttle:30,1')->name('terms.accept');

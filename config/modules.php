@@ -123,6 +123,14 @@ return [
         'section' => 'Account',
     ],
     [
+        'label' => 'User Guide',
+        'route' => 'help.index',
+        'active' => ['help.index'],
+        'icon' => 'help',
+        'section' => 'Account',
+        'keywords' => 'manual help guide glossary how to instructions pp percentage points terms explanation',
+    ],
+    [
         'label' => 'Contact Us',
         'route' => 'contact.create',
         'active' => ['contact.*'],
