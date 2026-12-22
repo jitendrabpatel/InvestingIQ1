@@ -397,11 +397,7 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
 
     const setOpen = (open, restoreFocus = true) => {
         const isMobile = window.matchMedia('(max-width: 767px)').matches;
-        if (!isMobile && open) {
-            return;
-        }
-
-        if (open) {
+        if (open && isMobile) {
             draft = Array.from(form.querySelectorAll('input, select, textarea'), (field) => [field, field.value, field.checked, field.disabled]);
             moveDrawerToViewport();
             window.visualViewport?.addEventListener('resize', fitKeyboard);
@@ -413,9 +409,9 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
         }
 
         panel?.classList.toggle('hidden', !open);
-        backdrop?.classList.toggle('hidden', !open);
+        backdrop?.classList.toggle('hidden', !open || !isMobile);
         toggle?.setAttribute('aria-expanded', String(open));
-        if (open) {
+        if (open && isMobile) {
             panel?.setAttribute('role', 'dialog');
             panel?.setAttribute('aria-modal', 'true');
             closeButton?.focus({ preventScroll: true });
@@ -423,14 +419,14 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
             panel?.setAttribute('role', 'region');
             panel?.removeAttribute('aria-modal');
             restoreDrawerToSection();
-            if (restoreFocus && isMobile && toggle?.isConnected) {
+            if (!open && restoreFocus && toggle?.isConnected) {
                 toggle.focus({ preventScroll: true });
             }
         }
         syncBodyScrollLock();
     };
 
-    toggle.addEventListener('click', () => setOpen(true));
+    toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
     if (panel.querySelector('[role="alert"]')) setOpen(true);
     window.addEventListener('pageshow', (event) => {
         if (event.persisted && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, false);
@@ -438,7 +434,7 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
     closeButton?.addEventListener('click', () => setOpen(false));
     backdrop?.addEventListener('click', () => setOpen(false));
     panel?.addEventListener('keydown', (event) => {
-        if (event.key !== 'Tab' || toggle?.getAttribute('aria-expanded') !== 'true') {
+        if (event.key !== 'Tab' || !panel.hasAttribute('aria-modal')) {
             return;
         }
 
@@ -460,11 +456,7 @@ document.querySelectorAll('[data-filter-drawer]').forEach((filterDrawer) => {
             first.focus();
         }
     });
-    window.matchMedia('(min-width: 768px)').addEventListener('change', (event) => {
-        if (event.matches) {
-            setOpen(false, false);
-        }
-    });
+    window.matchMedia('(min-width: 768px)').addEventListener('change', () => setOpen(false, false));
 });
 
 document.querySelectorAll('[data-export-toggle]').forEach((button) => {
@@ -822,9 +814,21 @@ document.addEventListener('submit', (event) => {
     }, 0);
 });
 
-// Chart.js is only downloaded on pages that actually contain a chart canvas.
-if (document.querySelector('canvas[data-chart]')) {
-    import('./charts.js').then(({ initCharts }) => initCharts());
+// Wait until a chart is visible, including charts inside collapsed summaries and tabs.
+const charts = document.querySelectorAll('canvas[data-chart]');
+if (charts.length) {
+    const loadCharts = () => import('./charts.js').then(({ initCharts }) => initCharts());
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                observer.disconnect();
+                loadCharts();
+            }
+        });
+        charts.forEach((chart) => observer.observe(chart));
+    } else {
+        loadCharts();
+    }
 }
 
 /**

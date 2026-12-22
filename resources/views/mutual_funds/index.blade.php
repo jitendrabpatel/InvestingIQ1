@@ -3,8 +3,9 @@
 @section('title', 'Mutual Fund Trends - InvestingIQ')
 
 @section('content')
-<div class="space-y-6">
-    <div data-phone-fold="How to read holding changes" class="contents">
+<div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+    <div data-research-fold="How to read holding changes" class="w-full space-y-3">
     <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-emerald-50/80 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 border border-emerald-200 dark:border-emerald-500/30">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
@@ -22,15 +23,32 @@
                     <div class="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">Latest holdings</div>
                     <div class="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">{{ $months->first()->month_label }}</div>
                 </div>
-                <a href="{{ route('mutual-funds.signals') }}" class="rounded-2xl bg-indigo-600 px-4 py-3 text-center text-sm font-bold text-white shadow hover:bg-indigo-500">🧭 Fund Flow Tracker →</a>
+                <a href="{{ route('mutual-funds.signals') }}" class="rounded-2xl bg-indigo-600 px-4 py-3 text-center text-sm font-bold text-white shadow hover:bg-indigo-500 md:hidden">🧭 Fund Flow Tracker →</a>
                 </div>
             @endif
+        </div>
+    </div>
+    <div class="max-md:hidden grid grid-cols-2 lg:grid-cols-3 gap-4">
+        <x-ui.kpi-card
+            label="Schemes"
+            :value="number_format($matrix['scheme_count'])"
+            :description="$category === 'ALL' ? 'All imported categories' : $category"
+        />
+        <x-ui.kpi-card
+            label="Stocks in results"
+            :value="number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])"
+            :description="$monthHoldings !== null ? 'Held in '.$months[0]->month_label : (count($matrix['transitions']) === 1 ? $matrix['transitions'][0].' compared with '.$matrix['oldest_compared'] : count($matrix['transitions']).' months compared: '.($matrix['transitions'] === [] ? '—' : collect($matrix['transitions'])->last().' to '.$matrix['transitions'][0]))"
+        />
+        <div class="glass-card p-4 rounded-2xl col-span-2 lg:col-span-1">
+            <div class="text-xs uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">How to read</div>
+            <div class="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Each column is a month: the average change in fund portfolio weight versus the month before</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Click a value to see which fund houses bought or sold.</div>
         </div>
     </div>
     </div>
 
     @if(auth()->user()?->isAdmin())
-    <div data-phone-fold="Download & sync holdings" class="contents">
+    <div data-research-fold="Download & sync holdings" class="w-full">
         <div id="mf-sync-panel" class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/70 sm:flex-row sm:items-center sm:justify-between"
              data-start-url="{{ route('admin.mutual-funds.sync') }}" data-status-url="{{ route('admin.mutual-funds.sync.status') }}" data-csrf="{{ csrf_token() }}">
             <div class="min-w-0">
@@ -53,6 +71,10 @@
         </div>
     </div>
     @endif
+    @if($months->isNotEmpty())
+        <a href="{{ route('mutual-funds.signals') }}" class="ml-auto hidden px-3 py-2 text-xs font-bold text-indigo-700 hover:underline md:inline dark:text-indigo-300">Fund Flow Tracker →</a>
+    @endif
+    </div>
 
     @if($schemeCode !== null)
         <div class="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 dark:border-emerald-500/30 dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
@@ -62,24 +84,6 @@
             <a href="{{ route('mutual-funds.index') }}" class="text-sm font-semibold text-emerald-800 underline underline-offset-2 dark:text-emerald-300">Clear scheme filter</a>
         </div>
     @endif
-
-    <div class="max-md:hidden grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <x-ui.kpi-card
-            label="Schemes"
-            :value="number_format($matrix['scheme_count'])"
-            :description="$category === 'ALL' ? 'All imported categories' : $category"
-        />
-        <x-ui.kpi-card
-            label="Stocks in results"
-            :value="number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])"
-            :description="$monthHoldings !== null ? 'Held in '.$months[0]->month_label : (count($matrix['transitions']) === 1 ? $matrix['transitions'][0].' compared with '.$matrix['oldest_compared'] : count($matrix['transitions']).' months compared: '.($matrix['transitions'] === [] ? '—' : collect($matrix['transitions'])->last().' to '.$matrix['transitions'][0]))"
-        />
-        <div class="glass-card p-4 rounded-2xl col-span-2 lg:col-span-1">
-            <div class="text-xs uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">How to read</div>
-            <div class="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Each column is a month: the average change in fund portfolio weight versus the month before</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Click a value to see which fund houses bought or sold.</div>
-        </div>
-    </div>
 
     @if($months->isNotEmpty())
         <div class="phone-rail flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" aria-label="Months of holdings on file">
@@ -107,10 +111,10 @@
 
     <x-ui.filter-drawer id="mutual-fund-filters" label="Mutual-fund trend filters" title="Scheme buying & selling" class="glass-panel rounded-2xl"
         :context="($months->first()?->month_label ?? 'No holdings').' · '.$marketCategories[$marketCategory]"
-        :metrics="['Schemes' => number_format($matrix['scheme_count']), 'Stocks' => number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])]"
-        :searchable="true"
+        :searchable="true" :headline="true"
+        :highlights="['Schemes' => number_format($matrix['scheme_count']), 'Stocks' => number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])]"
         :defaults="['category' => 'ALL', 'amc' => null, 'market_category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'holding_change_min' => null, 'holding_change_max' => null, 'total_periods' => min(3, $maxPeriods), 'target_count' => min(2, $totalPeriods), 'smart_filter' => null, 'search' => null, 'stock' => null, 'scheme_code' => null]">
-    <form method="GET" action="{{ route('mutual-funds.index') }}" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6 gap-3 items-end p-4">
+    <form method="GET" action="{{ route('mutual-funds.index') }}" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6 gap-3 items-end">
         @if($focusStock)
             <input type="hidden" name="stock" value="{{ $focusStock->symbol }}">
         @endif

@@ -188,13 +188,13 @@ quickMenu?.querySelector('[data-resume]')?.addEventListener('click', (event) => 
     writeJson(session, 'resume-page', event.currentTarget.pathname + event.currentTarget.search);
 });
 
-document.querySelectorAll('[data-phone-fold]').forEach((region, index) => {
+document.querySelectorAll('[data-phone-fold], [data-research-fold]').forEach((region, index) => {
     const control = document.createElement('button');
     control.type = 'button';
-    control.className = 'phone-disclosure md:hidden';
+    control.className = region.dataset.researchFold ? 'phone-disclosure research-disclosure' : 'phone-disclosure md:hidden';
     region.id ||= 'phone-section-' + index;
     control.setAttribute('aria-controls', region.id);
-    control.textContent = region.dataset.phoneFold;
+    control.textContent = region.dataset.researchFold || region.dataset.phoneFold;
     const expand = (open) => {
         control.setAttribute('aria-expanded', String(open));
         region.toggleAttribute('data-phone-closed', !open);

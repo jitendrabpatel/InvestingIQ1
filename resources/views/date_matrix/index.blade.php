@@ -3,7 +3,7 @@
 @section('title', 'Date-Wise Stock Matrix Analysis — 52W & Volume Gainers')
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-3">
 
     <!-- Top Header & Banner -->
     <div class="phone-plain flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -99,8 +99,54 @@
         </div>
     </div>
 
+    <!-- 3 Facility Sub-Tabs Navigation -->
+    <div class="border-b border-slate-200 dark:border-slate-800">
+        <div class="phone-plain flex flex-wrap items-center justify-between gap-4">
+            <nav class="matrix-tabs no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
+                <!-- Facility 1: 52-Week High Matrix -->
+                <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
+                   class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '52wh' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                    <span class="text-base">📈</span>
+                    <span class="hidden md:inline">1. 52-Week High Matrix</span><span class="md:hidden">52W High</span>
+                    @if($tab === '52wh')
+                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 font-semibold">{{ $totalAppearances }}</span>
+                    @endif
+                </a>
+
+                <!-- Facility 2: Volume Gainers Matrix -->
+                <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
+                   class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'vg' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                    <span class="text-base">⚡</span>
+                    <span class="hidden md:inline">2. Volume Gainers Matrix</span><span class="md:hidden">Volume</span>
+                    @if($tab === 'vg')
+                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 font-semibold">{{ $totalAppearances }}</span>
+                    @endif
+                </a>
+
+                <!-- Facility 3: Combined Confluence Matrix -->
+                <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
+                   class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'combined' ? 'border-violet-500 text-violet-600 dark:text-violet-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
+                    <span class="text-base">🚀</span>
+                    <span class="hidden md:inline">3. Combined 52WH + VG Confluence</span><span class="md:hidden">Combined</span>
+                    @if($tab === 'combined')
+                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 font-semibold">{{ $totalAppearances }}</span>
+                    @endif
+                </a>
+            </nav>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+            <!-- Instant In-Page Search Box -->
+            <div class="relative w-full sm:w-64 pb-2 sm:pb-0">
+                <input type="text" id="matrix-search" aria-label="Search matrix by symbol" data-instrument-suggestions="stock" placeholder="Type stock symbol..."
+                       class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
     <!-- Summary Statistics Cards -->
-    <div data-phone-fold="Window statistics & persistent runners" class="contents">
+    <div data-research-fold="Window statistics & persistent runners" class="w-full space-y-3 md:order-last">
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="glass-card p-4 rounded-2xl">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Trading Days Window</div>
@@ -145,7 +191,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
             @foreach($topRepeatedStocks as $sym => $cnt)
-                <button type="button" onclick="filterSymbol('{{ $sym }}')" 
+                <button type="button" onclick="filterSymbol('{{ $sym }}')"
                         class="symbol-chip px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-sm flex items-center gap-1.5"
                         data-symbol="{{ $sym }}">
                     <span>{{ $sym }}</span>
@@ -159,55 +205,8 @@
     </div>
     @endif
     </div>
-
-    <!-- 3 Facility Sub-Tabs Navigation -->
-    <div class="border-b border-slate-200 dark:border-slate-800">
-        <div class="phone-plain flex flex-wrap items-center justify-between gap-4">
-            <nav class="matrix-tabs no-scrollbar -mb-px flex max-w-full space-x-2 overflow-x-auto whitespace-nowrap">
-                <!-- Facility 1: 52-Week High Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => '52wh', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
-                   class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === '52wh' ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
-                    <span class="text-base">📈</span>
-                    <span class="hidden md:inline">1. 52-Week High Matrix</span><span class="md:hidden">52W High</span>
-                    @if($tab === '52wh')
-                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 font-semibold">{{ $totalAppearances }}</span>
-                    @endif
-                </a>
-
-                <!-- Facility 2: Volume Gainers Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => 'vg', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
-                   class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'vg' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
-                    <span class="text-base">⚡</span>
-                    <span class="hidden md:inline">2. Volume Gainers Matrix</span><span class="md:hidden">Volume</span>
-                    @if($tab === 'vg')
-                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 font-semibold">{{ $totalAppearances }}</span>
-                    @endif
-                </a>
-
-                <!-- Facility 3: Combined Confluence Matrix -->
-                <a href="{{ route('date-matrix.index', ['tab' => 'combined', 'days' => $days, 'sort' => $sort, 'category' => $category, 'search' => $search]) }}"
-                   class="py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition flex items-center gap-2 {{ $tab === 'combined' ? 'border-violet-500 text-violet-600 dark:text-violet-400' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}">
-                    <span class="text-base">🚀</span>
-                    <span class="hidden md:inline">3. Combined 52WH + VG Confluence</span><span class="md:hidden">Combined</span>
-                    @if($tab === 'combined')
-                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300 font-semibold">{{ $totalAppearances }}</span>
-                    @endif
-                </a>
-            </nav>
-
-            <!-- Instant In-Page Search Box -->
-            <div class="relative w-full sm:w-64 pb-2 sm:pb-0">
-                <input type="text" id="matrix-search" data-instrument-suggestions="stock" placeholder="Type stock symbol..."
-                       class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 pl-9 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
-                <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-            </div>
-        </div>
-    </div>
-
     <!-- Color Scheme Legend Bar (Click any category to open Pop-Up Stock List) -->
-    <div data-phone-fold="Streaks & stock lists" class="contents">
+    <div data-research-fold="Streaks & stock lists" class="w-full md:order-last">
     <div class="glass-panel p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
         <div class="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             <span class="text-base">🎨</span>
@@ -310,12 +309,13 @@
         </div>
     </div>
     </div>
+    </div>
 
     <!-- View & Display Layout Controls Bar (Screen Fit vs Horizontal Scroll Mode) -->
     <div class="phone-plain glass-panel p-3 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm bg-slate-50/50 dark:bg-slate-900/50">
 
         <!-- Left: Display Mode & Columns per Screen Selector -->
-    <div data-phone-fold="Matrix options" class="contents">
+    <div data-research-fold="Matrix options" class="contents">
         <div class="flex flex-wrap items-center gap-2.5">
             <!-- Mode Toggle: Single Screen Fit vs Scroll Mode -->
             <div class="inline-flex rounded-xl p-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm" role="group">

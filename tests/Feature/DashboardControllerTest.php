@@ -136,8 +136,14 @@ class DashboardControllerTest extends TestCase
         $response->assertOk()
             ->assertSee('SMECO')
             ->assertDontSee('MAINBOARD')
-            ->assertSee('id="dashboard-filter-drawer"', false)
-            ->assertSee('aria-label="52-week high stock results"', false)
+            ->assertSeeInOrder([
+                'aria-controls="dashboard-filter-drawer" aria-expanded="false"',
+                'id="dashboard-filter-drawer" data-filter-panel class="hidden"',
+                'aria-label="52-week high stock results"',
+                '<details class="research-details',
+                'Breakout composition',
+                '</details>',
+            ], false)
             ->assertSee('data-client-sort="false"', false)
             ->assertDontSee('aria-label="Sort 52-week high stock results"', false)
             ->assertSee('data-table-export="csv"', false)

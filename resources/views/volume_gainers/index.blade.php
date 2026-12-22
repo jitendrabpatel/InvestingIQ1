@@ -3,7 +3,7 @@
 @section('title', 'Volume Gainers Hub - InvestingIQ')
 
 @section('content')
-<div class="space-y-6">
+<div class="space-y-3">
     @php
         $volumeQuery = ['date' => $selectedDate, 'category' => $category];
         $preservedVolumeFilters = request()->only([
@@ -25,29 +25,16 @@
         );
     @endphp
 
-    <!-- Header Banner -->
-    <div class="phone-plain glass-panel p-6 rounded-3xl bg-gradient-to-r from-amber-50/80 via-white to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-    <div data-phone-fold="About volume spurts" class="contents">
-        <div>
-            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
-                <span>⚡</span> Full Market-Wide Discovery Engine
-            </div>
-            <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">NSE Volume Gainers & Spurts</h1>
-            <p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                Breaks the 25-stock limitation of NSE's default web widget. Evaluates rolling 5-day (1W) and 10-day (2W) average volumes across listed securities to detect volume surges.
-            </p>
-        </div>
-    </div>
-
-        <x-ui.filter-drawer id="volume-gainer-filters" label="Confidence & search filters" title="NSE Volume Gainers"
+    <x-ui.filter-drawer id="volume-gainer-filters" label="Confidence & search filters" title="NSE Volume Gainers" class="glass-panel rounded-2xl"
             :context="date('d M Y', strtotime($selectedDate)).' · '.$categories[$category].($sector ? ' · '.$sector : '')"
-        :searchable="true"
+            :searchable="true" :headline="true" :search-context="$volumeQuery"
+            :highlights="['Top 1W' => $topGainer?->week1_change ? number_format($topGainer->week1_change, 1).'×' : '—', 'Turnover' => '₹'.number_format($totalTurnoverLakhs / 100, 1).' Cr']"
             :metrics="['Gainers' => $totalGainers, 'Top 1W' => $topGainer?->week1_change ? number_format($topGainer->week1_change, 1).'×' : '—', 'Persistent' => $persistentCount]"
             :defaults="['date' => $availableDates[0] ?? null, 'category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'search' => null, 'confidence' => 'ALL', 'min_multiplier' => 0, 'min_turnover' => 0, 'sort' => 'spurt_desc']">
         <div class="flex max-w-full min-w-0 flex-wrap items-center gap-3">
             <span class="text-xs uppercase font-bold tracking-wider text-slate-600 dark:text-slate-400">Date:</span>
             <form method="GET" action="{{ route('volume-gainers.index') }}" id="date-form" class="flex max-w-full min-w-0 flex-wrap items-center gap-2">
-                <select name="date" aria-label="Trading date" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
+                <select name="date" aria-label="Trading date"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($availableDates as $d)
                         <option value="{{ $d }}" {{ $d === $selectedDate ? 'selected' : '' }}>
@@ -55,7 +42,7 @@
                         </option>
                     @endforeach
                 </select>
-                <select name="category" onchange="if (matchMedia('(min-width: 768px)').matches) this.form.submit()"
+                <select name="category"
                         aria-label="Filter by market category"
                         class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-sm font-semibold rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer shadow-sm">
                     @foreach($categories as $key => $label)
@@ -86,7 +73,7 @@
                         <input type="hidden" name="{{ $preservedField }}" value="{{ request($preservedField) }}">
                     @endif
                 @endforeach
-                <label class="md:hidden text-xs font-semibold">Signal confidence
+                <label class="text-xs font-semibold">Signal confidence
                     <select name="confidence" class="mt-1 rounded-xl border border-slate-300 bg-white px-3 dark:bg-slate-900">
                         <option value="">All</option>
                         @foreach(['★★★' => 'Persistent', '★★' => 'Repeating', '★' => 'Single session'] as $key => $label)
@@ -95,7 +82,7 @@
                     </select>
                 </label>
                 @foreach(['min_multiplier' => 'Minimum spurt (×)', 'min_turnover' => 'Minimum turnover (₹ lakh)'] as $key => $label)
-                    <label class="md:hidden text-xs font-semibold">{{ $label }}
+                    <label class="text-xs font-semibold">{{ $label }}
                         <input type="number" step="any" min="0" name="{{ $key }}" value="{{ request($key) }}" class="mt-1 rounded-xl border border-slate-300 px-3">
                     </label>
                 @endforeach
@@ -104,8 +91,7 @@
                 </button>
             </form>
         </div>
-        </x-ui.filter-drawer>
-    </div>
+    </x-ui.filter-drawer>
     @if($errors->any())
         <p role="alert" class="text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $errors->first() }}</p>
     @endif
@@ -115,81 +101,7 @@
         </div>
     @endif
 
-    <!-- Summary Metrics -->
-    <div data-phone-fold="Turnover, repeat signals & confidence chart" class="contents">
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <x-ui.kpi-card
-            label="Total Volume Gainers"
-            :value="$totalGainers"
-            description="Market-wide tracked"
-            trend="positive"
-        />
-        <x-ui.kpi-card
-            label="Top 1W Volume Spurt"
-            :value="$topGainer?->week1_change ? number_format($topGainer->week1_change, 1).'x' : '—'"
-            :description="$topGainer?->stock?->symbol ?? 'N/A'"
-            trend="positive"
-        />
-        <x-ui.kpi-card
-            label="Persistent (3/3)"
-            :value="$persistentCount"
-            description="Highest confidence"
-            trend="positive"
-        />
-        <x-ui.kpi-card
-            label="Repeating (2/3)"
-            :value="$repeatingCount"
-            description="Multi-session signals"
-        />
-        <x-ui.kpi-card
-            label="Total Traded Turnover"
-            :value="'₹'.number_format($totalTurnoverLakhs / 100, 1).' Cr'"
-            description="Combined turnover"
-        />
-    </div>
-
-    @php
-        $singleSessionCount = max(0, $totalGainers - $persistentCount - $repeatingCount);
-        $confidenceBase = max(1, $totalGainers);
-        $persistentWidth = $totalGainers === 0 ? 0 : round(($persistentCount / $confidenceBase) * 100);
-        $repeatingWidth = $totalGainers === 0 ? 0 : round(($repeatingCount / $confidenceBase) * 100);
-        $singleSessionWidth = $totalGainers === 0 ? 0 : max(0, 100 - $persistentWidth - $repeatingWidth);
-    @endphp
-    <x-ui.chart-container
-        title="Signal confidence mix"
-        description="How often volume-gainer signals appeared across recent sessions."
-        :label="'Volume-gainer confidence mix: '.$persistentCount.' persistent, '.$repeatingCount.' repeating, '.$singleSessionCount.' single-session'"
-        :chart="['type' => 'doughnut', 'data' => ['labels' => ['Persistent', 'Repeating', 'Single-session'], 'datasets' => [['data' => [$persistentCount, $repeatingCount, $singleSessionCount], 'backgroundColor' => ['#10b981', '#6366f1', '#f59e0b']]]]]"
-    >
-        <div class="space-y-3">
-            <div class="flex h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" aria-hidden="true">
-                <div class="bg-emerald-500" style="width: {{ $persistentWidth }}%"></div>
-                <div class="bg-indigo-500" style="width: {{ $repeatingWidth }}%"></div>
-                <div class="bg-amber-500" style="width: {{ $singleSessionWidth }}%"></div>
-            </div>
-            <div class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> Persistent</span>
-                    <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $persistentCount }}</strong>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="h-2 w-2 rounded-full bg-indigo-500"></span> Repeating</span>
-                    <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $repeatingCount }}</strong>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="h-2 w-2 rounded-full bg-amber-500"></span> Single-session</span>
-                    <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $singleSessionCount }}</strong>
-                </div>
-            </div>
-        </div>
-    </x-ui.chart-container>
-    </div>
-
-    <!-- Filters & Search Bar -->
-    <div class="glass-panel rounded-2xl max-md:hidden">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4">
-        <!-- Confidence Pills -->
-        <div class="flex flex-wrap items-center gap-2">
+    <div class="hidden flex-wrap items-center gap-2 md:flex">
             <span class="text-xs font-bold text-slate-600 dark:text-slate-400 mr-1">Confidence:</span>
             <a href="{{ $volumeUrl(['confidence' => null, 'min_multiplier' => null]) }}"
                class="px-3 py-1 rounded-lg text-xs font-semibold transition {{ !request('confidence') && !request('min_multiplier') ? 'bg-amber-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
@@ -211,32 +123,6 @@
                class="px-3 py-1 rounded-lg text-xs font-semibold transition {{ request('min_multiplier') == 10 ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}">
                 🚀 Spurt ≥ 10x
             </a>
-        </div>
-
-        <!-- Search Form -->
-        <form method="GET" action="{{ route('volume-gainers.index') }}" class="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="date" value="{{ $selectedDate }}">
-            <input type="hidden" name="category" value="{{ $category }}">
-            <input type="hidden" name="sector" value="{{ $sector }}">
-            <input type="hidden" name="market_cap_min" value="{{ $marketCapMin }}">
-            <input type="hidden" name="market_cap_max" value="{{ $marketCapMax }}">
-            @foreach(['confidence', 'min_multiplier', 'min_turnover', 'sort'] as $preservedField)
-                @if(request($preservedField))
-                    <input type="hidden" name="{{ $preservedField }}" value="{{ request($preservedField) }}">
-                @endif
-            @endforeach
-            <input type="text" name="search" aria-label="Search stocks" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
-                   class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-amber-500 focus:outline-none shadow-sm">
-            <button type="submit" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow-sm transition">
-                Search
-            </button>
-            @if(request('search') || request('confidence') || request('min_multiplier') || request('min_turnover') || $sector !== null || $marketCapMin !== null || $marketCapMax !== null)
-                <a href="{{ route('volume-gainers.index', ['date' => $selectedDate, 'category' => $category]) }}" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs rounded-xl transition">
-                    Clear
-                </a>
-            @endif
-        </form>
-    </div>
     </div>
 
     <!-- Volume Gainers Data Table -->
@@ -366,5 +252,80 @@
         @endif
     </div>
 
+    <details class="research-details glass-panel rounded-2xl">
+        <summary>Volume statistics, signal confidence chart and methodology</summary>
+        <div class="space-y-4 p-3">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <x-ui.kpi-card
+                    label="Total Volume Gainers"
+                    :value="$totalGainers"
+                    description="Market-wide tracked"
+                    trend="positive"
+                />
+                <x-ui.kpi-card
+                    label="Top 1W Volume Spurt"
+                    :value="$topGainer?->week1_change ? number_format($topGainer->week1_change, 1).'x' : '—'"
+                    :description="$topGainer?->stock?->symbol ?? 'N/A'"
+                    trend="positive"
+                />
+                <x-ui.kpi-card
+                    label="Persistent (3/3)"
+                    :value="$persistentCount"
+                    description="Highest confidence"
+                    trend="positive"
+                />
+                <x-ui.kpi-card
+                    label="Repeating (2/3)"
+                    :value="$repeatingCount"
+                    description="Multi-session signals"
+                />
+                <x-ui.kpi-card
+                    label="Total Traded Turnover"
+                    :value="'₹'.number_format($totalTurnoverLakhs / 100, 1).' Cr'"
+                    description="Combined turnover"
+                />
+            </div>
+
+            @php
+                $singleSessionCount = max(0, $totalGainers - $persistentCount - $repeatingCount);
+                $confidenceBase = max(1, $totalGainers);
+                $persistentWidth = $totalGainers === 0 ? 0 : round(($persistentCount / $confidenceBase) * 100);
+                $repeatingWidth = $totalGainers === 0 ? 0 : round(($repeatingCount / $confidenceBase) * 100);
+                $singleSessionWidth = $totalGainers === 0 ? 0 : max(0, 100 - $persistentWidth - $repeatingWidth);
+            @endphp
+            <x-ui.chart-container
+                title="Signal confidence mix"
+                description="How often volume-gainer signals appeared across recent sessions."
+                :label="'Volume-gainer confidence mix: '.$persistentCount.' persistent, '.$repeatingCount.' repeating, '.$singleSessionCount.' single-session'"
+                :chart="['type' => 'doughnut', 'data' => ['labels' => ['Persistent', 'Repeating', 'Single-session'], 'datasets' => [['data' => [$persistentCount, $repeatingCount, $singleSessionCount], 'backgroundColor' => ['#10b981', '#6366f1', '#f59e0b']]]]]"
+            >
+                <div class="space-y-3">
+                    <div class="flex h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" aria-hidden="true">
+                        <div class="bg-emerald-500" style="width: {{ $persistentWidth }}%"></div>
+                        <div class="bg-indigo-500" style="width: {{ $repeatingWidth }}%"></div>
+                        <div class="bg-amber-500" style="width: {{ $singleSessionWidth }}%"></div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="h-2 w-2 rounded-full bg-emerald-500"></span> Persistent</span>
+                            <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $persistentCount }}</strong>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="h-2 w-2 rounded-full bg-indigo-500"></span> Repeating</span>
+                            <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $repeatingCount }}</strong>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="h-2 w-2 rounded-full bg-amber-500"></span> Single-session</span>
+                            <strong class="font-mono tabular-nums text-slate-900 dark:text-white">{{ $singleSessionCount }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </x-ui.chart-container>
+            <div>
+                <h2 class="text-sm font-bold">NSE Volume Gainers &amp; Spurts</h2>
+                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Breaks the 25-stock limitation of NSE's default web widget. Evaluates rolling 5-day (1W) and 10-day (2W) average volumes across listed securities to detect volume surges.</p>
+            </div>
+        </div>
+    </details>
 </div>
 @endsection
