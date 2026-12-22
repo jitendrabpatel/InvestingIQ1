@@ -1,0 +1,497 @@
+# Illuminate\Database\QueryException - Internal Server Error
+
+SQLSTATE[HY000]: General error: 1364 Field 'id' doesn't have a default value (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: u262763368_InvestingIQ, SQL: insert into `users` (`name`, `email`, `phone`, `password`, `google_id`, `role`, `subscription_tier`, `subscription_status`, `billing_cycle`, `updated_at`, `created_at`) values (j BABULAL PATEL, s@gmail.com, +917990229369, $2y$12$VW3prCMcW/ToiCm8OcrZnOvfRula99ed2er/cm8Fk1q7FWH23bX9W, ?, guest, FREE, EXPIRED, MONTHLY, 2026-12-08 11:21:02, 2026-12-08 11:21:02))
+
+PHP 8.4.28
+Laravel 13.44.1
+investingiq.brandclick.in
+
+## Stack Trace
+
+0 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+1 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:820
+2 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:44
+3 - vendor/laravel/framework/src/Illuminate/Database/Query/Processors/MySqlProcessor.php:35
+4 - vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php:4334
+5 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:2366
+6 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1741
+7 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1653
+8 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1455
+9 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1282
+10 - vendor/laravel/framework/src/Illuminate/Support/helpers.php:394
+11 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1281
+12 - app/Services/Auth/AccountService.php:26
+13 - app/Http/Controllers/RegistrationController.php:65
+14 - vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php:46
+15 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:276
+16 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:216
+17 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:835
+18 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+19 - vendor/laravel/framework/src/Illuminate/Auth/Middleware/RedirectIfAuthenticated.php:47
+20 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+21 - vendor/laravel/boost/src/Middleware/InjectBoost.php:22
+22 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+23 - app/Http/Middleware/RunBackgroundTasksWithoutCron.php:23
+24 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+25 - app/Http/Middleware/ForcePasswordChange.php:21
+26 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+27 - app/Http/Middleware/EnforceSingleDevice.php:27
+28 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+29 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php:52
+30 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+31 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleRequests.php:168
+32 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleRequests.php:93
+33 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+34 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestForgery.php:104
+35 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+36 - vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php:48
+37 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+38 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:120
+39 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:63
+40 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+41 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php:36
+42 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+43 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php:74
+44 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+45 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+46 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:834
+47 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:813
+48 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:777
+49 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:766
+50 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:200
+51 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+52 - vendor/laravel/mcp/src/Server/Middleware/AddAuthorizationFramingHeaders.php:18
+53 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+54 - vendor/laravel/mcp/src/Server/Middleware/AddWwwAuthenticateHeader.php:28
+55 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+56 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+57 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php:31
+58 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+59 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+60 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php:51
+61 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+62 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php:27
+63 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+64 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php:110
+65 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+66 - vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php:61
+67 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+68 - vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php:58
+69 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+70 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php:22
+71 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+72 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php:28
+73 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+74 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+75 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:175
+76 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:144
+77 - vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1228
+78 - public/index.php:20
+
+## Previous exception
+
+### 1. PDOException
+
+SQLSTATE[HY000]: General error: 1364 Field 'id' doesn't have a default value
+
+0 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:55
+1 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:55
+2 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:853
+3 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:820
+4 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:44
+5 - vendor/laravel/framework/src/Illuminate/Database/Query/Processors/MySqlProcessor.php:35
+6 - vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php:4334
+7 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:2366
+8 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1741
+9 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1653
+10 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1455
+11 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1282
+12 - vendor/laravel/framework/src/Illuminate/Support/helpers.php:394
+13 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1281
+14 - app/Services/Auth/AccountService.php:26
+15 - app/Http/Controllers/RegistrationController.php:65
+16 - vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php:46
+17 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:276
+18 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:216
+19 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:835
+20 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+21 - vendor/laravel/framework/src/Illuminate/Auth/Middleware/RedirectIfAuthenticated.php:47
+22 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+23 - vendor/laravel/boost/src/Middleware/InjectBoost.php:22
+24 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+25 - app/Http/Middleware/RunBackgroundTasksWithoutCron.php:23
+26 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+27 - app/Http/Middleware/ForcePasswordChange.php:21
+28 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+29 - app/Http/Middleware/EnforceSingleDevice.php:27
+30 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+31 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php:52
+32 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+33 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleRequests.php:168
+34 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleRequests.php:93
+35 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+36 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestForgery.php:104
+37 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+38 - vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php:48
+39 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+40 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:120
+41 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:63
+42 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+43 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php:36
+44 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+45 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php:74
+46 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+47 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+48 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:834
+49 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:813
+50 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:777
+51 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:766
+52 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:200
+53 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+54 - vendor/laravel/mcp/src/Server/Middleware/AddAuthorizationFramingHeaders.php:18
+55 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+56 - vendor/laravel/mcp/src/Server/Middleware/AddWwwAuthenticateHeader.php:28
+57 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+58 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+59 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php:31
+60 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+61 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+62 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php:51
+63 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+64 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php:27
+65 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+66 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php:110
+67 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+68 - vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php:61
+69 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+70 - vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php:58
+71 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+72 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php:22
+73 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+74 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php:28
+75 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+76 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+77 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:175
+78 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:144
+79 - vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1228
+80 - public/index.php:20
+
+## Request
+
+POST /register
+
+## Headers
+
+* **accept**: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+* **accept-encoding**: br, gzip
+* **accept-language**: en-US,en;q=0.9
+* **content-type**: application/x-www-form-urlencoded
+* **content-length**: 181
+* **cookie**: remember_web_59ba36addc2b2f9401580f014c7f58ea4e30989d=eyJpdiI6Ik4vNTZCWGdIT1JyVDAweEc0cEYwc2c9PSIsInZhbHVlIjoiSGZUcVZYbmVwakZHbXVPcjlyZG5hLzJvdkVZMHMrdmZOR2UzOHZvNEtoRnJJby95MDdteXJQRzVoZzMwbS9NZWpVQ2IzdHUzZXlDVzJqU1E3MGVkR3NNREQzUnZKZ3I0aGhoOUNkb0w1T0ZEeklVOUhVTzdoS1BDSlV0SXhXaERtR3MyWHV3WDdNWTIwRnRDb0V4dGowd2NheFRQa2Q4bDBCYTFwRFlSOWxEWHBoN1MyNmlGdjgvT0JHMjhRWmpiWkwxWnQ2L0hReWVqejAza3FDdEdJdk5maXZoK0lDZmVNaXFvclpXNXFMVT0iLCJtYWMiOiJjZGMyNjE4NGQ1Yjg1YjZlMDQ1NWVkZWZlODZmYjA5MTVhOWQwYWQxMzY3ZmE1ZmU4MzIxYTBmY2UxYjljMTFiIiwidGFnIjoiIn0%3D; remember_web_59ba36addc2b2f9401580f014c7f58ea4e30989d=eyJpdiI6IkJSaE5IMnpyTTYwamQySm96R1lqdGc9PSIsInZhbHVlIjoiUnFzL1B6aFNtZXZYdHpaTloyTEVqUmkrTDYvSjVNYWdhTW02OXdUVGwyVlcyNHA0MFdkNEQxVVRKU1ZvWEhVSUlLSkxHNjFDOUNvb1BHY0RKdnU2ejRoSWhteGl3Y3lVaVFyVFJsVk4rSnpPQXE0aFVWTTRROEpoV1g5RDVOSVYzSTNCdlVzbGFxMWJmMHlvNWsxMGdSOHRoSGYybHhRc2VLaW5BNys1MUJ5eXF0L2s1ZTd5Nit3VmtKbnBIUHFMUDlUaHp1NlFVVCtUVHFTbGJWRUZ6REl2MzNZOStGd3VyRFE0dHlmRGNhND0iLCJtYWMiOiIxZWUyM2M1YTU5ZTQ1ZDcyMzgyY2U3ZGNjMDE4ODQxNWQwMGQ4NDE0YWM3MjQzZmUzOWEwZjg5ZWIyZDE2Mjk3IiwidGFnIjoiIn0%3D; XSRF-TOKEN=eyJpdiI6IjQwVC9US1prU0JNenBKd0s0VG9abkE9PSIsInZhbHVlIjoiWThnSTVrTGNUbzNpbEJpaktSSWFPME5KaEpkUGJtazJjYk42SnYwcHVrSU11RTl4OThOWGorYldZVWR1V3RKcnlvM0hQcC9jTjRrZ21OK2dEemV3K1haNSt5U3p4cUZ5TklvQ2JFWFNQUHR6bHlpYU9UOGpzQ0xVUTdlVTlEeUYiLCJtYWMiOiJkNTE0MjBhNzZhMmM0MDM0YWQxMmFlMWRjZmUxMTAyZDkwMjRmNjM3YTJjYzFmYTIxM2U0OWYyZjBkODQ1OWJhIiwidGFnIjoiIn0%3D; laravel-session=eyJpdiI6IkRac09kdmRiSE1WbGwxenBRdllpM1E9PSIsInZhbHVlIjoicThyMlA2OGEzSENmTlF0L25uYzMxSzRoc0ZNNGhuUWl5Q25ZemVjQndFUUc5TzkrYjU4anFsbFFnL3hrdE4yYTdoZDRnMXhjSThUbzFudmF6RTF2MzNzeG01RmZmRFYySHhIdlpSaS96YjgxTHlSWjd3NHJYd25tMm04YkpDSVYiLCJtYWMiOiJkNzBiZDdkYTEwZDRhZmJlNzBmY2U5NmMwZTYwNzEzMTJhMTdiZDVmMWRmN2I2N2NhMWEzY2RhYTc0Mzk0M2Y4IiwidGFnIjoiIn0%3D
+* **host**: investingiq.brandclick.in
+* **referer**: https://investingiq.brandclick.in/register
+* **user-agent**: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+* **cache-control**: max-age=0
+* **x-forwarded-for**: 43.251.220.74
+* **x-forwarded-proto**: https
+* **x-real-ip**: 43.251.220.74
+* **x-real-port**: 54718
+* **x-forwarded-port**: 443
+* **x-port**: 443
+* **x-lscache**: 1
+* **sec-ch-ua**: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+* **sec-ch-ua-mobile**: ?0
+* **sec-ch-ua-platform**: "Windows"
+* **upgrade-insecure-requests**: 1
+* **origin**: https://investingiq.brandclick.in
+* **sec-fetch-site**: same-origin
+* **sec-fetch-mode**: navigate
+* **sec-fetch-user**: ?1
+* **sec-fetch-dest**: document
+* **priority**: u=0, i
+
+## Route Context
+
+controller: App\Http\Controllers\RegistrationController@store
+route name: register.post
+middleware: web, guest, throttle:8,1
+
+## Route Parameters
+
+No route parameter data available.
+
+## Database Queries
+
+* mysql - select * from `settings` (1.39 ms)
+* mysql - select * from `sessions` where `id` = 'sjG88zosGrs3tZjp8nHvRKOMaJQhs8EbkOpANLeO' limit 1 (0.43 ms)
+* mysql - select * from `cache` where `key` in ('laravel-cache-efe06b5a84edc9cffc999c4d3306eb8ad344c191') (0.36 ms)
+* mysql - select * from `cache` where `key` in ('laravel-cache-efe06b5a84edc9cffc999c4d3306eb8ad344c191:timer') (0.35 ms)
+* mysql - select * from `cache` where `key` in ('laravel-cache-efe06b5a84edc9cffc999c4d3306eb8ad344c191') (0.33 ms)
+* mysql - select * from `cache` where `key` = 'laravel-cache-efe06b5a84edc9cffc999c4d3306eb8ad344c191' limit 1 for update (0.32 ms)
+* mysql - update `cache` set `value` = 'i:3;' where `key` = 'laravel-cache-efe06b5a84edc9cffc999c4d3306eb8ad344c191' (0.33 ms)
+* mysql - select count(*) as `aggregate` from `users` where `email` = 's@GMAIL.COM' (0.36 ms)
+* mysql - select exists(select * from `users` where `phone` = '+917990229369' and (`phone_verified_at` is not null or `trial_ends_at` is not null)) as `exists` (0.41 ms)
+
+
+# Illuminate\Database\QueryException - Internal Server Error
+
+SQLSTATE[HY000]: General error: 1364 Field 'id' doesn't have a default value (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: u262763368_InvestingIQ, SQL: insert into `system_sync_logs` (`trade_date`, `synced_at`, `triggered_by`, `user_id`, `status`, `records_52wh`, `records_vg`, `records_bhavcopy`, `notes`, `updated_at`, `created_at`) values (2026-12-08 00:00:00, 2026-12-08 11:22:08, AUTO_FIRST_LOGIN, 1, FAILED, 0, 0, 0, Execution error: SQLSTATE[HY000]: General error: 1364 Field 'id' doesn't have a default value (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: u262763368_InvestingIQ, SQL: insert into `stocks` (`symbol`, `series`, `company_name`, `asset_class`, `updated_at`, `created_at`) values (AJPACK, ST, A J Packaging Limited, EQUITY, 2026-12-08 11:22:08, 2026-12-08 11:22:08)), 2026-12-08 11:22:08, 2026-12-08 11:22:08))
+
+PHP 8.4.28
+Laravel 13.44.1
+investingiq.brandclick.in
+
+## Stack Trace
+
+0 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:864
+1 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:820
+2 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:44
+3 - vendor/laravel/framework/src/Illuminate/Database/Query/Processors/MySqlProcessor.php:35
+4 - vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php:4334
+5 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:2366
+6 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1741
+7 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1653
+8 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1455
+9 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1282
+10 - vendor/laravel/framework/src/Illuminate/Support/helpers.php:394
+11 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1281
+12 - vendor/laravel/framework/src/Illuminate/Support/Traits/ForwardsCalls.php:23
+13 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:2940
+14 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:2956
+15 - app/Services/SystemSyncService.php:132
+16 - app/Services/Auth/LoginCompleter.php:50
+17 - app/Http/Controllers/AuthController.php:50
+18 - vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php:46
+19 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:276
+20 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:216
+21 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:835
+22 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+23 - vendor/laravel/boost/src/Middleware/InjectBoost.php:22
+24 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+25 - app/Http/Middleware/RunBackgroundTasksWithoutCron.php:23
+26 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+27 - app/Http/Middleware/ForcePasswordChange.php:21
+28 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+29 - app/Http/Middleware/EnforceSingleDevice.php:27
+30 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+31 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php:52
+32 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+33 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestForgery.php:104
+34 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+35 - vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php:48
+36 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+37 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:120
+38 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:63
+39 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+40 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php:36
+41 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+42 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php:74
+43 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+44 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+45 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:834
+46 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:813
+47 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:777
+48 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:766
+49 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:200
+50 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+51 - vendor/laravel/mcp/src/Server/Middleware/AddAuthorizationFramingHeaders.php:18
+52 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+53 - vendor/laravel/mcp/src/Server/Middleware/AddWwwAuthenticateHeader.php:28
+54 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+55 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+56 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php:31
+57 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+58 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+59 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php:51
+60 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+61 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php:27
+62 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+63 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php:110
+64 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+65 - vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php:61
+66 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+67 - vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php:58
+68 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+69 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php:22
+70 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+71 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php:28
+72 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+73 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+74 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:175
+75 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:144
+76 - vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1228
+77 - public/index.php:20
+
+## Previous exception
+
+### 1. PDOException
+
+SQLSTATE[HY000]: General error: 1364 Field 'id' doesn't have a default value
+
+0 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:55
+1 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:55
+2 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:853
+3 - vendor/laravel/framework/src/Illuminate/Database/Connection.php:820
+4 - vendor/laravel/framework/src/Illuminate/Database/MySqlConnection.php:44
+5 - vendor/laravel/framework/src/Illuminate/Database/Query/Processors/MySqlProcessor.php:35
+6 - vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php:4334
+7 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:2366
+8 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1741
+9 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1653
+10 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:1455
+11 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1282
+12 - vendor/laravel/framework/src/Illuminate/Support/helpers.php:394
+13 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php:1281
+14 - vendor/laravel/framework/src/Illuminate/Support/Traits/ForwardsCalls.php:23
+15 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:2940
+16 - vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php:2956
+17 - app/Services/SystemSyncService.php:132
+18 - app/Services/Auth/LoginCompleter.php:50
+19 - app/Http/Controllers/AuthController.php:50
+20 - vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php:46
+21 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:276
+22 - vendor/laravel/framework/src/Illuminate/Routing/Route.php:216
+23 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:835
+24 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+25 - vendor/laravel/boost/src/Middleware/InjectBoost.php:22
+26 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+27 - app/Http/Middleware/RunBackgroundTasksWithoutCron.php:23
+28 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+29 - app/Http/Middleware/ForcePasswordChange.php:21
+30 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+31 - app/Http/Middleware/EnforceSingleDevice.php:27
+32 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+33 - vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php:52
+34 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+35 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestForgery.php:104
+36 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+37 - vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php:48
+38 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+39 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:120
+40 - vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php:63
+41 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+42 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php:36
+43 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+44 - vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php:74
+45 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+46 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+47 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:834
+48 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:813
+49 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:777
+50 - vendor/laravel/framework/src/Illuminate/Routing/Router.php:766
+51 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:200
+52 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:180
+53 - vendor/laravel/mcp/src/Server/Middleware/AddAuthorizationFramingHeaders.php:18
+54 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+55 - vendor/laravel/mcp/src/Server/Middleware/AddWwwAuthenticateHeader.php:28
+56 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+57 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+58 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php:31
+59 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+60 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php:38
+61 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php:51
+62 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+63 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php:27
+64 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+65 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php:110
+66 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+67 - vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php:61
+68 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+69 - vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php:58
+70 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+71 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php:22
+72 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+73 - vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php:28
+74 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:219
+75 - vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php:137
+76 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:175
+77 - vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php:144
+78 - vendor/laravel/framework/src/Illuminate/Foundation/Application.php:1228
+79 - public/index.php:20
+
+## Request
+
+POST /login
+
+## Headers
+
+* **accept**: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+* **accept-encoding**: br, gzip
+* **accept-language**: en-US,en;q=0.9
+* **content-type**: application/x-www-form-urlencoded
+* **content-length**: 108
+* **cookie**: remember_web_59ba36addc2b2f9401580f014c7f58ea4e30989d=eyJpdiI6Ik4vNTZCWGdIT1JyVDAweEc0cEYwc2c9PSIsInZhbHVlIjoiSGZUcVZYbmVwakZHbXVPcjlyZG5hLzJvdkVZMHMrdmZOR2UzOHZvNEtoRnJJby95MDdteXJQRzVoZzMwbS9NZWpVQ2IzdHUzZXlDVzJqU1E3MGVkR3NNREQzUnZKZ3I0aGhoOUNkb0w1T0ZEeklVOUhVTzdoS1BDSlV0SXhXaERtR3MyWHV3WDdNWTIwRnRDb0V4dGowd2NheFRQa2Q4bDBCYTFwRFlSOWxEWHBoN1MyNmlGdjgvT0JHMjhRWmpiWkwxWnQ2L0hReWVqejAza3FDdEdJdk5maXZoK0lDZmVNaXFvclpXNXFMVT0iLCJtYWMiOiJjZGMyNjE4NGQ1Yjg1YjZlMDQ1NWVkZWZlODZmYjA5MTVhOWQwYWQxMzY3ZmE1ZmU4MzIxYTBmY2UxYjljMTFiIiwidGFnIjoiIn0%3D; remember_web_59ba36addc2b2f9401580f014c7f58ea4e30989d=eyJpdiI6IkJSaE5IMnpyTTYwamQySm96R1lqdGc9PSIsInZhbHVlIjoiUnFzL1B6aFNtZXZYdHpaTloyTEVqUmkrTDYvSjVNYWdhTW02OXdUVGwyVlcyNHA0MFdkNEQxVVRKU1ZvWEhVSUlLSkxHNjFDOUNvb1BHY0RKdnU2ejRoSWhteGl3Y3lVaVFyVFJsVk4rSnpPQXE0aFVWTTRROEpoV1g5RDVOSVYzSTNCdlVzbGFxMWJmMHlvNWsxMGdSOHRoSGYybHhRc2VLaW5BNys1MUJ5eXF0L2s1ZTd5Nit3VmtKbnBIUHFMUDlUaHp1NlFVVCtUVHFTbGJWRUZ6REl2MzNZOStGd3VyRFE0dHlmRGNhND0iLCJtYWMiOiIxZWUyM2M1YTU5ZTQ1ZDcyMzgyY2U3ZGNjMDE4ODQxNWQwMGQ4NDE0YWM3MjQzZmUzOWEwZjg5ZWIyZDE2Mjk3IiwidGFnIjoiIn0%3D; XSRF-TOKEN=eyJpdiI6Inlmd0hqZTJhQ2JlWDgyWVFjWXd1eHc9PSIsInZhbHVlIjoidXJiQ3RET2c5UDZXbFBCeWNJSDA2SFJ2OTlMelZtU3ZpaHQrWXkrMzNZUmZQQ3BndjlYZnVhRCthcUZLS040b29Wa25NWStTZTc5WTNsOFgrVHhtMGZ0d2Y3VXp4WTR2eFIyeDZmcGNvZmx6Ylg1dGJ5Z2xKZ0pHNjhzTXZpK1MiLCJtYWMiOiIyMTFkYzRmOGY0OWU4Zjg5YmQ0NzhmZDdkZTg5MjRlYWVhYThkNTYxYjNjYjEzNjZlZjY3NjVjOGQwODZjNGVkIiwidGFnIjoiIn0%3D; laravel-session=eyJpdiI6InBGL0pjamdabWdmeXJKOGc4aHZqenc9PSIsInZhbHVlIjoiTjB2VTFyTlRPKzJMZWY5QUZkdVZTYmhPbW5GOTVtZ1JIeElMQXExN2FjK2krOFdPVnZFd2E2ZVIxeXQrUXN0MXFIdFJsZ0F1VjBHQTN5azhQem5vemQxUkt1Mm53R3gvRmprTCtuNmd1Y1ZRc1lOaWZwK0VNdnpMdUhNbEVrNE4iLCJtYWMiOiJjZmFiZmY3ZTM1NzY3Y2RjYTAzZjUwMTVmYjZkMTMyZjE1MDg1ZDEwOGJkMTdkZmZmMGI4ODMzYjFkMmM4NWRiIiwidGFnIjoiIn0%3D
+* **host**: investingiq.brandclick.in
+* **referer**: https://investingiq.brandclick.in/login
+* **user-agent**: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
+* **cache-control**: max-age=0
+* **x-forwarded-for**: 43.251.220.74
+* **x-forwarded-proto**: https
+* **x-real-ip**: 43.251.220.74
+* **x-real-port**: 52652
+* **x-forwarded-port**: 443
+* **x-port**: 443
+* **x-lscache**: 1
+* **sec-ch-ua**: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+* **sec-ch-ua-mobile**: ?0
+* **sec-ch-ua-platform**: "Windows"
+* **upgrade-insecure-requests**: 1
+* **origin**: https://investingiq.brandclick.in
+* **sec-fetch-site**: same-origin
+* **sec-fetch-mode**: navigate
+* **sec-fetch-user**: ?1
+* **sec-fetch-dest**: document
+* **priority**: u=0, i
+
+## Route Context
+
+controller: App\Http\Controllers\AuthController@login
+route name: login.post
+middleware: web
+
+## Route Parameters
+
+No route parameter data available.
+
+## Database Queries
+
+* mysql - select * from `settings` (1.35 ms)
+* mysql - select * from `sessions` where `id` = 'sjG88zosGrs3tZjp8nHvRKOMaJQhs8EbkOpANLeO' limit 1 (0.45 ms)
+* mysql - delete from `sessions` where `last_activity` <= 1796721722 (0.66 ms)
+* mysql - select * from `cache` where `key` in ('laravel-cache-admin@algodhara.com|43.251.220.74') (0.37 ms)
+* mysql - select * from `users` where `email` = 'admin@algodhara.com' limit 1 (0.41 ms)
+* mysql - delete from `cache` where `key` in ('laravel-cache-admin@algodhara.com|43.251.220.74', 'laravel-cache-illuminate:cache:flexible:created:admin@algodhara.com|43.251.220.74') (0.36 ms)
+* mysql - delete from `cache` where `key` in ('laravel-cache-admin@algodhara.com|43.251.220.74:timer', 'laravel-cache-illuminate:cache:flexible:created:admin@algodhara.com|43.251.220.74:timer') (0.27 ms)
+* mysql - delete from `sessions` where `id` = 'sjG88zosGrs3tZjp8nHvRKOMaJQhs8EbkOpANLeO' (0.33 ms)
+* mysql - update `users` set `last_login_at` = '2026-12-08 11:22:03', `users`.`updated_at` = '2026-12-08 11:22:03' where `id` = 1 (0.36 ms)
+* mysql - insert into `login_events` (`user_id`, `method`, `successful`, `ip_address`, `user_agent`, `created_at`) values (1, 'password', 1, '43.251.220.74', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', '2026-12-08 11:22:03') (0.38 ms)
+* mysql - select exists(select * from `system_sync_logs` where `trade_date` = '2026-12-08' and `status` = 'SUCCESS') as `exists` (0.41 ms)
+* mysql - insert ignore into `cache_locks` (`key`, `owner`, `expiration`) values ('laravel-cache-nse_global_daily_sync_lock', 'R2NKSiR5uwVgBSab', 1796729103) (0.29 ms)
+* mysql - select max(`trade_date`) as `aggregate` from `daily_52w_highs` where `trade_date` < '2026-12-08' (0.68 ms)
+* mysql - select `consecutive_days`, `stock_id` from `daily_52w_highs` where `trade_date` = '2026-12-04' (0.45 ms)
+* mysql - select distinct `trade_date` from `daily_52w_highs` where `trade_date` <= '2026-12-08' order by `trade_date` desc limit 30 (0.5 ms)
+* mysql - select * from `stocks` where (`symbol` = '360ONE') limit 1 (0.46 ms)
+* mysql - select count(*) as `aggregate` from `daily_52w_highs` where `stock_id` = 115 and `trade_date` in ('2026-12-08 00:00:00', '2026-12-04 00:00:00', '2026-12-02 00:00:00', '2026-12-01 00:00:00', '2026-11-30 00:00:00', '2026-11-27 00:00:00', '2026-11-26 00:00:00', '2026-11-25 00:00:00', '2026-11-23 00:00:00', '2026-11-20 00:00:00', '2026-11-19 00:00:00', '2026-11-18 00:00:00', '2026-11-17 00:00:00', '2026-11-16 00:00:00', '2026-11-13 00:00:00', '2026-11-12 00:00:00', '2026-11-11 00:00:00', '2026-11-06 00:00:00', '2026-11-05 00:00:00', '2026-11-04 00:00:00', '2026-11-03 00:00:00', '2026-11-02 00:00:00', '2026-10-30 00:00:00', '2026-10-29 00:00:00', '2026-10-28 00:00:00', '2026-10-27 00:00:00', '2026-10-26 00:00:00', '2026-10-23 00:00:00', '2026-10-22 00:00:00', '2026-10-21 00:00:00') and date(`trade_date`) != '2026-12-08' (0.62 ms)
+* mysql - select * from `daily_52w_highs` where `stock_id` = 115 and date(`trade_date`) = '2026-12-08' limit 1 (0.43 ms)
+* mysql - update `daily_52w_highs` set `ltp` = 1249, `change_val` = 21, `p_change` = 1.7100977198697, `daily_52w_highs`.`updated_at` = '2026-12-08 11:22:08' where `id` = 22801 (0.37 ms)
+* mysql - select * from `stocks` where (`symbol` = 'AARTIDRUGS') limit 1 (0.34 ms)
+* mysql - select count(*) as `aggregate` from `daily_52w_highs` where `stock_id` = 129 and `trade_date` in ('2026-12-08 00:00:00', '2026-12-04 00:00:00', '2026-12-02 00:00:00', '2026-12-01 00:00:00', '2026-11-30 00:00:00', '2026-11-27 00:00:00', '2026-11-26 00:00:00', '2026-11-25 00:00:00', '2026-11-23 00:00:00', '2026-11-20 00:00:00', '2026-11-19 00:00:00', '2026-11-18 00:00:00', '2026-11-17 00:00:00', '2026-11-16 00:00:00', '2026-11-13 00:00:00', '2026-11-12 00:00:00', '2026-11-11 00:00:00', '2026-11-06 00:00:00', '2026-11-05 00:00:00', '2026-11-04 00:00:00', '2026-11-03 00:00:00', '2026-11-02 00:00:00', '2026-10-30 00:00:00', '2026-10-29 00:00:00', '2026-10-28 00:00:00', '2026-10-27 00:00:00', '2026-10-26 00:00:00', '2026-10-23 00:00:00', '2026-10-22 00:00:00', '2026-10-21 00:00:00') and date(`trade_date`) != '2026-12-08' (0.56 ms)
+* mysql - select * from `daily_52w_highs` where `stock_id` = 129 and date(`trade_date`) = '2026-12-08' limit 1 (0.38 ms)
+* mysql - update `daily_52w_highs` set `ltp` = 541.2, `high_price` = 550.75, `change_val` = 29.25, `p_change` = 5.7134485789628, `daily_52w_highs`.`updated_at` = '2026-12-08 11:22:08' where `id` = 22802 (0.36 ms)
+* mysql - select * from `stocks` where (`symbol` = 'ACUTAAS') limit 1 (0.34 ms)
+* mysql - select count(*) as `aggregate` from `daily_52w_highs` where `stock_id` = 173 and `trade_date` in ('2026-12-08 00:00:00', '2026-12-04 00:00:00', '2026-12-02 00:00:00', '2026-12-01 00:00:00', '2026-11-30 00:00:00', '2026-11-27 00:00:00', '2026-11-26 00:00:00', '2026-11-25 00:00:00', '2026-11-23 00:00:00', '2026-11-20 00:00:00', '2026-11-19 00:00:00', '2026-11-18 00:00:00', '2026-11-17 00:00:00', '2026-11-16 00:00:00', '2026-11-13 00:00:00', '2026-11-12 00:00:00', '2026-11-11 00:00:00', '2026-11-06 00:00:00', '2026-11-05 00:00:00', '2026-11-04 00:00:00', '2026-11-03 00:00:00', '2026-11-02 00:00:00', '2026-10-30 00:00:00', '2026-10-29 00:00:00', '2026-10-28 00:00:00', '2026-10-27 00:00:00', '2026-10-26 00:00:00', '2026-10-23 00:00:00', '2026-10-22 00:00:00', '2026-10-21 00:00:00') and date(`trade_date`) != '2026-12-08' (0.57 ms)
+* mysql - select * from `daily_52w_highs` where `stock_id` = 173 and date(`trade_date`) = '2026-12-08' limit 1 (0.41 ms)
+* mysql - update `daily_52w_highs` set `ltp` = 4295.2, `change_val` = -41.8, `p_change` = -0.96379986165552, `daily_52w_highs`.`updated_at` = '2026-12-08 11:22:08' where `id` = 22803 (0.34 ms)
+* mysql - select * from `stocks` where (`symbol` = 'ADROITINFO') limit 1 (0.33 ms)
+* mysql - select count(*) as `aggregate` from `daily_52w_highs` where `stock_id` = 2 and `trade_date` in ('2026-12-08 00:00:00', '2026-12-04 00:00:00', '2026-12-02 00:00:00', '2026-12-01 00:00:00', '2026-11-30 00:00:00', '2026-11-27 00:00:00', '2026-11-26 00:00:00', '2026-11-25 00:00:00', '2026-11-23 00:00:00', '2026-11-20 00:00:00', '2026-11-19 00:00:00', '2026-11-18 00:00:00', '2026-11-17 00:00:00', '2026-11-16 00:00:00', '2026-11-13 00:00:00', '2026-11-12 00:00:00', '2026-11-11 00:00:00', '2026-11-06 00:00:00', '2026-11-05 00:00:00', '2026-11-04 00:00:00', '2026-11-03 00:00:00', '2026-11-02 00:00:00', '2026-10-30 00:00:00', '2026-10-29 00:00:00', '2026-10-28 00:00:00', '2026-10-27 00:00:00', '2026-10-26 00:00:00', '2026-10-23 00:00:00', '2026-10-22 00:00:00', '2026-10-21 00:00:00') and date(`trade_date`) != '2026-12-08' (0.56 ms)
+* mysql - select * from `daily_52w_highs` where `stock_id` = 2 and date(`trade_date`) = '2026-12-08' limit 1 (0.38 ms)
+* mysql - select * from `stocks` where (`symbol` = 'AEROPLANE') limit 1 (0.33 ms)
+* mysql - select count(*) as `aggregate` from `daily_52w_highs` where `stock_id` = 199 and `trade_date` in ('2026-12-08 00:00:00', '2026-12-04 00:00:00', '2026-12-02 00:00:00', '2026-12-01 00:00:00', '2026-11-30 00:00:00', '2026-11-27 00:00:00', '2026-11-26 00:00:00', '2026-11-25 00:00:00', '2026-11-23 00:00:00', '2026-11-20 00:00:00', '2026-11-19 00:00:00', '2026-11-18 00:00:00', '2026-11-17 00:00:00', '2026-11-16 00:00:00', '2026-11-13 00:00:00', '2026-11-12 00:00:00', '2026-11-11 00:00:00', '2026-11-06 00:00:00', '2026-11-05 00:00:00', '2026-11-04 00:00:00', '2026-11-03 00:00:00', '2026-11-02 00:00:00', '2026-10-30 00:00:00', '2026-10-29 00:00:00', '2026-10-28 00:00:00', '2026-10-27 00:00:00', '2026-10-26 00:00:00', '2026-10-23 00:00:00', '2026-10-22 00:00:00', '2026-10-21 00:00:00') and date(`trade_date`) != '2026-12-08' (0.54 ms)
+* mysql - select * from `daily_52w_highs` where `stock_id` = 199 and date(`trade_date`) = '2026-12-08' limit 1 (0.37 ms)
+* mysql - insert into `daily_52w_highs` (`stock_id`, `trade_date`, `ltp`, `high_price`, `prev_close`, `change_val`, `p_change`, `prev_52w_high`, `prev_52w_date`, `consecutive_days`, `total_appearances_30d`, `is_new`, `updated_at`, `created_at`) values (199, '2026-12-08 00:00:00', 265.5, 265.5, 260.32, 5.18, 1.9898586355255, 263.65, '2026-12-07', 2, 3, 0, '2026-12-08 11:22:08', '2026-12-08 11:22:08') (6.39 ms)
+* mysql - select * from `stocks` where (`symbol` = 'AETHER') limit 1 (0.35 ms)
+* mysql - select count(*) as `aggregate` from `daily_52w_highs` where `stock_id` = 200 and `trade_date` in ('2026-12-08 00:00:00', '2026-12-04 00:00:00', '2026-12-02 00:00:00', '2026-12-01 00:00:00', '2026-11-30 00:00:00', '2026-11-27 00:00:00', '2026-11-26 00:00:00', '2026-11-25 00:00:00', '2026-11-23 00:00:00', '2026-11-20 00:00:00', '2026-11-19 00:00:00', '2026-11-18 00:00:00', '2026-11-17 00:00:00', '2026-11-16 00:00:00', '2026-11-13 00:00:00', '2026-11-12 00:00:00', '2026-11-11 00:00:00', '2026-11-06 00:00:00', '2026-11-05 00:00:00', '2026-11-04 00:00:00', '2026-11-03 00:00:00', '2026-11-02 00:00:00', '2026-10-30 00:00:00', '2026-10-29 00:00:00', '2026-10-28 00:00:00', '2026-10-27 00:00:00', '2026-10-26 00:00:00', '2026-10-23 00:00:00', '2026-10-22 00:00:00', '2026-10-21 00:00:00') and date(`trade_date`) != '2026-12-08' (0.59 ms)
+* mysql - select * from `daily_52w_highs` where `stock_id` = 200 and date(`trade_date`) = '2026-12-08' limit 1 (0.39 ms)
+* mysql - update `daily_52w_highs` set `ltp` = 1973, `change_val` = 94.1, `p_change` = 5.0082495076907, `daily_52w_highs`.`updated_at` = '2026-12-08 11:22:08' where `id` = 22805 (0.34 ms)
+* mysql - select * from `stocks` where (`symbol` = 'AJPACK') limit 1 (0.32 ms)
+* mysql - delete from `cache_locks` where `key` = 'laravel-cache-nse_global_daily_sync_lock' and `owner` = 'R2NKSiR5uwVgBSab' (0.32 ms)
