@@ -127,10 +127,12 @@
 
     <!-- Volume Gainers Data Table -->
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
+        <p class="stock-swipe-hint px-3 py-2 text-xs text-slate-600 dark:text-slate-300 lg:hidden">Swipe a stock’s figures for more. Tap + for details.</p>
         <x-ui.data-table
             label="Volume gainer stock results"
             caption="Stocks with detected trading-volume increases on the selected date"
             data-mobile-layout="expanded"
+            data-swipe-columns="4,5,3,6,7"
             :export-name="'volume-gainers-'.$selectedDate"
         >
                 <thead>
@@ -139,8 +141,8 @@
                         <th class="py-3.5 px-4 text-center">1W Volume Spurt</th>
                         <th class="py-3.5 px-4 text-center">2W Volume Spurt</th>
                         <th class="py-3.5 px-4 text-right" title="Shares traded that day (L = lakh)">Volume</th>
-                        <th class="py-3.5 px-4 text-right">LTP (₹)</th>
-                        <th class="py-3.5 px-4 text-right">% Chg</th>
+                        <th class="py-3.5 px-4 text-right" data-short-label="Price">LTP (₹)</th>
+                        <th class="py-3.5 px-4 text-right" data-short-label="Day change">% Chg</th>
                         <th class="py-3.5 px-4 text-right">Turnover</th>
                         <th class="py-3.5 px-4 text-center">Confidence</th>
                         <th class="py-3.5 px-4 text-center" data-export-ignore>Action</th>
@@ -150,7 +152,7 @@
                     @forelse($gainers as $g)
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group">
                             <!-- Symbol -->
-                            <td class="py-3 px-4" data-label="Symbol & Company">
+                            <td class="py-3 px-4" data-label="Symbol & Company" data-sort-value="{{ $g->stock->symbol }}">
                                 <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors block">
                                     {{ $g->stock->symbol }}
                                 </span>

@@ -96,6 +96,73 @@ const setDrawerOpen = (open, section = 'Menu') => {
     }
 };
 
+const installButton = drawer?.querySelector('[data-install-app]');
+const fullscreenButton = drawer?.querySelector('[data-fullscreen]');
+const installHelp = document.getElementById('install-help');
+if (installButton && fullscreenButton && installHelp) {
+    let installPrompt;
+    const standalone = matchMedia('(display-mode: standalone)');
+    const setHelp = (message = '') => {
+        installHelp.textContent = message;
+        installHelp.hidden = !message;
+        installButton.setAttribute('aria-expanded', String(Boolean(message)));
+    };
+    const updateAppControls = () => {
+        installButton.hidden = standalone.matches || Boolean(navigator.standalone);
+        fullscreenButton.hidden = !document.fullscreenEnabled;
+        fullscreenButton.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    };
+    updateAppControls();
+    standalone.addEventListener('change', updateAppControls);
+    document.addEventListener('fullscreenchange', updateAppControls);
+    window.addEventListener('beforeinstallprompt', (event) => {
+        // Leave the browser's own installation controls available on desktop.
+        if (!matchMedia('(max-width: 1023px)').matches) return;
+        event.preventDefault();
+        installPrompt = event;
+        installButton.hidden = false;
+    });
+    window.addEventListener('appinstalled', () => {
+        installPrompt = null;
+        installButton.hidden = true;
+        setHelp('InvestingIQ installed. Open it from your home screen.');
+    });
+    installButton.addEventListener('click', async () => {
+        if (installPrompt) {
+            const prompt = installPrompt;
+            installPrompt = null;
+            setHelp();
+            try {
+                await prompt.prompt();
+                return;
+            } catch {
+                // The prompt may expire while the menu is open.
+            }
+        }
+        if (!installHelp.hidden) {
+            setHelp();
+        } else if (!window.isSecureContext) {
+            setHelp('Open InvestingIQ over HTTPS to install the app.');
+        } else if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+            setHelp('In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.');
+        } else {
+            setHelp('Open the browser menu and choose Add to Home screen or Install app. Choose Install if prompted, then launch InvestingIQ from the new icon.');
+        }
+    });
+    fullscreenButton.addEventListener('click', async () => {
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else {
+                await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+            }
+            setDrawerOpen(false);
+        } catch {
+            setHelp('Full screen is unavailable in this browser. Try opening InvestingIQ from your home screen.');
+        }
+    });
+}
+
 document.querySelectorAll('[data-drawer-open]').forEach((button) => {
     button.addEventListener('click', () => setDrawerOpen(true, button.dataset.drawerOpen || 'Menu'));
 });
@@ -467,7 +534,7 @@ document.querySelectorAll('[data-export-toggle]').forEach((button) => {
 
 const exportCellText = (cell) => {
     const clone = cell.cloneNode(true);
-    clone.querySelectorAll('[data-sort-indicator], [data-mobile-row-toggle]').forEach((indicator) => indicator.remove());
+    clone.querySelectorAll('[data-sort-indicator], [data-mobile-row-toggle], .stock-metrics').forEach((indicator) => indicator.remove());
 
     return clone.innerText.trim().replace(/\s+/g, ' ');
 };
@@ -902,6 +969,7 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
         const gapList = region.hasAttribute('data-gap-list');
         const stockIndex = gapList ? 1 : Number(region.dataset.stockColumn ?? 0);
         const columns = gapList ? [1, 6, 8] : stockIndex === 1 ? [1, 0, 2] : [0, 1, 2];
+        const swipeColumns = region.dataset.swipeColumns?.split(',').map(Number);
         const markColumns = (row) => {
             columns.forEach((index, position) => {
                 row.cells[index]?.setAttribute('data-preview', String(position));
@@ -922,6 +990,29 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
                 const button = document.createElement('button');
                 const identity = identityCell.firstChild?.textContent.trim()
                     || identityCell.firstElementChild?.textContent.trim().replace(/\s+/g, ' ');
+                if (swipeColumns) {
+                    const metrics = document.createElement('dl');
+                    metrics.className = 'stock-metrics';
+                    metrics.tabIndex = 0;
+                    metrics.setAttribute('aria-label', `More figures for ${identity}, swipe horizontally`);
+                    for (const index of swipeColumns) {
+                        const cell = row.cells[index];
+                        const heading = table.tHead.rows[0].cells[index];
+                        const metric = document.createElement('div');
+                        const label = document.createElement('dt');
+                        const value = document.createElement('dd');
+                        label.textContent = heading.dataset.shortLabel || cell.dataset.label;
+                        value.textContent = cell.textContent.trim().replace(/\s+/g, ' ');
+                        if (cell.querySelector('.text-emerald-700')) {
+                            value.className = 'text-emerald-700 dark:text-emerald-400';
+                        } else if (cell.querySelector('.text-rose-700')) {
+                            value.className = 'text-rose-700 dark:text-rose-400';
+                        }
+                        metric.append(label, value);
+                        metrics.append(metric);
+                    }
+                    identityCell.append(metrics);
+                }
                 button.type = 'button';
                 button.className = 'mobile-stock-row-toggle';
                 button.dataset.mobileRowToggle = '';

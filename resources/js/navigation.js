@@ -157,6 +157,7 @@ export const showMenuSection = (section) => {
     input.dispatchEvent(new Event('input'));
     input.closest('label').hidden = !full;
     quickMenu.querySelector('[data-account-actions]').hidden = !full;
+    quickMenu.querySelector('[data-app-actions]').hidden = !full;
     const title = section === 'Market' ? 'Stocks' : section;
     quickMenu.querySelector('[data-drawer-title]').textContent = title;
     quickMenu.querySelector('[data-drawer-panel]').setAttribute('aria-label', title);

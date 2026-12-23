@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="manifest" href="{{ asset('app.webmanifest') }}">
+    <link rel="icon" href="{{ asset('investingiq.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
+    <meta name="theme-color" content="#212276">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="InvestingIQ">
     <title>@yield('title', 'InvestingIQ - Intelligent Stock Momentum & Analytics')</title>
     
     <!-- Prevent a theme flash while the application stylesheet loads. -->
@@ -57,34 +64,11 @@
                 >
                     <x-ui.icon name="menu" />
                 </button>
-                <div class="flex min-w-0 items-center gap-3">
-                    <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
-                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl lg:block lg:h-10 lg:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
-                            <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
-                                <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
-                                <svg class="w-6 h-6 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="3" y="14" width="2.5" height="6" rx="1.25" fill="#6366f1" fill-opacity="0.6"/>
-                                    <rect x="8.5" y="10" width="2.5" height="10" rx="1.25" fill="#818cf8" fill-opacity="0.8"/>
-                                    <rect x="14" y="6" width="2.5" height="14" rx="1.25" fill="#06b6d4" fill-opacity="0.9"/>
-                                    <path d="M4 14.5L9.7 10.5L15.2 6.5L20 2" stroke="url(#nav-iq-grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <circle cx="20" cy="2.5" r="2" fill="#22d3ee"/>
-                                    <circle cx="20" cy="2.5" r="3.8" stroke="#22d3ee" stroke-opacity="0.5" stroke-width="1"/>
-                                    <defs>
-                                        <linearGradient id="nav-iq-grad" x1="4" y1="14.5" x2="20" y2="2" gradientUnits="userSpaceOnUse">
-                                            <stop stop-color="#818cf8"/>
-                                            <stop offset="0.5" stop-color="#a855f7"/>
-                                            <stop offset="1" stop-color="#22d3ee"/>
-                                        </linearGradient>
-                                    </defs>
-                                </svg>
-                            </div>
-                        </div>
+                <div class="app-brand flex min-w-0 items-center gap-3">
+                    <a href="{{ route('dashboard') }}" aria-label="InvestingIQ dashboard" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
+                        <img src="{{ asset('investingiq.svg') }}" alt="" width="40" height="40" class="size-8 shrink-0 lg:size-10">
                         <div class="min-w-0">
-                            <span class="font-heading text-lg font-extrabold tracking-tight lg:hidden">Algo<span class="text-indigo-600 dark:text-indigo-300">Dhara</span></span>
-                            <span class="hidden lg:flex text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white items-center gap-1 sm:gap-2 font-heading whitespace-nowrap">
-                                Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
-                                <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 xl:inline-flex">NSE Data</span>
-                            </span>
+                            <span class="font-heading whitespace-nowrap text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Investing<span class="text-indigo-600 dark:text-indigo-300">IQ</span></span>
                             <span class="hidden whitespace-nowrap text-[11px] font-medium text-slate-500 dark:text-slate-400 xl:block">Algorithmic Momentum &amp; Intelligence</span>
                         </div>
                     </a>
@@ -158,7 +142,7 @@
                             </span>
                         </a>
                     @else
-                        <a href="{{ route('login') }}" class="px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition">
+                        <a href="{{ route('login') }}" class="px-0 py-1.5 sm:px-3 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition">
                             Sign In
                         </a>
                         <a href="{{ route('register') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 lg:flex">
@@ -207,6 +191,15 @@
             <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
                 <strong data-drawer-title class="font-heading text-lg font-extrabold">Menu</strong>
                 <button type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300" aria-label="Close navigation menu" data-drawer-close>Close</button>
+            </div>
+            <div data-app-actions class="border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" data-install-app aria-expanded="false" aria-controls="install-help" class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-2 text-sm font-bold text-white">
+                        <img src="{{ asset('investingiq.svg') }}" alt="" width="24" height="24"> Add to Home Screen
+                    </button>
+                    <button type="button" hidden data-fullscreen class="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-semibold dark:border-slate-700">Full screen</button>
+                </div>
+                <div id="install-help" hidden class="mt-2 rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800" role="status"></div>
             </div>
             <div data-drawer-scroll class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 <a data-resume hidden class="mb-2 rounded-xl bg-indigo-50 px-3 py-3 text-sm font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200"></a>

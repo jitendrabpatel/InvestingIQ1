@@ -167,7 +167,7 @@
         </div>
 
         <div class="glass-card p-4 rounded-2xl">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Appearances</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Appearances</div>
             <div class="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
                 {{ $totalAppearances }}
             </div>
@@ -396,10 +396,11 @@
         </div>
     </div>
 
+    <p class="text-sm text-slate-600 dark:text-slate-300 lg:hidden">Tap a stock to highlight its dates. Double-tap for details.</p>
     <!-- Calendar Column Matrix Table Container with Interactive Screen-Fit & Horizontal Scroll -->
     <div id="matrix-container-panel" data-skeleton-region class="glass-panel rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xl transition-all">
         <div tabindex="0" role="region" aria-label="Trading dates, latest first" id="matrix-scroll-wrapper" class="overflow-x-auto custom-scrollbar max-h-[70dvh] md:max-h-[calc(100dvh-7rem)] relative scroll-smooth">
-            <table id="matrix-table" class="w-full text-left border-collapse transition-all">
+            <table id="matrix-table" class="w-full text-left border-collapse">
                 <!-- Table Headers: Trading Dates in Header with Blue Theme -->
                 <thead class="sticky top-0 z-20 shadow-md">
                     <tr id="matrix-header-row" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white text-xs font-bold divide-x divide-slate-700/80">
@@ -408,14 +409,14 @@
                                 $dObj = \Carbon\Carbon::parse($dateStr);
                                 $colCount = count($matrixData[$dateStr] ?? []);
                             @endphp
-                            <th class="matrix-th py-2.5 px-2.5 text-center tracking-wider bg-[#102a4e] text-white border-b-2 border-indigo-400 transition-all" data-date-idx="{{ $dateIndex }}">
+                            <th class="matrix-th py-2.5 px-2.5 text-center tracking-wider bg-[#102a4e] text-white border-b-2 border-indigo-400 transition-colors" data-date-idx="{{ $dateIndex }}">
                                 <div class="font-extrabold text-xs sm:text-sm text-cyan-300 matrix-th-date">
                                     {{ $dObj->format('d-M-Y') }}
                                 </div>
                                 <div class="text-[10px] text-slate-300 font-normal flex items-center justify-center gap-1 mt-0.5 matrix-th-sub">
                                     <span>{{ $dObj->format('l') }}</span>
                                     <span>•</span>
-                                    <span class="font-bold text-amber-300">{{ $colCount }} Stocks</span>
+                                    <span class="font-bold text-amber-300">{{ $colCount }} {{ $colCount === 1 ? 'stock' : 'stocks' }}</span>
                                 </div>
                             </th>
                         @endforeach
@@ -467,9 +468,11 @@
                                             <div class="stock-item group relative rounded-xl p-2 border transition-all duration-150 cursor-pointer shadow-sm hover:shadow-md {{ $bgClass }}"
                                                  title="{{ !empty($item['index_names']) ? 'Nifty Indices: '.implode(', ', $item['index_names']) : $item['company_name'] }}"
                                                  data-symbol="{{ $sym }}"
-                                                 onmouseenter="highlightSymbol('{{ $sym }}')"
-                                                 onmouseleave="unhighlightSymbol()"
-                                                 onclick="openStockTimelineModal('{{ $sym }}')">
+                                                 role="button" tabindex="0" aria-haspopup="dialog"
+                                                 onpointerenter="if (event.pointerType === 'mouse') highlightSymbol(this.dataset.symbol)"
+                                                 onpointerleave="if (event.pointerType === 'mouse') unhighlightSymbol()"
+                                                 onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openStockTimelineModal(this.dataset.symbol); }"
+                                                 onclick="selectMatrixStock(event, this)">
 
                                                 <!-- Top Row: Stock Symbol & Confluence Icon -->
                                                 <div class="flex items-center justify-between gap-1">
@@ -518,12 +521,12 @@
 
         <!-- Modal Top Header -->
         <div class="p-5 border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 flex items-center justify-between gap-4">
-            <div class="flex items-center space-x-3.5">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-400 text-white flex items-center justify-center font-black text-lg shadow-lg shadow-indigo-500/25">
+            <div class="flex min-w-0 items-center gap-3">
+                <div class="max-lg:hidden w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-400 text-white flex items-center justify-center font-black text-lg shadow-lg shadow-indigo-500/25">
                     <span id="stl-icon">STK</span>
                 </div>
-                <div>
-                    <div class="flex items-center gap-2">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
                         <h3 id="stl-symbol" class="text-xl font-black text-slate-900 dark:text-white tracking-tight"></h3>
                         <span id="stl-series" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">EQ</span>
                         <span id="stl-sector" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30">Sector</span>
@@ -532,7 +535,7 @@
                 </div>
             </div>
 
-            <button onclick="closeStockTimelineModal()" 
+            <button aria-label="Close stock details" onclick="closeStockTimelineModal()"
                     class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -544,27 +547,27 @@
         <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar flex-1 bg-white/40 dark:bg-slate-950/40">
 
             <!-- Executive Metrics Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="timeline-summary grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
-                    <div class="text-[10px] uppercase font-bold text-slate-400">Total Appearances</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Appearances</div>
                     <div id="stl-total-count" class="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-0.5">—</div>
                     <div id="stl-sub-appearances" class="text-[10px] text-slate-500 mt-0.5">52WH & VG</div>
                 </div>
 
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
-                    <div class="text-[10px] uppercase font-bold text-slate-400">Cumulative Gain</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Price change</div>
                     <div id="stl-cum-gain" class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">—</div>
-                    <div class="text-[10px] text-slate-500 mt-0.5">Since 1st Breakout</div>
+                    <div id="stl-since" class="text-[10px] text-slate-500 mt-0.5"></div>
                 </div>
 
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
-                    <div class="text-[10px] uppercase font-bold text-slate-400">Max Streak / Spurt</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Peak activity</div>
                     <div id="stl-max-streak" class="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">—</div>
-                    <div class="text-[10px] text-slate-500 mt-0.5">Consecutive Days</div>
+                    <div id="stl-peak-label" class="text-[10px] text-slate-500 mt-0.5"></div>
                 </div>
 
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center">
-                    <div class="text-[10px] uppercase font-bold text-slate-400">Latest LTP</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Last price</div>
                     <div id="stl-latest-ltp" class="text-xl font-black text-slate-900 dark:text-white mt-0.5">—</div>
                     <div id="stl-date-span" class="text-[10px] text-slate-500 mt-0.5">—</div>
                 </div>
@@ -572,20 +575,18 @@
 
             <!-- Complete Lifetime Appearance Journey Timeline Table -->
             <div class="space-y-3">
-                <div class="flex items-center justify-between">
-                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                        <span>🗓️</span> Complete Lifetime Appearance Timeline (All DB Dates)
-                    </h4>
-                    <span class="text-[11px] text-slate-500 italic">Includes dates outside current matrix window</span>
+                <div>
+                    <h4 class="font-bold text-slate-900 dark:text-white">All appearances</h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Includes dates outside the selected range.</p>
                 </div>
 
-                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="timeline-table overflow-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm" role="region" aria-label="All stock appearances" tabindex="0">
                     <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs">
                         <thead class="bg-slate-50 dark:bg-slate-850 text-slate-600 dark:text-slate-400 uppercase text-[10px] font-bold">
                             <tr>
-                                <th class="px-4 py-3">Trading Date</th>
+                                <th class="px-4 py-3">Date</th>
                                 <th class="px-3 py-3 text-right">LTP (₹)</th>
-                                <th class="px-3 py-3 text-right">Day % Change</th>
+                                <th class="px-3 py-3 text-right">Day %</th>
                                 <th class="px-3 py-3">Classification & Trigger</th>
                                 <th class="px-3 py-3 text-center">Streak</th>
                                 <th class="px-3 py-3 text-center">Volume Surge</th>
@@ -609,14 +610,14 @@
                 </a>
                 <a id="stl-risk-link" href="#"
                    class="px-3.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 font-bold text-xs transition flex items-center gap-1.5">
-                    <span>🧮</span> Calculate Position Size
+                    Position size
                 </a>
             </div>
 
             <div class="flex items-center gap-2">
                 <button type="button" onclick="filterSymbol(currentTimelineSymbol); closeStockTimelineModal();"
                         class="px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/30 hover:bg-indigo-100 font-bold text-xs transition flex items-center gap-1.5">
-                    <span>🔍</span> Focus in Matrix
+                    Focus in matrix
                 </button>
                 <button type="button" onclick="closeStockTimelineModal()"
                         class="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-semibold text-xs transition">
@@ -635,14 +636,15 @@
         <span id="float-count" class="text-xs text-slate-600 dark:text-slate-400"></span>
     </div>
     <div class="flex items-center gap-1.5">
-        <button type="button" onclick="jumpToNextOccurrence()"
+        <button type="button" data-next-date onclick="jumpToNextOccurrence()"
                 class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-1 shadow-sm">
-            <span>⬇ Jump to Next</span>
+            <span>Next date</span>
         </button>
         <button type="button" onclick="openStockTimelineModal(activeHighlightSymbol)"
                 class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-500/30 transition flex items-center gap-1">
-            <span>🗓️ Full Journey</span>
+            <span>Details</span>
         </button>
+        <button type="button" onclick="clearHighlight()" aria-label="Clear highlighted dates" class="size-11 rounded-lg text-xl">×</button>
     </div>
 </div>
 
@@ -899,7 +901,7 @@
                                 title="Highlight across calendar columns">
                             🔍 Track
                         </button>
-                        <a href="/risk-calculator?symbol=${stk.symbol}&price=${stk.ltp}" 
+                        <a href="/risk-calculator?symbol=${encodeURIComponent(stk.symbol)}&price=${stk.ltp}"
                            class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 dark:bg-emerald-900/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50 transition"
                            title="Calculate position size in Risk Calculator">
                             🧮 Calc
@@ -971,53 +973,75 @@
     }
 
     let currentTimelineSymbol = null;
+    let matchingCards = [];
     let currentOccurrenceIndex = 0;
     let floatingBarTimeout = null;
 
-    // Cross-column hover synchronization with floating occurrence counter
-    function highlightSymbol(symbol) {
-        if (!symbol) return;
+    const matrix = document.getElementById('matrix-table');
+    const phoneMatrix = matchMedia('(max-width: 1023px)');
+    const occurrenceBar = document.getElementById('floating-occurrence-bar');
+    let lastTap = null;
+    let pinned = false;
+
+    function selectMatrixStock(event, card) {
+        const symbol = card.dataset.symbol;
+        if ((!phoneMatrix.matches && event.pointerType !== 'touch') || event.detail === 0) {
+            openStockTimelineModal(symbol);
+            return;
+        }
+
+        const now = performance.now();
+        if (lastTap?.card === card && now - lastTap.time <= 400) {
+            lastTap = null;
+            openStockTimelineModal(symbol);
+            return;
+        }
+
+        lastTap = { card, time: now };
+        pinned = true;
+        highlightSymbol(symbol, card);
+    }
+
+    function highlightSymbol(symbol, selected = null) {
+        if (!symbol || (pinned && !selected)) return;
         activeHighlightSymbol = symbol;
         clearTimeout(floatingBarTimeout);
-
-        let matchCount = 0;
-        const allCards = document.querySelectorAll('.stock-item');
-        allCards.forEach(card => {
-            if (card.getAttribute('data-symbol') === symbol) {
-                card.classList.add('highlight-active');
-                card.classList.remove('dimmed');
-                matchCount++;
-            } else {
-                card.classList.remove('highlight-active');
-                card.classList.add('dimmed');
-            }
+        matchingCards = [];
+        matrix.querySelectorAll('.stock-item').forEach(card => {
+            const match = card.dataset.symbol === symbol;
+            card.classList.toggle('highlight-active', match);
+            card.classList.toggle('dimmed', !match);
+            if (match) matchingCards.push(card);
         });
+        matchingCards.sort((a, b) => a.closest('td').cellIndex - b.closest('td').cellIndex);
+        currentOccurrenceIndex = matchingCards.indexOf(selected);
+        const dates = new Set(matchingCards.map(card => card.closest('td').cellIndex));
+        matrix.querySelectorAll('.matrix-th').forEach(th => th.classList.toggle('matrix-match', dates.has(th.cellIndex)));
+        document.getElementById('float-sym').textContent = symbol;
+        document.getElementById('float-count').textContent = `${dates.size} ${dates.size === 1 ? 'date' : 'dates'}`;
+        occurrenceBar.querySelector('[data-next-date]').hidden = dates.size < 2;
+        occurrenceBar.classList.remove('hidden');
+    }
 
-        if (matchCount > 0) {
-            const floatBar = document.getElementById('floating-occurrence-bar');
-            if (floatBar) {
-                document.getElementById('float-sym').innerText = symbol;
-                document.getElementById('float-count').innerText = `${matchCount} visible in current view`;
-                floatBar.classList.remove('hidden');
-            }
-        }
+    function clearHighlight() {
+        clearTimeout(floatingBarTimeout);
+        pinned = false;
+        lastTap = null;
+        activeHighlightSymbol = null;
+        occurrenceBar.classList.add('hidden');
+        matrix.querySelectorAll('.matrix-match').forEach(th => th.classList.remove('matrix-match'));
+        applySymbolFilter(document.getElementById('matrix-search')?.value.trim() || '');
     }
 
     function unhighlightSymbol() {
-        floatingBarTimeout = setTimeout(() => {
-            activeHighlightSymbol = null;
-            const allCards = document.querySelectorAll('.stock-item');
-            allCards.forEach(card => {
-                card.classList.remove('highlight-active', 'dimmed');
-            });
-            document.getElementById('floating-occurrence-bar')?.classList.add('hidden');
-        }, 150);
+        if (!pinned) floatingBarTimeout = setTimeout(clearHighlight, 200);
     }
 
-    // Auto-scroll matrix directly to next occurrence of the hovered stock
+    occurrenceBar?.addEventListener('pointerenter', () => clearTimeout(floatingBarTimeout));
+    occurrenceBar?.addEventListener('pointerleave', unhighlightSymbol);
+
     function jumpToNextOccurrence() {
         if (!activeHighlightSymbol) return;
-        const matchingCards = Array.from(document.querySelectorAll(`.stock-item[data-symbol="${activeHighlightSymbol}"]`));
         if (matchingCards.length === 0) return;
 
         currentOccurrenceIndex = (currentOccurrenceIndex + 1) % matchingCards.length;
@@ -1037,6 +1061,11 @@
     });
 
     function filterSymbol(symbol) {
+        if (activeHighlightSymbol) clearHighlight();
+        applySymbolFilter(symbol);
+    }
+
+    function applySymbolFilter(symbol) {
         const searchInput = document.getElementById('matrix-search');
         if (searchInput && symbol) searchInput.value = symbol;
 
@@ -1051,7 +1080,7 @@
         if (!symbol) {
             allCards.forEach(c => {
                 c.classList.remove('highlight-active', 'dimmed');
-                c.parentElement.style.opacity = '1';
+
             });
             return;
         }
@@ -1061,11 +1090,11 @@
             if (sym && sym.toUpperCase().includes(symbol.toUpperCase())) {
                 card.classList.add('highlight-active');
                 card.classList.remove('dimmed');
-                card.parentElement.style.opacity = '1';
+
             } else {
                 card.classList.remove('highlight-active');
                 card.classList.add('dimmed');
-                card.parentElement.style.opacity = '0.35';
+
             }
         });
     }
@@ -1077,45 +1106,52 @@
         filterSymbol('');
     }
 
+    let timelineRequest;
     // Open Complete Stock Lifetime Journey & Timeline Modal
     async function openStockTimelineModal(symbol) {
         if (!symbol) return;
         currentTimelineSymbol = symbol;
+        timelineRequest?.abort();
+        timelineRequest = new AbortController();
+        const { signal } = timelineRequest;
+        const encodedSymbol = encodeURIComponent(symbol);
+        document.getElementById('stl-sub-appearances').textContent = '';
+        document.getElementById('stl-peak-label').textContent = '';
+        document.getElementById('stl-since').textContent = '';
+        document.querySelector('#stock-timeline-modal .overflow-y-auto').scrollTop = 0;
+        document.querySelector('#stock-timeline-modal .timeline-table').scrollTo(0, 0);
 
         // Set initial skeleton / loading state
         document.getElementById('stl-icon').innerText = symbol.substring(0, 3);
         document.getElementById('stl-symbol').innerText = symbol;
-        document.getElementById('stl-company').innerText = 'Loading appearance journey...';
+        document.getElementById('stl-company').innerText = 'Loading stock details…';
         document.getElementById('stl-series').innerText = 'EQ';
         document.getElementById('stl-sector').innerText = '...';
         document.getElementById('stl-total-count').innerText = '...';
         document.getElementById('stl-cum-gain').innerText = '...';
         document.getElementById('stl-max-streak').innerText = '...';
         document.getElementById('stl-latest-ltp').innerText = '...';
-        document.getElementById('stl-date-span').innerText = 'Querying database...';
+        document.getElementById('stl-date-span').innerText = '';
 
         document.getElementById('stl-timeline-rows').innerHTML = `
             <tr>
                 <td colspan="7" class="py-12 text-center text-slate-500">
                     <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-indigo-500 border-t-transparent mb-2"></div>
-                    <div class="font-bold text-xs">Querying all lifetime appearances for ${symbol}...</div>
+                    <div class="font-bold text-xs">Loading appearances…</div>
                 </td>
             </tr>
         `;
 
-        document.getElementById('stl-tv-link').href = `https://www.tradingview.com/chart/?symbol=NSE%3A${symbol}`;
-        document.getElementById('stl-risk-link').href = `/risk-calculator?symbol=${symbol}`;
+        document.getElementById('stl-tv-link').href = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodedSymbol}`;
+        document.getElementById('stl-risk-link').href = `/risk-calculator?symbol=${encodedSymbol}`;
 
         document.getElementById('stock-timeline-modal').classList.remove('hidden');
 
         try {
-            const response = await fetch(`/api/stock-timeline/${symbol}`);
+            const response = await fetch(`/api/stock-timeline/${encodedSymbol}`, { signal });
             const data = await response.json();
-
-            if (!data.success) {
-                showToast(data.message || 'Error loading timeline', 'error');
-                return;
-            }
+            if (signal.aborted) return;
+            if (!response.ok || !data.success) throw new Error('Stock history unavailable');
 
             const stk = data.stock;
             const timeline = data.timeline || [];
@@ -1130,17 +1166,20 @@
             document.getElementById('stl-sector').innerText = stk.sector;
 
             document.getElementById('stl-total-count').innerText = stk.total_appearances;
-            document.getElementById('stl-sub-appearances').innerText = `${stk.total_52w}x 52WH • ${stk.total_vg}x VG • ${stk.confluence_count}x Confluence`;
+            document.getElementById('stl-sub-appearances').innerText = `${stk.total_52w} highs · ${stk.total_vg} volume · ${stk.confluence_count} both`;
 
             const gainElem = document.getElementById('stl-cum-gain');
+            document.getElementById('stl-since').textContent = `Since ${stk.first_seen_date}`;
             gainElem.innerText = (stk.cumulative_gain_pct >= 0 ? '+' : '') + stk.cumulative_gain_pct + '%';
             gainElem.className = 'text-xl font-black mt-0.5 ' + (stk.cumulative_gain_pct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400');
 
-            document.getElementById('stl-max-streak').innerText = (stk.max_streak > 1 ? `${stk.max_streak} Days 🔥` : (stk.max_volume_spurt > 0 ? `${stk.max_volume_spurt}x 💥` : '1 Day'));
+            const showStreak = stk.max_streak > 1 || !stk.max_volume_spurt;
+            document.getElementById('stl-max-streak').textContent = showStreak ? `${stk.max_streak || 1}d` : `${stk.max_volume_spurt}×`;
+            document.getElementById('stl-peak-label').textContent = showStreak ? 'Longest streak' : 'Volume spurt';
             document.getElementById('stl-latest-ltp').innerText = '₹' + parseFloat(stk.current_ltp).toFixed(2);
-            document.getElementById('stl-date-span').innerText = `From ${stk.first_seen_date} to ${stk.latest_seen_date}`;
+            document.getElementById('stl-date-span').innerText = stk.latest_seen_date;
 
-            document.getElementById('stl-risk-link').href = `/risk-calculator?symbol=${stk.symbol}&price=${stk.current_ltp}`;
+            document.getElementById('stl-risk-link').href = `/risk-calculator?symbol=${encodedSymbol}&price=${stk.current_ltp}`;
 
             // Render Timeline Rows
             let rowsHtml = '';
@@ -1158,7 +1197,7 @@
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <span class="font-bold text-slate-900 dark:text-white font-mono">${item.formatted_date}</span>
                                 ${idx === 0 ? '<span class="ml-1.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">LATEST</span>' : ''}
-                                ${idx === timeline.length - 1 ? '<span class="ml-1.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">FIRST BREAKOUT</span>' : ''}
+                                ${idx === timeline.length - 1 ? '<span class="ml-1.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">First record</span>' : ''}
                             </td>
                             <td class="px-3 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">
                                 ₹${parseFloat(item.ltp).toFixed(2)}
@@ -1201,7 +1240,11 @@
             document.getElementById('stl-timeline-rows').innerHTML = rowsHtml;
 
         } catch (err) {
-            console.error(err);
+            if (signal.aborted) return;
+            document.getElementById('stl-company').textContent = 'Stock history unavailable';
+            document.querySelectorAll('#stock-timeline-modal [id^="stl-"]').forEach(element => {
+                if (element.textContent === '...') element.textContent = '—';
+            });
             document.getElementById('stl-timeline-rows').innerHTML = `
                 <tr><td colspan="7" class="py-6 text-center text-rose-500 font-bold">Failed to load appearance timeline. Please try again.</td></tr>
             `;
@@ -1209,12 +1252,14 @@
     }
 
     function closeStockTimelineModal() {
+        timelineRequest?.abort();
         document.getElementById('stock-timeline-modal').classList.add('hidden');
     }
 
     // Close modals on Escape key
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
+            if (activeHighlightSymbol && document.getElementById('stock-timeline-modal').classList.contains('hidden')) clearHighlight();
             closeStockTimelineModal();
             closeCategoryModal();
         }
@@ -1226,7 +1271,7 @@
     const totalDatesCount = {{ count($availableDates) }};
     let currentMatrixViewMode = 'fit'; // 'fit' or 'scroll'
     function matrixPreference(key, value) {
-        const suffix = matchMedia('(max-width: 767px)').matches ? '_phone' : '';
+        const suffix = phoneMatrix.matches ? '_phone' : '';
         try {
             if (value !== undefined) localStorage.setItem(key + suffix, value);
             return localStorage.getItem(key + suffix);
@@ -1237,6 +1282,10 @@
 
     // Apply View Mode: 'fit' (Single Screen Width) or 'scroll' (Horizontal Scrollable)
     function setMatrixViewMode(mode) {
+        if (mode === 'fit' && phoneMatrix.matches && totalDatesCount * minimumDateWidth() > document.getElementById('matrix-scroll-wrapper').clientWidth) {
+            mode = 'scroll';
+            currentColumnPreset = 'auto';
+        }
         currentMatrixViewMode = mode;
         matrixPreference('date_matrix_view_mode', mode);
 
@@ -1284,6 +1333,10 @@
         }
     }
 
+    function minimumDateWidth() {
+        return Math.ceil(parseFloat(getComputedStyle(document.documentElement).fontSize) * 9);
+    }
+
     // Apply specific Column Width preset or columns per view
     function applyColumnPreset(preset, switchMode = true) {
         currentColumnPreset = preset;
@@ -1325,6 +1378,12 @@
             colWidthPx = 190;
         } else if (preset === 'spacious') {
             colWidthPx = 250;
+        }
+
+        if (phoneMatrix.matches) {
+            const minimum = minimumDateWidth();
+            const count = Math.max(1, Math.floor(containerWidth / minimum));
+            colWidthPx = preset === 'auto' ? Math.max(minimum, Math.floor(containerWidth / count)) : Math.max(minimum, colWidthPx);
         }
 
         const totalTableMinWidth = Math.max(containerWidth, totalDatesCount * colWidthPx);
@@ -1402,13 +1461,11 @@
             return;
         }
 
-        const thElements = Array.from(document.querySelectorAll('.matrix-th'));
-        if (thElements.length === 0) return;
+        if (!totalDatesCount) return;
 
-        const colWidth = thElements[0].offsetWidth || 185;
-        const firstVisibleIdx = Math.max(1, Math.floor(scrollLeft / colWidth) + 1);
-        const visibleColsCount = Math.max(1, Math.ceil((scrollLeft % colWidth + viewWidth - 2) / colWidth));
-        const lastVisibleIdx = Math.min(totalDatesCount, firstVisibleIdx + visibleColsCount - 1);
+        const colWidth = totalWidth / totalDatesCount;
+        const firstVisibleIdx = Math.max(1, Math.floor((scrollLeft + 2) / colWidth) + 1);
+        const lastVisibleIdx = Math.min(totalDatesCount, Math.ceil((scrollLeft + viewWidth - 2) / colWidth));
 
         updateScrollStatusBadge(`Cols ${firstVisibleIdx}–${lastVisibleIdx} of ${totalDatesCount}`);
     }
@@ -1420,7 +1477,7 @@
 
     // Initialize layout preferences on load
     document.addEventListener('DOMContentLoaded', function() {
-        const phone = matchMedia('(max-width: 767px)').matches;
+        const phone = phoneMatrix.matches;
         const savedMode = matrixPreference('date_matrix_view_mode') || (!phone && totalDatesCount <= 7 ? 'fit' : 'scroll');
         const savedPreset = matrixPreference('date_matrix_col_preset') || (phone ? 'auto' : '7');
         const savedDensity = matrixPreference('date_matrix_density') === 'compact';

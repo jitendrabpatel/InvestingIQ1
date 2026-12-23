@@ -153,6 +153,7 @@
                     label="52-week high stock results"
                     caption="Stocks reaching a 52-week high on the selected trading date"
                     data-mobile-layout="expanded"
+                    data-swipe-columns="3,4,5"
                     :sortable="false"
                     :export-name="'52-week-highs-'.$selectedDate"
                 >
@@ -161,8 +162,8 @@
                                 <th class="py-3.5 px-4">Symbol & Company</th>
                                 <th class="py-3.5 px-4 text-right">LTP (₹)</th>
                                 <th class="py-3.5 px-4 text-right">% Chg</th>
-                                <th class="py-3.5 px-4 text-right">New 52WH</th>
-                                <th class="py-3.5 px-4 text-center">Consecutive Streak</th>
+                                <th class="py-3.5 px-4 text-right" data-short-label="52W high">New 52WH</th>
+                                <th class="py-3.5 px-4 text-center" data-short-label="Streak">Consecutive Streak</th>
                                 <th class="py-3.5 px-4 text-center">30-Day Activity</th>
                                 <th class="py-3.5 px-4 text-center" data-export-ignore>Action</th>
                             </tr>
@@ -171,7 +172,7 @@
                             @forelse($records as $row)
                                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group">
                                     <!-- Symbol & Company -->
-                                    <td class="py-3 px-4" data-label="Symbol & Company" data-stock-identity>
+                                    <td class="py-3 px-4" data-label="Symbol & Company" data-stock-identity data-sort-value="{{ $row->stock->symbol }}">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                                                 {{ $row->stock->symbol }}

@@ -10,6 +10,28 @@ class HomeAndPlansTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    public function test_mobile_installation_uses_the_public_home_and_valid_app_icons(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('rel="manifest"', false)
+            ->assertSee('app.webmanifest')
+            ->assertSee('apple-touch-icon.png')
+            ->assertSee('data-install-app', false)
+            ->assertSee('data-fullscreen', false);
+
+        $manifest = json_decode(file_get_contents(public_path('app.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('InvestingIQ', $manifest['name']);
+        $this->assertSame('standalone', $manifest['display']);
+        $this->assertSame('./', $manifest['start_url']);
+        $this->assertContains('192x192', array_column($manifest['icons'], 'sizes'));
+        $this->assertContains('512x512', array_column($manifest['icons'], 'sizes'));
+        foreach ($manifest['icons'] as $icon) {
+            [$width, $height] = getimagesize(public_path($icon['src']));
+            $this->assertSame($icon['sizes'], $width.'x'.$height);
+        }
+    }
+
     public function test_visitors_see_the_plans_and_prices_on_the_home_page(): void
     {
         $this->get('/')
