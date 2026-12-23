@@ -888,23 +888,40 @@ if (fundsDialog) {
     });
 }
 
+// Keep the stock column labels directly below the app bar as text size or orientation changes.
+const appHeader = document.querySelector('body > header');
+if (appHeader) {
+    new ResizeObserver(() => {
+        document.documentElement.style.setProperty('--app-header-height', appHeader.offsetHeight + 'px');
+    }).observe(appHeader);
+}
+
 if (document.documentElement.dataset.phoneTables !== 'scroll') {
-    document.querySelectorAll('[data-data-table] .data-table-region[data-mobile-layout="expanded"] table').forEach((table) => {
+    document.querySelectorAll('[data-data-table] .data-table-region[data-mobile-layout="expanded"]').forEach((region) => {
+        const table = region.querySelector('table');
+        const gapList = region.hasAttribute('data-gap-list');
+        const stockIndex = gapList ? 1 : Number(region.dataset.stockColumn ?? 0);
+        const columns = gapList ? [1, 6, 8] : stockIndex === 1 ? [1, 0, 2] : [0, 1, 2];
+        const markColumns = (row) => {
+            columns.forEach((index, position) => {
+                row.cells[index]?.setAttribute('data-preview', String(position));
+            });
+        };
+        if (table.tHead?.rows[0]) {
+            markColumns(table.tHead.rows[0]);
+        }
+
         Array.from(table.tBodies).forEach((body) => {
             Array.from(body.rows).forEach((row) => {
-                const identityCell = row.cells[0];
-                if (!identityCell || identityCell.colSpan > 1 || row.hasAttribute('data-empty-state')) {
+                const identityCell = row.cells[stockIndex];
+                if (!identityCell || row.cells[0].colSpan > 1 || row.hasAttribute('data-empty-state')) {
                     return;
                 }
 
+                markColumns(row);
                 const button = document.createElement('button');
-                const gapList = table.closest('[data-gap-list]');
-                const symbolCell = gapList ? row.cells[1] : identityCell;
-                const previews = table.closest('[data-watchlist]') ? [1, 2, 3] : [1, 2];
-                for (const index of gapList ? [1, 6, 8] : previews) {
-                    row.cells[index]?.setAttribute('data-preview', '');
-                }
-                const identity = symbolCell.textContent.trim().split(/\s+/)[0];
+                const identity = identityCell.firstChild?.textContent.trim()
+                    || identityCell.firstElementChild?.textContent.trim().replace(/\s+/g, ' ');
                 button.type = 'button';
                 button.className = 'mobile-stock-row-toggle';
                 button.dataset.mobileRowToggle = '';

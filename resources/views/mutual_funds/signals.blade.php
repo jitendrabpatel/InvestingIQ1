@@ -458,7 +458,7 @@
                                 <td class="px-4 py-3 text-right font-mono text-xs font-bold {{ $tone($row['flow_value_cr']) }}" data-label="Net flow since listing">{{ $crore($row['flow_value_cr']) }}</td>
                                 <td class="px-4 py-3 text-right font-mono text-xs" data-label="Held by funds">₹{{ number_format($row['held_value_cr'], 0) }} cr</td>
                                 <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300" data-label="Holders by month">
-                                    <div class="flex flex-wrap items-center gap-1.5">
+                                    <div class="flex min-w-0 items-center gap-1.5 overflow-x-auto lg:flex-wrap max-lg:*:shrink-0" tabindex="0" role="region" aria-label="Monthly holders for {{ $row['stock_name'] }}">
                                         @foreach($row['timeline'] as $point)
                                             <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800" title="{{ $point['buyers'] }} bought, {{ $point['sellers'] }} sold">{{ $point['label'] }}: <strong>{{ $point['holders'] }}</strong></span>
                                         @endforeach

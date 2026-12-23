@@ -67,7 +67,7 @@ return [
             'label' => 'Tables on phones',
             'help' => 'Only affects screens narrower than a tablet.',
             'options' => [
-                'cards' => ['Cards', 'Each row becomes a card. No sideways scrolling.'],
+                'cards' => ['Cards', 'Expand a stock with + to see details. Swipe across monthly trends to compare periods.'],
                 'scroll' => ['Scrolling table', 'Keep the full table and swipe sideways, like on a computer.'],
             ],
         ],

@@ -53,7 +53,7 @@ class MutualFundController extends Controller
             $validated = array_diff_key($validated, array_flip(['amc', 'scheme_code', 'market_cap_min', 'market_cap_max', 'holding_change_min', 'holding_change_max', 'smart_filter']));
         }
         $category = $validated['category'] ?? 'ALL';
-        $totalPeriods = (int) ($validated['total_periods'] ?? min(3, $maxPeriods));
+        $totalPeriods = (int) ($validated['total_periods'] ?? $maxPeriods);
         $targetCount = (int) ($validated['target_count'] ?? min(2, $totalPeriods));
         $schemeCode = isset($validated['scheme_code']) ? (int) $validated['scheme_code'] : null;
 

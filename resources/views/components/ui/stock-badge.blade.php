@@ -9,6 +9,6 @@
     };
 @endphp
 
-<span {{ $attributes->merge(['class' => 'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold '.$variantClasses]) }}>
+<span {{ $attributes->class(['max-lg:hidden' => $label === 'Main Board'])->merge(['class' => 'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold '.$variantClasses]) }}>
     {{ $label }}
 </span>

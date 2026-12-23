@@ -189,20 +189,20 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
     /* Room for the bottom bar, so it never covers the end of the page or the footer. */
     body { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
 
-    html:not([data-phone-tables='scroll']) .data-table-region {
+    html:not([data-phone-tables='scroll']) .data-table-region:not([data-mobile-layout='months']) {
         max-height: none !important;
         overflow: visible !important;
         border: 0 !important;
         border-radius: 0 !important;
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) {
         display: block;
         min-width: 0 !important;
         width: 100%;
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table thead {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) thead {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -214,12 +214,12 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
         border: 0;
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table tbody {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody {
         display: grid;
         gap: 0.75rem;
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state], [data-row-group]) {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state], [data-row-group]) {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.5rem;
@@ -230,13 +230,13 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
         box-shadow: 0 1px 3px rgb(15 23 42 / 0.06);
     }
 
-    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state], [data-row-group]) {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state], [data-row-group]) {
         border-color: #334155 !important;
         background: #0f172a;
         box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state]) td {
         display: flex;
         min-width: 0;
         flex-direction: column;
@@ -250,11 +250,11 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
         text-align: left !important;
     }
 
-    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state]) td {
         background: #111c30;
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state]) td:first-child {
         grid-column: 1 / -1;
         display: block;
         border-bottom: 1px solid #e2e8f0 !important;
@@ -263,11 +263,11 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
         background: transparent;
     }
 
-    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state]) td:first-child {
         border-color: #334155 !important;
     }
 
-    html:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
+    html:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state]) td:not(:first-child)::before {
         display: block;
         width: 100%;
         margin-bottom: 0.35rem;
@@ -279,84 +279,8 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
         text-transform: uppercase;
     }
 
-    html.dark:not([data-phone-tables='scroll']) .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
+    html.dark:not([data-phone-tables='scroll']) .financial-data-table:where(:not([data-mobile-layout] table)) tbody tr:not([data-empty-state]) td:not(:first-child)::before {
         color: #94a3b8;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state], [data-row-group]) {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0;
-        padding: 0.875rem 1rem;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child) {
-        display: grid;
-        grid-template-columns: minmax(6.25rem, 38%) minmax(0, 1fr);
-        align-items: start;
-        column-gap: 0.75rem;
-        border-bottom: 1px solid #e2e8f0 !important;
-        border-radius: 0;
-        padding: 0.65rem 0 !important;
-        background: transparent;
-        text-align: left !important;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state]):not([data-mobile-expanded='true']) > td:not(:first-child) {
-        display: none !important;
-    }
-
-    html.dark:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child) {
-        border-color: #334155 !important;
-        background: transparent;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state]) td:not(:first-child)::before {
-        width: auto;
-        margin: 0;
-        font-size: .8125rem;
-        line-height: 1.35;
-        letter-spacing: 0.045em;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state]) td:last-child {
-        border-bottom: 0 !important;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr:not([data-empty-state]) td:first-child {
-        position: relative;
-        padding-bottom: 0.875rem !important;
-        padding-right: 3rem !important;
-        margin-bottom: 0.15rem;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .mobile-stock-row-toggle {
-        position: absolute;
-        top: 0.25rem;
-        right: 0;
-        display: inline-flex;
-        width: 2rem;
-        height: 2rem;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid #c7d2fe;
-        border-radius: 9999px;
-        background: #eef2ff;
-        color: #4338ca;
-        font-size: 1.25rem;
-        font-weight: 700;
-        line-height: 1;
-        box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
-    }
-
-    html.dark:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .mobile-stock-row-toggle {
-        border-color: #4338ca;
-        background: #1e1b4b;
-        color: #c7d2fe;
-    }
-
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .mobile-stock-row-toggle:focus-visible {
-        outline: 2px solid #6366f1;
-        outline-offset: 2px;
     }
 
     html:not([data-phone-tables='scroll']) .financial-data-table tbody tr[data-empty-state] {
@@ -374,14 +298,173 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
     }
 }
 
-/* Closed phone cards show the stock and its next two figures (price and change on most lists). */
+/* Keep one set of column headings and align every collapsed stock row to it. */
 @media (max-width: 1023px) {
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) > td[data-preview] {
-        display: block !important;
-        border-bottom: 0 !important;
-        padding: 0.35rem 0 0 !important;
+    html:not([data-phone-tables='scroll']) .overflow-hidden:has([data-mobile-layout='expanded']) {
+        overflow: clip;
     }
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] > td[data-preview]::before { margin-bottom: 0.15rem; }
+    html:not([data-phone-tables='scroll']) [data-mobile-layout='expanded'] {
+        --stock-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+        --toggle-size: max(44px, 2.75rem);
+        --row-line: #e2e8f0;
+        --heading-bg: #f1f5f9;
+        --stock-ink: #0f172a;
+        --label-ink: #475569;
+
+        & table { display: block; min-width: 0; }
+        & thead {
+            display: block;
+            position: sticky;
+            top: var(--app-header-height, 3.25rem);
+            z-index: 15;
+            background: var(--heading-bg);
+            box-shadow: 0 1px var(--row-line);
+        }
+        & tbody { display: block; }
+        & thead tr, & tr[data-mobile-expanded] {
+            position: relative;
+            display: grid;
+            grid-template-columns: var(--stock-columns);
+            align-items: center;
+            gap: .375rem;
+            padding: .5rem var(--toggle-size) .5rem .625rem;
+            border-bottom: 1px solid var(--row-line);
+        }
+        & thead tr { background: var(--heading-bg); color: var(--label-ink); }
+        & tr[data-mobile-expanded] { min-height: 3.75rem; }
+        & tr[data-mobile-expanded]:is([hidden], .hidden) { display: none; }
+        & :is(th,td)[data-preview] {
+            min-width: 0;
+            position: static;
+            padding: 0;
+            text-align: left;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            border: 0;
+        }
+        & th[data-preview] {
+            font-size: .8125rem;
+            font-weight: 650;
+            text-transform: none;
+            letter-spacing: normal;
+            line-height: 1.25;
+        }
+        & [data-preview="0"] { order: -1; }
+        & td[data-preview="0"], & td[data-preview="0"] > :first-child:not(.mobile-stock-row-toggle, [data-stock-tags]),
+        & [data-stock-identity] > div:first-child > :first-child {
+            color: var(--stock-ink);
+            font-size: 1.0625rem;
+            font-weight: 800;
+            line-height: 1.35;
+        }
+        & thead th:not([data-preview]), & tr[data-mobile-expanded="false"] td:not([data-preview]),
+        & tr[data-mobile-expanded="false"] td[data-preview="0"] > :not(:first-child, .mobile-stock-row-toggle),
+        & tr[data-mobile-expanded="false"] [data-stock-tags],
+        & tr[data-mobile-expanded="false"] [data-stock-identity] > div:first-child > :not(:first-child) {
+            display: none;
+        }
+        & tr[data-mobile-expanded="false"] td:not([data-preview="0"]) {
+            font-size: .9375rem;
+            line-height: 1.4;
+        }
+        & tr[data-mobile-expanded="false"] td[data-preview] > span.rounded-full { padding-inline: .25rem; }
+        & .mobile-stock-row-toggle {
+            display: grid;
+            place-items: center;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            right: 0;
+            width: var(--toggle-size);
+            height: var(--toggle-size);
+            font: 700 1.375rem/1 system-ui, sans-serif;
+            color: #4338ca;
+            border-radius: .75rem;
+        }
+        & tr[data-mobile-expanded="true"] {
+            grid-template-columns: minmax(0, 1fr);
+            padding: .5rem .625rem;
+            gap: 0;
+        }
+        & tr[data-mobile-expanded="true"] td {
+            min-width: 0;
+            padding: .5rem 0;
+            text-align: left;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        & tr[data-mobile-expanded="true"] td[data-preview="0"] {
+            padding-right: var(--toggle-size);
+            min-height: var(--toggle-size);
+        }
+        & tr[data-mobile-expanded="true"] .mobile-stock-row-toggle { top: .5rem; transform: none; }
+        & tr[data-mobile-expanded="true"] td:not([data-preview="0"]) {
+            display: grid;
+            grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+            column-gap: .625rem;
+            border-top: 1px solid var(--row-line);
+        }
+        & tr[data-mobile-expanded="true"] td:not([data-preview="0"])::before {
+            content: attr(data-label);
+            font-size: .8125rem;
+            font-weight: 600;
+            color: var(--label-ink);
+            grid-column: 1;
+        }
+        & tr[data-mobile-expanded="true"] td:not([data-preview="0"]) > * { grid-column: 2; min-width: 0; }
+        &[data-gap-list] tr[data-mobile-expanded] td:first-child { display: none; }
+        &[data-gap-list] tr[data-mobile-expanded="false"] td:nth-child(7) span { padding: 0; border: 0; background: none; }
+        &[data-gap-list] tr[data-mobile-expanded="false"] td:nth-child(7) span > span:first-child { display: none; }
+        &[data-stock-column] tr[data-mobile-expanded="false"] td:not([data-preview="0"]) > :not(:first-child) { display: none; }
+        &[data-watchlist] tr[data-mobile-expanded="false"] td:nth-child(4) {
+            display: block;
+            grid-column: 1 / -1;
+            padding: .375rem 0 0;
+            border-top: 1px solid var(--row-line);
+        }
+        &[data-watchlist] tr[data-mobile-expanded="false"] .mobile-stock-row-toggle { top: .25rem; transform: none; }
+    }
+    html.dark:not([data-phone-tables='scroll']) [data-mobile-layout='expanded'] {
+        --row-line: #334155;
+        --heading-bg: #1e293b;
+        --stock-ink: #f8fafc;
+        --label-ink: #cbd5e1;
+        & .mobile-stock-row-toggle { color: #a5b4fc; }
+    }
+
+    /* Swiping anywhere on a stock's month values keeps the shared dates aligned. */
+    #app-main [data-mobile-layout='months'],
+    html[data-phone-tables='scroll'] #app-main [data-mobile-layout='expanded'] {
+        max-height: calc(100dvh - var(--app-header-height, 3.25rem) - var(--navigation-clearance) - 1rem) !important;
+        overflow: auto;
+        & thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; }
+        & thead th:first-child { z-index: 3; }
+    }
+    html.dark #app-main [data-mobile-layout] thead th { background: #1e293b; }
+    #app-main [data-mobile-layout='months'] {
+        scroll-snap-type: x proximity;
+        scroll-padding-inline-start: min(40vw, 13rem);
+        & table { border-collapse: separate; border-spacing: 0; }
+        & :is(th,td) { padding: .6rem .375rem; border-bottom: 1px solid #94a3b838; }
+        & thead th:not(:first-child) { scroll-snap-align: start; }
+        & :is(th,td):first-child {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            width: min(40vw, 13rem);
+            min-width: min(40vw, 13rem);
+            max-width: min(40vw, 13rem);
+            white-space: normal;
+            overflow-wrap: anywhere;
+            padding-left: .625rem;
+            box-shadow: 1px 0 #94a3b850;
+        }
+        & thead th:first-child::after { content: ' ↔'; color: #6366f1; }
+        & thead th:not(:first-child) [data-sort-indicator] { position: absolute; top: .5rem; right: .25rem; }
+        & tbody td:first-child > :not([data-stock-activity]) { display: none; }
+        & [data-stock-name]:not([data-transition]) { font-weight: 800; font-size: 1rem; line-height: 1.3; }
+        & [data-transition] { min-width: 7.5rem; padding: .375rem; }
+    }
 }
 
 /* Rows held back on phones until "Show more" is tapped. */
@@ -810,43 +893,9 @@ html { scrollbar-gutter: stable; }
     [data-table-toolbar] button { min-height: 44px; padding-inline: .55rem; }
     .data-table-region { max-height: none; }
     .data-table-region[tabindex] { overscroll-behavior-inline: contain; }
-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) {
-        display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr) minmax(0,1fr); align-items: center; gap: .4rem; padding: .55rem .7rem; border-radius: .55rem; margin-bottom: .25rem;
-    }
-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) td:first-child { grid-column: auto; padding: 0 0 0 2.5rem !important; border: 0 !important; min-height: 2.75rem; display: grid; align-content: center; overflow-wrap: anywhere; }
-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] td:first-child > :not(a,button,:first-child) { display: none; }
-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] .mobile-stock-row-toggle { left: -.35rem; top: 0; width: 2.75rem; height: 2.75rem; border: none; background: transparent; box-shadow: none; }
-    html:not([data-phone-tables='scroll']) [data-data-table] [data-mobile-layout='expanded'] .financial-data-table tbody tr[data-mobile-expanded='false'] td { font-size: 1rem; overflow-wrap: anywhere; white-space: normal; min-width: 0; }
-    [data-mobile-expanded='false'] [data-stock-identity] > div:first-child > :not(:first-child) { display: none; }
-    [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(2) > :not(:first-child) { display: none; }
-    html:not([data-phone-tables='scroll']) [data-data-table] .data-table-region[data-gap-list] .financial-data-table tbody tr[data-mobile-expanded='false']:not([data-empty-state]) {
-        grid-template-columns: 2.2rem 1.1fr 1fr 1fr;
-    }
-
-    [data-gap-list] tr[data-mobile-expanded='false'] td:first-child { color: transparent; }
-    [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(7) span { padding: 0; border: 0; background: none; }
-    [data-gap-list] tr[data-mobile-expanded='false'] td:nth-child(7) span > span:first-child { display: none; }
-
     #app-main :is([data-watchlist], [data-phone-fold]) :is(button, select, input:not([type=checkbox],[type=radio])) { min-height: 44px; }
     #app-main [data-watchlist] [data-funds-url] { width: 100%; gap: .15rem; }
     #app-main [data-funds-url] small { font-size: .875rem; line-height: 1.4; }
-    #app-main [data-watchlist] tr[data-mobile-expanded='false'] td:nth-child(4) {
-        grid-column: 1 / -1;
-        border-top: 1px solid #94a3b840;
-        margin-top: .25rem;
-    }
-}
-
-@media (max-width: 540px), (any-pointer: coarse) and (max-aspect-ratio: 3/5) and (width < 64rem) {
-    html:not([data-phone-tables='scroll']) #app-main [data-mobile-layout='expanded']:not([data-gap-list]) tr[data-mobile-expanded='false']:not([data-empty-state]) {
-        grid-template-columns: repeat(2, minmax(0,1fr));
-        padding: .75rem;
-        gap: .5rem;
-    }
-    html:not([data-phone-tables='scroll']) #app-main [data-mobile-layout='expanded']:not([data-gap-list]) tr[data-mobile-expanded='false'] td:first-child {
-        grid-column: 1 / -1;
-        font-size: 1rem;
-    }
 }
 
 @media (max-width: 767px) {

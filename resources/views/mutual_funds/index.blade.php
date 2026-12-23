@@ -91,7 +91,7 @@
             @foreach($months->reverse() as $fileMonth)
                 <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono font-bold dark:border-slate-700 dark:bg-slate-900 {{ in_array($fileMonth->month_label, $matrix['transitions'], true) || $fileMonth->month_label === ($matrix['oldest_compared'] ?? null) || $monthHoldings !== null ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400 dark:text-slate-500' }}">{{ $fileMonth->month_label }}</span>
             @endforeach
-            <span class="text-[11px] text-slate-500 dark:text-slate-400">Up to 12 months are kept. Use “Total periods” in the filters to compare more of them.</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Use “Total periods” in the filters to change the comparison window.</span>
         </div>
     @endif
 
@@ -113,7 +113,7 @@
         :context="($months->first()?->month_label ?? 'No holdings').' · '.$marketCategories[$marketCategory]"
         :searchable="true" :headline="true"
         :highlights="['Schemes' => number_format($matrix['scheme_count']), 'Stocks' => number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])]"
-        :defaults="['category' => 'ALL', 'amc' => null, 'market_category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'holding_change_min' => null, 'holding_change_max' => null, 'total_periods' => min(3, $maxPeriods), 'target_count' => min(2, $totalPeriods), 'smart_filter' => null, 'search' => null, 'stock' => null, 'scheme_code' => null]">
+        :defaults="['category' => 'ALL', 'amc' => null, 'market_category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'holding_change_min' => null, 'holding_change_max' => null, 'total_periods' => $maxPeriods, 'target_count' => min(2, $totalPeriods), 'smart_filter' => null, 'search' => null, 'stock' => null, 'scheme_code' => null]">
     <form method="GET" action="{{ route('mutual-funds.index') }}" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6 gap-3 items-end">
         @if($focusStock)
             <input type="hidden" name="stock" value="{{ $focusStock->symbol }}">
@@ -333,7 +333,7 @@
                 label="Mutual-fund holding trends"
                 caption="Monthly changes in mutual-fund stock holdings"
                 export-name="mutual-fund-holding-trends"
-                data-mobile-layout="expanded"
+                data-mobile-layout="months"
                 class="max-h-[78vh]"
             >
                     <thead>
@@ -398,7 +398,7 @@
 
 <x-ui.modal id="mf-stock-activity" title="Fund house activity" size="max-w-4xl">
     <div id="mf-activity-header" class="mb-4"></div>
-    <div id="mf-activity-tabs" class="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Month-to-month period"></div>
+    <div id="mf-activity-tabs" class="mb-4 flex gap-1.5 overflow-x-auto lg:flex-wrap max-lg:*:shrink-0 max-lg:*:min-h-11" role="tablist" aria-label="Month-to-month period"></div>
     <div id="mf-activity-status" class="space-y-3" aria-live="polite">
         <x-ui.skeleton-loader :lines="4" label="Loading fund house activity" />
     </div>
@@ -695,6 +695,11 @@
             tab.setAttribute('aria-selected', active ? 'true' : 'false');
             tab.addEventListener('click', () => { current.transition = label; renderTabs(); load(); });
             tabs.append(tab);
+        });
+        requestAnimationFrame(() => {
+            if (tabs.scrollWidth > tabs.clientWidth) {
+                tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+            }
         });
     };
 

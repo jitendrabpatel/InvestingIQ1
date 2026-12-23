@@ -833,10 +833,10 @@
         // Same board and sector labels as x-ui.stock-tags on every other page.
         function stockTagsHtml(category, sector) {
             const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-            const board = category ? `<span class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">${escape(category)}</span>` : '';
+            const board = category ? `<span class="${category === 'Main Board' ? 'hidden lg:inline-flex' : 'inline-flex'} items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">${escape(category)}</span>` : '';
             const pill = sector && sector !== 'Unclassified'
                 ? `<span class="inline-flex max-w-full items-center rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"><span class="truncate">${escape(sector)}</span></span>`
-                : `<span class="inline-flex items-center rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400" title="This stock's sector has not been classified yet">Unclassified</span>`;
+                : `<span class="hidden lg:inline-flex items-center rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400" title="This stock's sector has not been classified yet">Unclassified</span>`;
 
             return board + pill;
         }

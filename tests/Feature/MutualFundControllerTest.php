@@ -15,6 +15,25 @@ class MutualFundControllerTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    public function test_stock_trends_default_to_all_available_comparisons_and_respect_a_shorter_window(): void
+    {
+        $stock = Stock::create(['symbol' => 'ALPHA', 'company_name' => 'Alpha Limited', 'series' => 'EQ']);
+        foreach (['Jul', 'Aug', 'Sep', 'Oct', 'Nov'] as $index => $month) {
+            $this->addHolding('Scheme Alpha', sprintf('2026-%02d-01', 7 + $index), $month.'-26', 1 + $index, $stock->id);
+        }
+
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
+            ->get(route('mutual-funds.index'))
+            ->assertOk()
+            ->assertViewHas('totalPeriods', 4)
+            ->assertSeeInOrder(['data-mobile-layout="months"', 'data-transition="Nov-26"', 'data-transition="Oct-26"', 'data-transition="Sep-26"', 'data-transition="Aug-26"'], false);
+
+        $this->get(route('mutual-funds.index', ['total_periods' => 2]))
+            ->assertOk()
+            ->assertViewHas('totalPeriods', 2)
+            ->assertDontSee('data-transition="Sep-26"', false);
+    }
+
     public function test_matrix_shows_average_buying_and_selling_changes_for_each_stock(): void
     {
         $this->addHolding('Scheme Alpha', '2026-09-01', 'Sep-26', 4.0);
