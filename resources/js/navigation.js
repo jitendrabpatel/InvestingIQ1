@@ -96,8 +96,8 @@ if (sidebar) {
 }
 
 /* Bring the current section tab into view without moving the page. */
-document.querySelectorAll('[data-section-tabs]').forEach((tabs) => {
-    const active = tabs.querySelector('[data-active]');
+document.querySelectorAll('[data-section-tabs], .phone-rail').forEach((tabs) => {
+    const active = tabs.querySelector('[data-active], [aria-current="page"]');
     if (active) {
         tabs.scrollLeft += active.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - active.offsetWidth) / 2;
     }
@@ -218,7 +218,7 @@ window.addEventListener('pagehide', () => {
         panes: Array.from(document.querySelectorAll(PANES), (pane) => [pane.scrollLeft, pane.scrollTop]),
         rows: Array.from(document.querySelectorAll('tr[data-mobile-expanded]'), (row, index) => (row.dataset.mobileExpanded === 'true' ? index : null))
             .filter((index) => index !== null),
-        shown: Array.from(document.querySelectorAll('[data-data-table]'), (table) => table.querySelectorAll('tbody tr:not(.row-deferred)').length),
+        shown: Array.from(document.querySelectorAll('[data-data-table]'), (table) => table.querySelectorAll('tbody tr:not(.row-deferred, [data-row-group])').length),
         sorts: Array.from(document.querySelectorAll('[data-data-table] table'), (table) => {
             const header = table.tHead?.querySelector('[aria-sort][data-sort-enabled]');
             return header ? { column: header.cellIndex, label: header.dataset.sortLabel, direction: header.dataset.sortDirection } : null;

@@ -34,7 +34,7 @@
     </div>
 
     <!-- User & Subscription Overview Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-6">
         
         <!-- User Details Card -->
         <div class="glass-panel p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
@@ -42,7 +42,7 @@
                 <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-black text-lg flex items-center justify-center border border-indigo-500/20">
                     {{ strtoupper(substr($user->name, 0, 1)) }}
                 </div>
-                <div>
+                <div class="min-w-0 wrap-anywhere">
                     <h3 class="text-base font-bold text-slate-900 dark:text-white">{{ $user->name }}</h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400">{{ $user->email }}</p>
                 </div>
@@ -65,9 +65,9 @@
         </div>
 
         <!-- Active Subscription Card -->
-        <div class="glass-panel p-6 rounded-2xl border-2 border-indigo-500/30 bg-gradient-to-br from-indigo-500/5 to-emerald-500/5 dark:from-indigo-950/20 dark:to-emerald-950/10 md:col-span-2 space-y-4">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
+        <div class="glass-panel p-6 rounded-2xl border-2 border-indigo-500/30 bg-gradient-to-br from-indigo-500/5 to-emerald-500/5 dark:from-indigo-950/20 dark:to-emerald-950/10 lg:col-span-2 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="px-3 py-1 rounded-full text-xs font-black border {{ $tierBadge['bg'] }} flex items-center gap-1.5 shadow-sm">
                         <span>{{ $tierBadge['icon'] }}</span> {{ $tierBadge['name'] }}
                     </span>
@@ -78,7 +78,7 @@
                 <span class="text-xs text-slate-500 font-mono">{{ $isAdmin ? 'ADMIN ACCESS' : $user->billing_cycle.' BILLING' }}</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+            <div class="grid grid-cols-1 gap-1 lg:grid-cols-3 lg:gap-3 lg:pt-2 max-lg:[&>div]:flex max-lg:[&>div]:flex-wrap max-lg:[&>div]:items-center max-lg:[&>div]:justify-between max-lg:[&>div]:gap-2 max-lg:[&>div]:px-3 max-lg:[&>div]:py-2">
                 <div class="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
                     <span class="text-[10px] uppercase font-bold text-slate-400">Plan Tier</span>
                     <div class="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">{{ $isAdmin ? 'ELITE' : $user->subscription_tier }}</div>

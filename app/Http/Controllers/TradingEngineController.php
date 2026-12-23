@@ -160,8 +160,10 @@ class TradingEngineController extends Controller
     public function pullbacks(Request $request, HighPullbackScanner $scanner): View
     {
         $closeDates = $scanner->closeDates();
+        $today = now('Asia/Kolkata')->toDateString();
+        $asOfDates = array_unique([$today, ...$closeDates]);
         $validated = $request->validate([
-            'as_of' => ['nullable', Rule::in($closeDates)],
+            'as_of' => ['nullable', Rule::in($asOfDates)],
             'mode' => ['sometimes', 'in:latest,after,lowest'],
             'period' => ['sometimes', Rule::in(array_keys(HighPullbackScanner::PERIODS))],
             'days' => ['exclude_unless:period,custom', 'required', 'integer', 'between:1,364'],
@@ -185,8 +187,9 @@ class TradingEngineController extends Controller
             throw ValidationException::withMessages(['max_drop' => 'Maximum drop must be at least the minimum drop.']);
         }
 
-        $asOf = $validated['as_of'] ?? $closeDates[0] ?? null;
-        $scan = $asOf === null ? ['rows' => collect(), 'missing' => 0, 'from' => null, 'gaps' => []] : $scanner->scan($asOf, $filters, $closeDates);
+        $asOf = $validated['as_of'] ?? $today;
+        $scanDate = $asOf === $today ? ($closeDates[0] ?? null) : $asOf;
+        $scan = $scanDate === null ? ['rows' => collect(), 'missing' => 0, 'from' => null, 'gaps' => []] : $scanner->scan($scanDate, $filters, $closeDates);
         $page = LengthAwarePaginator::resolveCurrentPage();
         $results = new LengthAwarePaginator($scan['rows']->forPage($page, 30)->values(), $scan['rows']->count(), 30, $page,
             ['path' => $request->url(), 'query' => $request->query()]);
@@ -194,7 +197,9 @@ class TradingEngineController extends Controller
         return view('trading_engine.pullbacks', [
             'results' => $results,
             'asOf' => $asOf,
-            'closeDates' => $closeDates,
+            'today' => $today,
+            'asOfDates' => $asOfDates,
+            'scanDate' => $scanDate,
             'gaps' => $scan['gaps'],
             'from' => $scan['from'],
             'missing' => $scan['missing'],

@@ -1,13 +1,14 @@
-<div>
-    <!-- Very little is needed to make a happy life. - Marcus Aurelius -->
-</div>
 @extends('layouts.app')
 
 @section('title', 'My Watchlists - InvestingIQ')
 
 @section('content')
-<div class="space-y-6">
-    <div class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-emerald-50/80 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 border border-emerald-200 dark:border-emerald-500/30">
+<div class="space-y-2 lg:space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-2 lg:hidden">
+        <h1 class="text-xl font-extrabold">My Watchlists</h1>
+        <span class="text-sm text-slate-600 dark:text-slate-300">{{ $watchlists->count() }}/{{ $watchlistLimit }} lists · {{ number_format($watchlists->sum('stocks_count')) }}/{{ $watchlistLimit * $stockLimit }} stocks</span>
+    </div>
+    <div class="glass-panel hidden p-6 rounded-3xl bg-gradient-to-r from-emerald-50/80 via-white to-white dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 border border-emerald-200 dark:border-emerald-500/30 lg:block">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
                 <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2">
@@ -54,7 +55,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('watchlists.store') }}" @if($watchlists->isNotEmpty() && ! $errors->any()) data-phone-fold="Create a watchlist" @endif class="glass-panel p-4 rounded-2xl grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-3 items-end">
+    <form method="POST" action="{{ route('watchlists.store') }}" @if($watchlists->isNotEmpty() && ! $errors->any()) data-phone-fold="Create a watchlist" @endif class="glass-panel p-4 rounded-2xl grid grid-cols-1 lg:grid-cols-[1fr_2fr_auto] gap-3 items-end">
         @csrf
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
             New watchlist name
@@ -76,27 +77,27 @@
         <section class="glass-panel rounded-2xl overflow-hidden shadow-lg">
             <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">{{ $watchlist->name }}</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-lg font-extrabold wrap-anywhere text-slate-900 dark:text-white">{{ $watchlist->name }}</h2>
                         <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $watchlist->stocks_count >= $stockLimit ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">
                             {{ $watchlist->stocks_count }}/{{ $stockLimit }} stocks
                         </span>
+                        <form class="ml-auto lg:ml-2" method="POST" action="{{ route('watchlists.destroy', $watchlist) }}" onsubmit="return confirm('Delete this watchlist and its tracked stocks?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-950/40 text-xs font-bold">Delete list</button>
+                        </form>
                     </div>
                     @if($watchlist->notes)
                         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $watchlist->notes }}</p>
                     @endif
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <form method="POST" action="{{ route('watchlists.stocks.store', $watchlist) }}" class="flex min-w-0 max-w-full gap-2 max-sm:w-full max-sm:[&_input]:min-w-0 max-sm:[&_input]:flex-1 max-sm:[&_button]:shrink-0">
+                    <form method="POST" action="{{ route('watchlists.stocks.store', $watchlist) }}" class="flex min-w-0 max-w-full gap-2 w-full lg:w-auto">
                         @csrf
                         <label class="sr-only" for="symbol-{{ $watchlist->id }}">Stock symbol</label>
-                        <input id="symbol-{{ $watchlist->id }}" type="text" name="symbol" data-instrument-suggestions="stock" maxlength="30" required placeholder="Add symbol (e.g. RELIANCE)" class="w-48 sm:w-56 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 uppercase">
+                        <input id="symbol-{{ $watchlist->id }}" type="text" name="symbol" data-instrument-suggestions="stock" maxlength="30" required placeholder="Stock symbol" class="w-0 flex-1 lg:w-56 lg:flex-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 uppercase">
                         <button type="submit" {{ $watchlist->stocks_count >= $stockLimit ? 'disabled' : '' }} class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold">Add stock</button>
-                    </form>
-                    <form method="POST" action="{{ route('watchlists.destroy', $watchlist) }}" onsubmit="return confirm('Delete this watchlist and its tracked stocks?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-950/40 text-xs font-bold">Delete list</button>
                     </form>
                 </div>
             </div>

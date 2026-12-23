@@ -79,6 +79,31 @@ class RecentIpoTrackerTest extends TestCase
         $this->assertSame(1, app(FundFlowSignals::class)->recentIpos(6, null, false, 'buying')['listed']);
     }
 
+    public function test_ipo_groups_use_the_listing_month_even_when_funds_first_report_them_later(): void
+    {
+        $this->hold('Scheme 1', 'FC:1', '2026-09-01', 1000, null);
+        $this->hold('Scheme 1', 'FC:1', '2026-10-01', 1000, null);
+        foreach ([
+            ['JUL', '2026-07-20', 900],
+            ['OCTA', '2026-10-05', 500],
+            ['SEP', '2026-09-12', 300],
+            ['OCTB', '2026-10-12', 200],
+        ] as [$symbol, $date, $shares]) {
+            $stock = $this->stock($symbol, $symbol.' Limited', $date);
+            $this->hold('Scheme 1', 'FC:'.$symbol, '2026-10-01', $shares, $stock->id, $stock->company_name);
+        }
+        app(FundFlowBuilder::class)->rebuild();
+
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
+            ->get(route('mutual-funds.signals', ['view' => 'ipos']))
+            ->assertOk()
+            ->assertSeeTextInOrder([
+                'Listed in October 2026', '2 stocks', 'OCTA Limited', 'OCTB Limited',
+                'Listed in September 2026', '1 stock', 'SEP Limited',
+                'Listed in July 2026', '1 stock', 'JUL Limited',
+            ]);
+    }
+
     public function test_the_page_lists_recent_ipos_for_the_advanced_plan_only(): void
     {
         $ipo = $this->stock('NEWIPO', 'New Ipo Limited', '2026-09-20');

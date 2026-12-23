@@ -497,7 +497,7 @@ const downloadTableFile = (table, format) => {
     const rows = [
         headers.map(({ label }) => label),
         ...Array.from(table.tBodies).flatMap((body) => Array.from(body.rows)
-            .filter((row) => !row.hasAttribute('data-empty-state'))
+            .filter((row) => !row.matches('[data-empty-state], [data-row-group]'))
             .map((row) => headers.map(({ index }) => exportCellText(row.cells[index] ?? document.createElement('td'))))),
     ];
     const excelRows = rows.map((row) => {
@@ -937,8 +937,9 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
     }
 
     document.querySelectorAll('[data-data-table]').forEach((container) => {
-        const body = container.querySelector('table')?.tBodies[0];
-        if (!body || body.rows.length <= BATCH) {
+        const table = container.querySelector('table');
+        const rows = () => table.querySelectorAll(':scope > tbody > tr:not([data-row-group])');
+        if (!table || rows().length <= BATCH) {
             return;
         }
 
@@ -951,7 +952,7 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
 
         const apply = () => {
             let shown = 0;
-            Array.from(body.rows).forEach((row) => {
+            rows().forEach((row) => {
                 // Rows a page filter has hidden do not count towards the batch.
                 const filtered = row.hidden || row.classList.contains('hidden') || row.style.display === 'none';
                 const deferred = !filtered && ++shown > limit;

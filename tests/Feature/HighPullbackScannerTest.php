@@ -106,6 +106,25 @@ class HighPullbackScannerTest extends TestCase
             ->assertSee('period=custom&amp;days=4&amp;min_drop=10&amp;max_drop=10&amp;page=1', false);
     }
 
+    public function test_as_of_defaults_to_today_in_india_and_shows_the_last_available_close(): void
+    {
+        $this->travelTo('2026-12-22 20:00:00 UTC');
+        $this->close($this->high('EXAMPLE', '2026-12-10'), '2026-12-14', 180);
+        $this->actingAs(User::factory()->subscribed('PRO')->create());
+
+        $this->get(route('trading-engine.pullbacks'))
+            ->assertOk()
+            ->assertViewHas('asOf', '2026-12-23')
+            ->assertSee('value="2026-12-23" selected>23 Dec 2026', false)
+            ->assertSeeText('Daily closes through 14 Dec 2026')
+            ->assertSeeText('EXAMPLE');
+
+        $this->get(route('trading-engine.pullbacks', ['as_of' => '2026-12-23']))
+            ->assertOk()->assertViewHas('scanDate', '2026-12-14');
+        $this->get(route('trading-engine.pullbacks', ['as_of' => '2026-12-24']))
+            ->assertSessionHasErrors('as_of');
+    }
+
     public function test_no_closes_shows_missing_data_message(): void
     {
         $this->actingAs(User::factory()->subscribed('PRO')->create())->get(route('trading-engine.pullbacks'))

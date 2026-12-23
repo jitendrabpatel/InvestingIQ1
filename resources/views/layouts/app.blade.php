@@ -46,8 +46,8 @@
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
     <a href="#app-main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-indigo-700 focus:px-4 focus:py-3 focus:text-white">Skip to content</a>
     <header class="sticky top-0 z-50 glass-panel border-b border-slate-200 dark:border-slate-800">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-            <div class="flex h-14 items-center gap-2 sm:gap-3 md:h-16">
+        <div class="max-w-7xl mx-auto px-3 lg:px-8">
+            <div class="flex h-14 items-center gap-2 lg:gap-3 lg:h-16">
                 <button
                     type="button"
                     class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:inline-flex"
@@ -59,7 +59,7 @@
                 </button>
                 <div class="flex min-w-0 items-center gap-3">
                     <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center space-x-2 sm:space-x-3 group">
-                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl md:block md:h-10 md:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
+                        <div class="relative hidden h-9 w-9 shrink-0 rounded-xl lg:block lg:h-10 lg:w-10 bg-gradient-to-tr from-indigo-600 via-purple-600 to-cyan-400 p-[1.5px] shadow-lg shadow-indigo-500/25 transition-all duration-200 group-hover:scale-105 group-hover:shadow-indigo-500/40">
                             <div class="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden relative">
                                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/20 to-cyan-500/10"></div>
                                 <svg class="w-6 h-6 relative z-10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -80,8 +80,8 @@
                             </div>
                         </div>
                         <div class="min-w-0">
-                            <span class="font-heading text-lg font-extrabold tracking-tight md:hidden">Algo<span class="text-indigo-600 dark:text-indigo-300">Dhara</span></span>
-                            <span class="hidden md:flex text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white items-center gap-1 sm:gap-2 font-heading whitespace-nowrap">
+                            <span class="font-heading text-lg font-extrabold tracking-tight lg:hidden">Algo<span class="text-indigo-600 dark:text-indigo-300">Dhara</span></span>
+                            <span class="hidden lg:flex text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white items-center gap-1 sm:gap-2 font-heading whitespace-nowrap">
                                 Investing<span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 dark:from-indigo-400 dark:via-purple-400 dark:to-cyan-400">IQ</span>
                                 <span class="hidden rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 xl:inline-flex">NSE Data</span>
                             </span>
@@ -98,7 +98,7 @@
                     aria-controls="global-search-dialog"
                     aria-expanded="false"
                     aria-keyshortcuts="Control+K Meta+K"
-                    class="mx-1 hidden min-w-0 max-w-sm flex-1 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950 md:flex lg:mx-4"
+                    class="mx-1 hidden min-w-0 max-w-sm flex-1 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-sm text-slate-500 transition hover:border-indigo-400 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-950 lg:flex lg:mx-4"
                 >
                     <span class="truncate">Search stocks, sectors, and funds...</span>
                     <kbd class="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800">Ctrl K</kbd>
@@ -113,7 +113,7 @@
                         aria-controls="global-search-dialog"
                         aria-expanded="false"
                         aria-label="Search stocks, sectors, funds and pages"
-                        class="rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 md:hidden"
+                        class="rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 lg:hidden"
                     >
                         <x-ui.icon name="search" class="h-4 w-4" />
                     </button>
@@ -134,7 +134,7 @@
                     </button>
 
                     @auth
-                        <a href="{{ route('settings.display') }}" class="hidden md:inline-flex rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700/60" title="Display settings: text size, font, theme" aria-label="Display settings">
+                        <a href="{{ route('settings.display') }}" class="hidden lg:inline-flex rounded-xl border border-slate-200 bg-white/80 p-2 text-slate-600 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700/60" title="Display settings: text size, font, theme" aria-label="Display settings">
                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h10M4 17h7m9-1v4m-2-2h4" /></svg>
                         </a>
                     @endauth
@@ -144,13 +144,13 @@
                             $userBadge = auth()->user()->getTierBadge();
                         @endphp
                         @unless(auth()->user()->isElite())
-                            <a href="{{ route('pricing.index') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 sm:flex">⚡ Upgrade</a>
+                            <a href="{{ route('pricing.index') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition hover:opacity-95 lg:flex">⚡ Upgrade</a>
                         @endunless
                         <a href="{{ route('profile') }}" aria-label="User profile: {{ auth()->user()->name }}" class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 shadow-sm transition hover:border-indigo-400 dark:border-slate-700/80 dark:bg-slate-800">
-                            <span class="hidden text-[10px] font-black px-1.5 py-0.5 rounded-lg md:inline-flex {{ $userBadge['bg'] }}">
+                            <span class="hidden text-[10px] font-black px-1.5 py-0.5 rounded-lg lg:inline-flex {{ $userBadge['bg'] }}">
                                 {{ $userBadge['icon'] }} {{ $userBadge['name'] }}
                             </span>
-                            <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100 md:hidden" aria-hidden="true">
+                            <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-100 lg:hidden" aria-hidden="true">
                                 {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
                             </span>
                             <span class="hidden max-w-[100px] truncate text-xs font-bold text-slate-800 dark:text-slate-200 xl:inline">
@@ -161,7 +161,7 @@
                         <a href="{{ route('login') }}" class="px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-lg transition">
                             Sign In
                         </a>
-                        <a href="{{ route('register') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 sm:flex">
+                        <a href="{{ route('register') }}" class="hidden items-center gap-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 lg:flex">
                             <span>🎁</span> Free Trial
                         </a>
                     @endauth
@@ -740,7 +740,7 @@
                 header.appendChild(indicator);
 
                 Array.from(table.tBodies).forEach((body) => {
-                    const rows = Array.from(body.rows).map((row, index) => ({
+                    const rows = Array.from(body.rows).filter(row => !row.hasAttribute('data-row-group')).map((row, index) => ({
                         row,
                         index,
                         value: sortableValue(row.cells[columnIndex]),
