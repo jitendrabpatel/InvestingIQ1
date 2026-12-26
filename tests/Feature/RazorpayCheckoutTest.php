@@ -33,6 +33,19 @@ class RazorpayCheckoutTest extends TestCase
         app(RazorpaySettings::class)->save(['key_id' => 'rzp_test_ABC123', 'key_secret' => self::SECRET, 'webhook_secret' => self::WEBHOOK_SECRET, 'enabled' => true]);
     }
 
+    public function test_checkout_shows_the_plan_change_and_tax_inclusive_price_before_payment(): void
+    {
+        $user = User::factory()->subscribed('STARTER')->create();
+
+        $this->actingAs($user)->get(route('pricing.checkout', ['tier' => 'ELITE']))
+            ->assertOk()
+            ->assertSeeTextInOrder(['Stocks + Mutual Funds', 'This replaces Starter (legacy)', '₹2,000.00', 'GST (18%)', '₹360.00', 'Total due', '₹2,360.00', 'Pay ₹2,360.00'])
+            ->assertSee('id="payment-enlarge"', false)
+            ->assertSee(route('profile').'#payments');
+
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_a_subscriber_pays_and_the_plan_starts_only_after_verification(): void
     {
         $user = User::factory()->create();
@@ -47,6 +60,9 @@ class RazorpayCheckoutTest extends TestCase
             && $request->header('Authorization')[0] === 'Basic '.base64_encode('rzp_test_ABC123:'.self::SECRET));
         $this->assertSame(Payment::STATUS_CREATED, Payment::first()->status);
         $this->assertFalse($user->fresh()->isPro(), 'Creating an order changes nothing.');
+        $this->get(route('profile'))->assertOk()
+            ->assertSeeText('Unconfirmed')
+            ->assertDontSee(route('payment.receipt', Payment::first()));
 
         // 2. The browser posts back the checkout result; the signature and the payment are verified.
         $this->actingAs($user)->postJson(route('payment.verify'), $this->checkoutResult('order_TEST1', 'pay_TEST1'))
@@ -64,7 +80,12 @@ class RazorpayCheckoutTest extends TestCase
         Mail::assertSent(PaymentReceiptMail::class, 1);
 
         // The receipt is the payer's (and the admin's) only.
-        $this->actingAs($user)->get(route('payment.receipt', $payment))->assertOk()->assertSee($payment->invoice_number)->assertSee('₹1,180.00');
+        $this->actingAs($user)->get(route('profile'))->assertOk()
+            ->assertSee('id="payments"', false)
+            ->assertSee(route('payment.receipt', $payment));
+        $this->get(route('payment.receipt', $payment))->assertOk()
+            ->assertSee('id="payment-receipt"', false)
+            ->assertSee($payment->invoice_number)->assertSee('₹1,180.00');
         $this->actingAs(User::factory()->create())->get(route('payment.receipt', $payment))->assertNotFound();
 
         // Confirming the same payment again (e.g. a double click) changes nothing.

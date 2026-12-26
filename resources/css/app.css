@@ -1045,3 +1045,22 @@ html { scrollbar-gutter: stable; }
     #app-main [data-phone-fold] > div { max-width: 100%; }
     #app-main [data-phone-fold] > div > * { min-width: 0; max-width: 100%; }
 }
+
+/* Razorpay owns the document inside this iframe. Resize its layout and visual
+   bounds together so the last row and payment button stay within the sheet. */
+html[data-payment-fit] .razorpay-container > iframe.razorpay-checkout-frame {
+    transform-origin: top left;
+    transform: scale(var(--payment-scale)) !important;
+    width: calc(100% / var(--payment-scale)) !important;
+    height: calc(100% / var(--payment-scale)) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    position: relative !important;
+    inset: auto !important;
+}
+
+@media print {
+    body:has(#payment-receipt) > :not(main),
+    body:has(#payment-receipt) #app-main > div > :not(#payment-receipt) { display: none !important; }
+    body:has(#payment-receipt), #app-main:has(#payment-receipt) { padding: 0; background: white; }
+}

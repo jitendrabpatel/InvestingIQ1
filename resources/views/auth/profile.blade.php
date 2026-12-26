@@ -17,16 +17,16 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
             @unless($isAdmin)
             <a href="{{ route('pricing.index') }}"
-               class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5">
+               class="min-h-12 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold rounded-xl shadow-md transition flex items-center gap-1.5">
                 <span>⚡</span> Upgrade / Change Plan
             </a>
             @endunless
             <form method="POST" action="{{ route('logout') }}" class="inline">
                 @csrf
-                <button type="submit" class="px-3.5 py-2 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition">
+                <button type="submit" class="px-3.5 py-2 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 text-base min-h-12 font-semibold rounded-xl transition">
                     Sign Out
                 </button>
             </form>
@@ -160,63 +160,43 @@
     </div>
     @endif
 
-    <!-- Payment & Invoice History -->
-    <div class="glass-panel p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-        <h3 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-            <span>🧾</span> Payment & Invoice History
-        </h3>
-
-        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs">
-                <thead class="bg-slate-50 dark:bg-slate-850 text-slate-500 font-bold uppercase text-[10px]">
-                    <tr>
-                        <th class="px-4 py-3">Invoice / Ref ID</th>
-                        <th class="px-3 py-3">Plan Tier</th>
-                        <th class="px-3 py-3">Billing</th>
-                        <th class="px-3 py-3">Amount (INR)</th>
-                        <th class="px-3 py-3">Method</th>
-                        <th class="px-3 py-3">Status</th>
-                        <th class="px-4 py-3">Date</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900 font-medium">
-                    @forelse($payments as $pay)
-                        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                            <td class="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">
-                                {{ $pay->gateway_payment_id ?: 'INV-' . $pay->id }}
-                            </td>
-                            <td class="px-3 py-3 font-bold text-indigo-600 dark:text-indigo-400">
-                                {{ $pay->planName() }}
-                            </td>
-                            <td class="px-3 py-3 text-slate-600 dark:text-slate-300">
-                                {{ $pay->billing_cycle }}
-                            </td>
-                            <td class="px-3 py-3 font-bold text-slate-900 dark:text-white">
-                                ₹{{ number_format($pay->amount, 2) }}
-                            </td>
-                            <td class="px-3 py-3 text-slate-600 dark:text-slate-300">
-                                <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px]">{{ $pay->payment_method }}</span>
-                            </td>
-                            <td class="px-3 py-3">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                    {{ $pay->status }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3 text-slate-500">
-                                {{ $pay->created_at->format('M d, Y h:i A') }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="px-6 py-8 text-center text-slate-500">
-                                No payment transactions recorded yet. Active on Free Trial.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
+    <section id="payments" class="glass-panel scroll-mt-24 rounded-2xl border border-slate-200 p-4 text-base text-slate-900 dark:border-slate-800 dark:text-white">
+        <h2 class="mb-3 text-xl font-bold">Payment history</h2>
+        <ul class="divide-y divide-slate-200 dark:divide-slate-700">
+            @forelse($payments as $pay)
+                <li class="flex flex-wrap items-center justify-between gap-3 py-3 wrap-anywhere">
+                    <div class="space-y-1">
+                        <h3 class="font-bold">{{ $pay->planName() }} · {{ ucfirst(strtolower($pay->billing_cycle)) }}</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">
+                            {{ ($pay->paid_at ?? $pay->created_at)->timezone('Asia/Kolkata')->format('j M Y, g:i A') }} IST
+                            @if($pay->payment_method && $pay->payment_method !== 'PENDING')
+                                · {{ $pay->payment_method }}
+                            @endif
+                        </p>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Ref {{ $pay->gateway_payment_id ?: ($pay->gateway_order_id ?: $pay->id) }}</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <strong class="text-lg tabular-nums">₹{{ number_format($pay->amount, 2) }}</strong>
+                        @if($pay->isPaid())
+                            <span class="font-semibold text-emerald-700 dark:text-emerald-400">Paid</span>
+                            @if($pay->invoice_number && $pay->paid_at && $pay->period_starts_at && $pay->period_ends_at)
+                                <a class="inline-flex min-h-12 items-center rounded-xl border border-indigo-300 px-3 font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+                                   href="{{ route('payment.receipt', $pay) }}">View receipt</a>
+                            @endif
+                        @elseif($pay->status === \App\Models\Payment::STATUS_FAILED)
+                            <span class="font-semibold text-rose-700 dark:text-rose-300">Failed</span>
+                        @elseif($pay->status === \App\Models\Payment::STATUS_CREATED)
+                            <span class="font-semibold text-amber-800 dark:text-amber-300">Unconfirmed</span>
+                        @else
+                            <span>{{ $pay->status }}</span>
+                        @endif
+                    </div>
+                </li>
+            @empty
+                <li class="text-slate-600 dark:text-slate-300">No payments recorded yet.</li>
+            @endforelse
+        </ul>
+        {{ $payments->fragment('payments')->links() }}
+    </section>
 </div>
 @endsection

@@ -3,19 +3,19 @@
 @section('title', 'Receipt '.$payment->invoice_number.' - InvestingIQ')
 
 @section('content')
-<div class="mx-auto max-w-2xl space-y-4">
-    <div class="flex items-center justify-between print:hidden">
-        <a href="{{ route('profile') }}" class="text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">← My account</a>
-        <button type="button" onclick="window.print()" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500">Print / save as PDF</button>
+<div id="payment-receipt" class="mx-auto max-w-2xl space-y-4 text-base wrap-anywhere">
+    <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <a href="{{ route('profile') }}#payments" class="inline-flex min-h-12 items-center font-bold text-indigo-700 hover:underline dark:text-indigo-300">← My account</a>
+        <button type="button" onclick="window.print()" class="min-h-12 rounded-xl bg-indigo-600 px-3 py-2 font-bold text-white hover:bg-indigo-500">Print / save as PDF</button>
     </div>
 
-    <article class="rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-sm print:border-0 print:shadow-none">
+    <article class="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 lg:p-7 print:p-0 shadow-sm print:border-0 print:shadow-none">
         <header class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
-                <h1 class="text-xl font-black">{{ $seller['gstin'] ? 'Tax invoice' : 'Payment receipt' }}</h1>
+                <h1 class="text-2xl font-bold">{{ $seller['gstin'] ? 'Tax invoice' : 'Payment receipt' }}</h1>
                 <p class="text-sm text-slate-500">No. <strong class="font-mono text-slate-800">{{ $payment->invoice_number }}</strong> · {{ $payment->paid_at->timezone('Asia/Kolkata')->format('j M Y') }}</p>
             </div>
-            <div class="text-right text-sm">
+            <div class="lg:text-right">
                 <p class="font-bold">{{ $seller['name'] }}</p>
                 @if($seller['address'])<p class="text-slate-600">{{ $seller['address'] }}</p>@endif
                 @if($seller['gstin'])<p class="text-slate-600">GSTIN {{ $seller['gstin'] }}</p>@endif
@@ -23,41 +23,41 @@
             </div>
         </header>
 
-        <section class="grid grid-cols-2 gap-4 border-b border-slate-200 py-4 text-sm">
+        <section class="grid grid-cols-1 gap-4 border-b border-slate-200 py-4 lg:grid-cols-2 print:grid-cols-2">
             <div>
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Billed to</p>
+                <p class="text-sm font-bold text-slate-600">Billed to</p>
                 <p class="font-semibold">{{ $payment->user->name }}</p>
                 <p class="text-slate-600">{{ $payment->user->email }}</p>
             </div>
-            <div class="text-right">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Payment</p>
-                <p class="text-slate-600">{{ ucfirst(strtolower($payment->payment_method)) }} via Razorpay</p>
-                <p class="font-mono text-xs text-slate-500">{{ $payment->gateway_payment_id }}</p>
+            <div class="lg:text-right">
+                <p class="text-sm font-bold text-slate-600">Payment</p>
+                <p class="text-slate-600">{{ $payment->payment_method }} via Razorpay</p>
+                <p class="font-mono text-sm text-slate-600">{{ $payment->gateway_payment_id }}</p>
             </div>
         </section>
 
-        <table class="mt-4 w-full text-sm">
-            <thead class="text-xs uppercase tracking-wider text-slate-500">
-                <tr><th class="py-2 text-left">Description</th><th class="py-2 text-right">Amount</th></tr>
-            </thead>
-            <tbody>
-                <tr class="border-t border-slate-100">
-                    <td class="py-2">
-                        {{ $payment->planName() }} plan, {{ $payment->billing_cycle === 'ANNUAL' ? 'yearly' : 'monthly' }} subscription
-                        <span class="block text-xs text-slate-500">{{ $payment->period_starts_at->timezone('Asia/Kolkata')->format('j M Y') }} to {{ $payment->period_ends_at->timezone('Asia/Kolkata')->format('j M Y') }} @if($seller['sac_code']) · SAC {{ $seller['sac_code'] }} @endif</span>
-                    </td>
-                    <td class="py-2 text-right font-mono">{{ \App\Models\Payment::rupees($payment->base_paise) }}</td>
-                </tr>
-                <tr><td class="py-1 text-slate-600">GST @ {{ (int) round(config('plans.gst_rate', 0.18) * 100) }}%</td><td class="py-1 text-right font-mono">{{ \App\Models\Payment::rupees($payment->gst_paise) }}</td></tr>
-                <tr class="border-t-2 border-slate-300 text-base font-black"><td class="py-2">Total paid</td><td class="py-2 text-right font-mono">{{ \App\Models\Payment::rupees($payment->total_paise) }}</td></tr>
-            </tbody>
-        </table>
+        <section class="space-y-1 py-4">
+            <h2 class="text-lg font-bold">{{ $payment->planName() }}</h2>
+            <p>{{ $payment->billing_cycle === 'ANNUAL' ? 'Yearly' : 'Monthly' }} subscription @if($seller['sac_code']) · SAC {{ $seller['sac_code'] }} @endif</p>
+            <p>{{ $payment->period_starts_at->timezone('Asia/Kolkata')->format('j M Y') }} to {{ $payment->period_ends_at->timezone('Asia/Kolkata')->format('j M Y') }}</p>
+        </section>
+        <dl class="space-y-2 tabular-nums">
+            <div class="flex flex-wrap justify-between gap-x-2">
+                <dt>Plan price</dt><dd>{{ \App\Models\Payment::rupees($payment->base_paise) }}</dd>
+            </div>
+            <div class="flex flex-wrap justify-between gap-x-2">
+                <dt>GST ({{ (int) round(config('plans.gst_rate', 0.18) * 100) }}%)</dt><dd>{{ \App\Models\Payment::rupees($payment->gst_paise) }}</dd>
+            </div>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-slate-300 pt-3 text-lg font-bold">
+                <dt>Total paid</dt><dd class="text-2xl text-emerald-800">{{ \App\Models\Payment::rupees($payment->total_paise) }}</dd>
+            </div>
+        </dl>
 
-        <p class="mt-6 text-[11px] leading-relaxed text-slate-500">
+        <p class="mt-5 text-sm leading-relaxed text-slate-600">
             @unless($seller['gstin'])
                 This is a payment receipt. A GST tax invoice will show the supplier's GSTIN.
             @endunless
-            Subscription to data, analytics and education tools; not investment advice.
+            This subscription covers data, analytics and education tools. It excludes investment advice.
         </p>
     </article>
 </div>
