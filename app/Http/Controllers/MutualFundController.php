@@ -83,7 +83,10 @@ class MutualFundController extends Controller
             ]);
         }
 
-        // ?stock=SYMBOL narrows the page to one company (used by the 360 report's "Open in MF Trends").
+        // A new search leaves the single-stock view opened from the 360 report.
+        if (filled($validated['search'] ?? null)) {
+            unset($validated['stock']);
+        }
         $focusStock = filled($validated['stock'] ?? null)
             ? Stock::query()->where('symbol', strtoupper($validated['stock']))->first()
             : null;

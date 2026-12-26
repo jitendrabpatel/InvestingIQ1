@@ -85,7 +85,7 @@
     <div class="space-y-3 border-t border-slate-100 pt-4 text-center dark:border-slate-800">
         <p class="text-xs text-slate-600 dark:text-slate-400">
             New here?
-            <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Start your 7-day free trial →</a>
+            <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Create an account →</a>
         </p>
     </div>
 

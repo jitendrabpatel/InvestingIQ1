@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Auth\ReferralAccess;
 use App\Services\Billing\SubscriptionBilling;
 use App\Services\Compliance;
 use App\Services\FeatureAccess;
@@ -46,7 +47,9 @@ class PricingController extends Controller
             }
         }
 
-        return view('pricing.index', compact('plans', 'billingCycle', 'user', 'requiredTier'));
+        $betaGuest = ! $user && app(ReferralAccess::class)->beta();
+
+        return view('pricing.index', compact('plans', 'billingCycle', 'user', 'requiredTier', 'betaGuest'));
     }
 
     /**
@@ -75,6 +78,10 @@ class PricingController extends Controller
     {
         $user = Auth::user();
         if (! $user) {
+            if (app(ReferralAccess::class)->beta()) {
+                return redirect()->route('register');
+            }
+
             // guest() remembers this page, so signing up or in brings them straight back to checkout.
             return redirect()->guest(route('register'))->with('info', 'Please create your free account before completing checkout.');
         }

@@ -78,6 +78,7 @@ class PortfolioController extends Controller
 
         $response = response()->view('portfolio.index', [
             'dailyScan' => $dailyScan->state($user),
+            'scannerAllowed' => app(FeatureAccess::class)->allows('portfolio_insights', $user),
             'insightOverview' => $insightOverview,
             'trackingSummary' => $trackingSummary,
             'brokerProviders' => $brokers->all(),

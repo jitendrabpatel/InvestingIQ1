@@ -8,7 +8,7 @@
         <a href="{{ route('profile') }}" class="text-xs font-bold text-indigo-700 hover:underline dark:text-indigo-300">← Profile</a>
         <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-white">Display settings</h1>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Make the app comfortable on whatever you use it on. Changes show straight away; press <strong>Save</strong> to keep them on every device you sign in on.
+            Preview a look, then press <strong>Save</strong> to use it on every device.
         </p>
     </div>
 
@@ -20,6 +20,20 @@
         <form method="POST" action="{{ route('settings.display.update') }}" id="display-settings-form" class="space-y-5">
             @csrf
             @method('PUT')
+
+            <section class="glass-panel space-y-3 rounded-2xl p-4" aria-label="Quick themes">
+                <h2 class="text-base font-semibold">Quick themes</h2>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    @foreach(config('display.presets') as $key => $preset)
+                        <button type="button" data-look="{{ $key }}" class="rounded-xl border border-slate-300 p-3 text-left text-sm aria-pressed:ring-2 aria-pressed:ring-indigo-500 {{ $key === 'night' ? 'bg-slate-950 text-white' : 'bg-white text-slate-900' }}">
+                            <span class="block font-semibold">{{ $preset['label'] }}</span>
+                            <span class="mt-1 block tabular-nums {{ $key === 'night' ? 'text-emerald-300' : 'text-emerald-700' }}">₹1,245.50</span>
+                        </button>
+                    @endforeach
+                </div>
+                <p class="text-sm text-slate-600 dark:text-slate-300">Market light uses lighter labels and clear stock prices. Your text size and phone table layout stay the same.</p>
+                <button type="submit" class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white">Save display settings</button>
+            </section>
 
             @foreach($settings as $key => $setting)
                 <fieldset class="glass-card rounded-2xl p-5">
@@ -87,8 +101,26 @@
     // Live preview: apply a choice the moment it is picked. Saving makes it permanent.
     const root = document.documentElement;
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const presets = @json(config('display.presets'));
+    const form = document.getElementById('display-settings-form');
+    const buttons = form.querySelectorAll('[data-look]');
+    const markSelected = () => buttons.forEach(button => {
+        const matches = Object.entries(presets[button.dataset.look]).every(([key, value]) =>
+            key === 'label' || form.elements.namedItem(key).value === value);
+        button.setAttribute('aria-pressed', String(matches));
+    });
+    buttons.forEach(button => button.addEventListener('click', () => {
+        Object.entries(presets[button.dataset.look]).forEach(([key, value]) => {
+            if (key === 'label') return;
+            const radio = form.querySelector(`input[name="${key}"][value="${value}"]`);
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }));
+    markSelected();
     document.querySelectorAll('[data-display-setting]').forEach((input) => {
         input.addEventListener('change', () => {
+            markSelected();
             const key = input.dataset.displaySetting;
             const value = input.value;
             root.setAttribute(`data-${key.replace('_', '-')}`, value);

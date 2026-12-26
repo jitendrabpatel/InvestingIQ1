@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Mail\OtpCodeMail;
+use App\Models\AppSetting;
 use App\Models\LoginCode;
 use App\Models\User;
 use App\Services\Auth\AccountService;
 use App\Services\Auth\Phone;
+use App\Services\Auth\ReferralAccess;
 use App\Services\Auth\SingleDeviceSession;
 use App\Services\Sms\SmsGateway;
 use App\Services\SystemSyncService;
@@ -29,6 +31,7 @@ class SignInFlowsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        AppSetting::set(ReferralAccess::MODE, 'public');
 
         $this->mock(SystemSyncService::class)->shouldReceive('needsDailySyncToday')->andReturn(false);
         $this->texts = [];
@@ -340,6 +343,24 @@ class SignInFlowsTest extends TestCase
         $this->assertNotNull($user->phone_verified_at);
         $this->assertNull($user->email_verified_at);
         $this->assertTrue($user->isTrialActive());
+    }
+
+    public function test_sms_verification_in_beta_preserves_the_referral_and_waits_for_review(): void
+    {
+        AppSetting::set(ReferralAccess::MODE, 'beta');
+        config(['sms.available' => true]);
+        $this->post(route('register.post'), [
+            'method' => 'sms', 'name' => 'Sana', 'email' => 'sana@example.test', 'phone' => '98000 11122',
+            'referral_name' => 'Asha Shah', 'referral_phone' => '98765 43210',
+        ])->assertRedirect(route('register.verify'));
+        $response = $this->post(route('register.verify.post'), ['code' => $this->lastSmsCode()])->assertRedirect(route('referral.status'));
+        $this->withCookie(SingleDeviceSession::COOKIE, $response->getCookie(SingleDeviceSession::COOKIE)->getValue());
+        $user = User::where('email', 'sana@example.test')->firstOrFail();
+        $this->assertNotNull($user->phone_verified_at);
+        $this->assertNull($user->trial_ends_at);
+        $this->assertSame('pending', $user->referral_status);
+        $this->assertSame('+919876543210', $user->referral_phone);
+        $this->get(route('pricing.checkout'))->assertRedirect(route('referral.status'));
     }
 
     public function test_a_new_code_can_be_requested_and_the_sign_up_session_expires(): void

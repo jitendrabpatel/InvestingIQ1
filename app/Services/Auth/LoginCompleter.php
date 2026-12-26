@@ -22,6 +22,7 @@ class LoginCompleter
         private readonly SystemSyncService $sync,
         private readonly DailyPortfolioScan $scan,
         private readonly SingleDeviceSession $devices,
+        private readonly ReferralAccess $access,
     ) {}
 
     /**
@@ -45,6 +46,15 @@ class LoginCompleter
             'user_agent' => substr((string) $request->userAgent(), 0, 255),
         ]);
 
+        $awaitingReferral = $user->awaitingReferral();
+        if ($this->access->restricted($user)) {
+            $request->session()->forget('url.intended');
+
+            return $request->wantsJson()
+                ? new JsonResponse(['redirect' => route('referral.status')])
+                : redirect()->route('referral.status');
+        }
+
         $syncMessage = '';
         if ($this->sync->needsDailySyncToday()) {
             $result = $this->sync->executeGlobalSync('AUTO_FIRST_LOGIN', $user->id);
@@ -53,7 +63,7 @@ class LoginCompleter
             }
         }
 
-        $target = redirect()->intended(route('dashboard'))->getTargetUrl();
+        $target = redirect()->intended(route($awaitingReferral ? 'pricing.index' : 'dashboard'))->getTargetUrl();
         $request->session()->flash('success', "Welcome back, {$user->name}! Active Plan: ".($user->getTierBadge()['name'] ?? 'Free').$syncMessage);
 
         $response = $request->wantsJson()

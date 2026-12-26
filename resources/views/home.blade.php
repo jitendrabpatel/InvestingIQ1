@@ -10,7 +10,11 @@
         ['🧮', 'Position sizing and trade journal', 'Work out how much to risk, log your trades and learn from the results.'],
         ['🔔', 'Built for busy people', 'Sign in with a fingerprint, Google or a one-time code. Nothing to remember.'],
     ];
-    $steps = [
+    $steps = $beta ? [
+        ['1', 'Request beta access', 'Provide your referrer’s name and contact number.'],
+        ['2', 'Verify your account', 'Confirm your email or mobile and wait for admin approval.'],
+        ['3', 'Choose a plan', 'Sign in after approval to start your eligible trial or subscribe.'],
+    ] : [
         ['1', 'Create your account', 'Verify your email and mobile number. It takes about a minute.'],
         ['2', "Try everything free for {$trialDays} days", 'Full Pro access. No card needed.'],
         ['3', 'Choose a plan when you are ready', 'Pay online by UPI, card or net banking. Cancel any time.'],
@@ -22,7 +26,7 @@
 
     {{-- Hero --}}
     <section class="space-y-5 text-center">
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:text-emerald-400">🎁 {{ $trialDays }}-DAY FREE TRIAL · NO CARD REQUIRED</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">{{ $beta ? 'PRIVATE BETA · REFERRAL REQUIRED' : $trialDays.'-DAY FREE TRIAL · NO CARD REQUIRED' }}</span>
         <h1 class="mx-auto max-w-4xl text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-5xl">
             Know what the market, the funds and your portfolio are <span class="bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">really doing</span>
         </h1>
@@ -30,7 +34,7 @@
             InvestingIQ turns NSE data, mutual-fund holdings, exchange filings and news into clear, factual analytics for Indian investors and traders.
         </p>
         <div class="flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <a href="{{ route('register') }}" class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95 sm:w-auto">🚀 Start my free trial</a>
+            <a href="{{ route('register') }}" class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95 sm:w-auto">{{ $beta ? 'Request beta access' : 'Start my free trial' }}</a>
             <a href="#plans" class="w-full rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 sm:w-auto">See plans and prices</a>
         </div>
         <p class="text-[11px] text-slate-500 dark:text-slate-400">Already a member? <a href="{{ route('login') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Sign in</a></p>
@@ -103,16 +107,20 @@
                         </ul>
                     </div>
                     <div class="mt-6 space-y-2">
-                        <a href="{{ route('pricing.checkout', ['tier' => $key, 'billing' => $billing]) }}"
+                        <a href="{{ $beta ? route('register') : route('pricing.checkout', ['tier' => $key, 'billing' => $billing]) }}"
                            class="block rounded-xl px-4 py-3 text-center text-sm font-bold shadow-md transition {{ $plan['popular'] ? 'bg-indigo-600 text-white hover:bg-indigo-500' : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200' }}">
-                            Choose {{ explode(' ', $plan['name'])[0] }}
+                            {{ $beta ? 'Request beta access' : 'Choose '.explode(' ', $plan['name'])[0] }}
                         </a>
                     </div>
                 </article>
             @endforeach
         </div>
         <p class="text-center text-xs text-slate-500 dark:text-slate-400">
-            Not sure yet? <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Start the {{ $trialDays }}-day free trial</a>, then pick a plan.
+            @if($beta)
+                You can choose a plan and pay after admin approval.
+            @else
+                <a href="{{ route('register') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Start the {{ $trialDays }}-day free trial</a>, then pick a plan.
+            @endif
             <a href="{{ route('pricing.index') }}" class="ml-1 font-bold text-indigo-600 hover:underline dark:text-indigo-400">Compare every feature →</a>
         </p>
     </section>
@@ -121,7 +129,7 @@
     <section class="mx-auto max-w-3xl space-y-3" aria-labelledby="faq">
         <h2 id="faq" class="text-center text-2xl font-black tracking-tight text-slate-900 dark:text-white">Questions</h2>
         @foreach([
-            ['Do I need a card for the free trial?', 'No. You only verify your email and mobile number. You are asked to pay only if you decide to continue.'],
+            ['Do I need a card for the free trial?', $beta ? 'No. You can start a trial once your referral has been approved.' : 'No. You pay only if you decide to subscribe.'],
             ['What happens when the trial or my plan ends?', 'Your account and portfolio stay safe. Paid tools lock until you renew, and we remind you before that happens.'],
             ['How do I pay?', 'UPI, cards and net banking, through a secure payment gateway. A GST invoice is available for every payment.'],
             ['Is this investment advice?', 'No. InvestingIQ shows data, analytics and summaries for information and education only. It does not tell you to buy or sell, and it is not registered with SEBI as an Investment Adviser or Research Analyst. Please consult a SEBI-registered adviser before investing.'],

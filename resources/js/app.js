@@ -564,7 +564,7 @@ const downloadTableFile = (table, format) => {
     const rows = [
         headers.map(({ label }) => label),
         ...Array.from(table.tBodies).flatMap((body) => Array.from(body.rows)
-            .filter((row) => !row.matches('[data-empty-state], [data-row-group]'))
+            .filter((row) => !row.matches('[data-empty-state], [data-row-group], [hidden]'))
             .map((row) => headers.map(({ index }) => exportCellText(row.cells[index] ?? document.createElement('td'))))),
     ];
     const excelRows = rows.map((row) => {

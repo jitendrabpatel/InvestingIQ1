@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends(auth()->user()->awaitingReferral() ? 'layouts.referral' : 'layouts.app')
 
 @section('title', 'Confirm your email - InvestingIQ')
 
@@ -27,8 +27,10 @@
             @csrf
             <button type="submit" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Send a new code</button>
         </form>
-        <a href="{{ $next }}" class="font-semibold text-slate-500 hover:underline dark:text-slate-400">Skip for now</a>
+        @unless(auth()->user()->awaitingReferral())
+            <a href="{{ $next }}" class="font-semibold text-slate-500 hover:underline dark:text-slate-400">Skip for now</a>
+        @endunless
     </div>
-    <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">Nothing in your inbox? Check Spam or Promotions. You can confirm later from your profile.</p>
+    <p class="text-center text-sm text-slate-500 dark:text-slate-400">Nothing in your inbox? Check Spam or Promotions.</p>
 </x-auth.card>
 @endsection

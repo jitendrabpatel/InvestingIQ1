@@ -30,6 +30,54 @@ class FundFlowSignals
     private const SELLING = ['trim', 'exit'];
 
     /**
+     * Compare scheme counts across adjacent flow months. A tie or absent month breaks the signal.
+     *
+     * @return array{rows: list<array<string, mixed>>, previous: array<string, string>|null}
+     */
+    public function reversals(string $month, ?string $category, bool $includePassive, string $side, int $minLead, string $search): array
+    {
+        $priorDate = Carbon::parse($month)->subMonthNoOverflow()->format('Y-m');
+        $previous = $this->months()->first(fn (array $item): bool => str_starts_with($item['date'], $priorDate));
+        if (! $previous || ! DB::table('mutual_fund_flows')->where('holding_month', $previous['value'])
+            ->where('previous_month', 'like', Carbon::parse($month)->subMonthsNoOverflow(2)->format('Y-m').'%')->exists()) {
+            return ['rows' => [], 'previous' => null];
+        }
+
+        $changes = $this->remember('reversals', [$month, $category, $includePassive], function () use ($previous, $month, $category, $includePassive): array {
+            $rows = [];
+            $totals = $this->stockTotals([$previous['value'], $month], $category, $includePassive, true);
+            foreach ($totals->groupBy('stock_key') as $pair) {
+                $before = $pair->firstWhere('holding_month', $previous['value']);
+                $after = $pair->firstWhere('holding_month', $month);
+                if (! $before || ! $after) {
+                    continue;
+                }
+                $oldLead = $before->buyers - $before->sellers;
+                $newLead = $after->buyers - $after->sellers;
+                if ($oldLead * $newLead >= 0) {
+                    continue;
+                }
+                $rows[] = [
+                    'stock_key' => $after->stock_key, 'stock_id' => $after->stock_id, 'stock_name' => $after->stock_name,
+                    'before' => [(int) $before->buyers, (int) $before->sellers],
+                    'after' => [(int) $after->buyers, (int) $after->sellers],
+                    'lead' => min(abs($oldLead), abs($newLead)), 'swing' => $newLead - $oldLead,
+                    'flow_value_cr' => (float) $after->flow_value_cr, 'change_pct' => $this->changePct($after),
+                ];
+            }
+            usort($rows, static fn (array $a, array $b): int => abs($b['swing']) <=> abs($a['swing']) ?: strcmp($a['stock_key'], $b['stock_key']));
+
+            return $this->withStockDetails($rows);
+        });
+
+        $rows = array_filter($changes, static fn (array $row): bool => ($row['swing'] > 0) === ($side === 'buying')
+            && $row['lead'] >= $minLead
+            && ($search === '' || mb_stripos($row['stock_name'].' '.$row['symbol'], $search) !== false));
+
+        return ['rows' => array_values($rows), 'previous' => $previous];
+    }
+
+    /**
      * @return Collection<int, array{value: string, date: string, label: string}> newest first
      */
     public function months(): Collection

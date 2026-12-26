@@ -4,6 +4,10 @@
 
 @section('content')
 <div class="space-y-6">
+    <a href="{{ route('admin.referrals.index') }}" class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
+        Referral approvals &amp; launch mode
+        <span class="rounded-lg bg-white/15 px-2 py-1">{{ $pendingReferrals }} pending</span>
+    </a>
     <!-- Top Header & Breadcrumbs -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -267,7 +271,9 @@
                                 {{ $u->billing_cycle ?: 'MONTHLY' }}
                             </td>
                             <td class="px-4 py-3">
-                                @if($u->subscription_status === 'ACTIVE')
+                                @if($u->awaitingReferral() && $u->subscription_status === 'EXPIRED')
+                                    <span class="text-xs font-semibold">Referral {{ $u->referral_status }}</span>
+                                @elseif($u->subscription_status === 'ACTIVE')
                                     <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-500/20">
                                         ● ACTIVE
                                     </span>
@@ -290,9 +296,13 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-right">
-                                <button onclick='openEditUserModal(@json($u))' class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/80 font-bold text-[11px] transition">
-                                    ⚙️ Edit Tier
-                                </button>
+                                @if($u->needsReferralApproval())
+                                    <a class="text-xs font-semibold text-indigo-700 underline dark:text-indigo-300" href="{{ route('admin.referrals.index', ['status' => $u->referral_status]) }}">View referrals</a>
+                                @else
+                                    <button onclick='openEditUserModal(@json($u))' class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/80 font-bold text-[11px] transition">
+                                        ⚙️ Edit Tier
+                                    </button>
+                                @endif
                             </td>
                         </tr>
                     @empty

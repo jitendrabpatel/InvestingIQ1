@@ -215,6 +215,8 @@ class MutualFundTrendService
         $stocksById = Stock::query()->with('marketIndices:id,name')->whereIn('id', $stockIds)->get()->keyBy('id');
         foreach ($stockRows as &$stockRow) {
             $stock = $stockRow['stock_id'] ? $stocksById->get($stockRow['stock_id']) : null;
+            $stockRow['symbol'] = $stock?->symbol;
+            $stockRow['company_name'] = $stock?->company_name;
             $stockRow['market_category'] = $stock?->marketCategoryLabel() ?? Stock::MARKET_CATEGORIES['OTHER'];
             $stockRow['index_names'] = $stock?->marketIndices->pluck('name')->all() ?? [];
             $stockRow['sector'] = $stock?->sector;
@@ -291,7 +293,7 @@ class MutualFundTrendService
      * nothing to compare it with.
      *
      * @param  array<string, mixed>  $filters  the same filters as buildMatrix(); holding changes do not apply
-     * @return list<array{stock_name: string, symbol: ?string, sector: ?string, fund_count: int, average_weight: float, value_cr: float}>
+     * @return list<array{stock_name: string, symbol: ?string, company_name: ?string, sector: ?string, fund_count: int, average_weight: float, value_cr: float}>
      */
     public function monthHoldings(
         string $month,
@@ -314,7 +316,7 @@ class MutualFundTrendService
                 ->all()
         );
 
-        $stocks = Stock::query()->whereIn('id', array_filter(array_column($rows, 'stock_id')))->get(['id', 'symbol', 'sector', 'market_cap_cr'])->keyBy('id');
+        $stocks = Stock::query()->whereIn('id', array_filter(array_column($rows, 'stock_id')))->get(['id', 'symbol', 'company_name', 'sector', 'market_cap_cr'])->keyBy('id');
         $holdings = [];
         foreach ($rows as $row) {
             $stock = $row['stock_id'] ? $stocks->get($row['stock_id']) : null;
@@ -327,6 +329,7 @@ class MutualFundTrendService
             $holdings[] = [
                 'stock_name' => (string) $row['stock_name'],
                 'symbol' => $stock?->symbol,
+                'company_name' => $stock?->company_name,
                 'sector' => $stock?->sector,
                 'fund_count' => (int) $row['fund_count'],
                 'average_weight' => round((float) $row['average_weight'], 2),

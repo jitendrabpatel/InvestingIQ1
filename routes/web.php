@@ -19,6 +19,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\DateMatrixController;
+use App\Http\Controllers\DemergerController;
 use App\Http\Controllers\DisplaySettingsController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\FeatureAccessController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\FundFlowSignalController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstrumentSuggestionController;
+use App\Http\Controllers\InvestmentScannerController;
 use App\Http\Controllers\MutualFundController;
 use App\Http\Controllers\MutualFundSyncController;
 use App\Http\Controllers\OtpLoginController;
@@ -37,6 +39,7 @@ use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\PortfolioInsightController;
 use App\Http\Controllers\PricingController;
 use App\Http\Controllers\ReEmergenceController;
+use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ResearchReportController;
 use App\Http\Controllers\RiskCalculatorController;
@@ -99,6 +102,17 @@ Route::middleware('auth')->prefix('account/phone')->name('phone.')->group(functi
 // User Profile & Subscription Management (Authenticated)
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [AuthController::class, 'profile'])->name('profile');
+    Route::get('/account/referral', [ReferralController::class, 'status'])->name('referral.status');
+    Route::post('/account/referral', [ReferralController::class, 'submit'])->middleware('throttle:8,1')->name('referral.submit');
+    Route::get('/stocks/demergers', DemergerController::class)->middleware('throttle:20,1')->name('demergers.index');
+
+    foreach (['watchlists', 'portfolio'] as $module) {
+        Route::prefix($module)->name($module.'.')->middleware(['feature:'.$module, 'feature:portfolio_insights'])->group(function () {
+            Route::get('/scanner', [InvestmentScannerController::class, 'index'])->name('scanner');
+            Route::post('/scanner/{selection}', [InvestmentScannerController::class, 'scan'])->whereNumber('selection')->middleware('throttle:6,1')->name('scanner.run');
+            Route::get('/scanner/{selection}/status', [InvestmentScannerController::class, 'status'])->whereNumber('selection')->name('scanner.status');
+        });
+    }
     Route::get('/profile/switch-tier', [AuthController::class, 'switchTierDev'])->name('profile.switch-tier');
     Route::get('/settings/display', [DisplaySettingsController::class, 'edit'])->name('settings.display');
     Route::put('/settings/display', [DisplaySettingsController::class, 'update'])->name('settings.display.update');
@@ -172,6 +186,9 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('admin.dashboard');
     Route::get('/subscriptions', [AdminController::class, 'index'])->name('admin.subscriptions');
+    Route::get('/referrals', [ReferralController::class, 'index'])->name('admin.referrals.index');
+    Route::put('/referrals/mode', [ReferralController::class, 'mode'])->name('admin.referrals.mode');
+    Route::post('/referrals/{user}/review', [ReferralController::class, 'review'])->name('admin.referrals.review');
     Route::post('/users/{user}/update-tier', [AdminController::class, 'updateUserTier'])->name('admin.users.update-tier');
     Route::get('/export-transactions', [AdminController::class, 'exportTransactionsCsv'])->name('admin.export-transactions');
 

@@ -46,6 +46,15 @@ return [
         'section' => 'Market',
     ],
     [
+        'label' => 'Demerger Scanner',
+        'route' => 'demergers.index',
+        'keywords' => 'corporate actions spin off demerge',
+        'active' => ['demergers.*'],
+        'icon' => 'flow',
+        'section' => 'Market',
+        'auth_only' => true,
+    ],
+    [
         'label' => 'MF Trends',
         'route' => 'mutual-funds.index',
         'feature' => 'mutual_funds',
@@ -145,6 +154,15 @@ return [
         'section' => 'Admin',
         'admin_only' => true,
         'keywords' => 'subscriptions revenue users plans analytics',
+    ],
+    [
+        'label' => 'Referral approvals',
+        'route' => 'admin.referrals.index',
+        'active' => ['admin.referrals.*'],
+        'icon' => 'users',
+        'section' => 'Admin',
+        'admin_only' => true,
+        'keywords' => 'beta public launch registration access referrals',
     ],
     [
         'label' => 'Create Users',

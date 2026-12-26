@@ -156,6 +156,34 @@ class MutualFundControllerTest extends TestCase
                 && $matrix['stocks'][0]['market_category'] === 'ETF');
     }
 
+    public function test_trend_search_matches_symbols_and_replaces_a_previous_stock_focus(): void
+    {
+        $bse = Stock::create(['symbol' => 'BSE', 'company_name' => 'Bombay Stock Exchange', 'series' => 'EQ', 'asset_class' => 'EQUITY']);
+        $other = Stock::create(['symbol' => 'OTHER', 'company_name' => 'Other Limited', 'series' => 'EQ', 'asset_class' => 'EQUITY']);
+        foreach (['2026-09-01' => 'Sep-26', '2026-10-01' => 'Oct-26'] as $date => $label) {
+            $this->addHolding('Scheme Alpha', $date, $label, 2.0, $bse->id, 'Alpha AMC', 'Exchange Limited');
+            $this->addHolding('Scheme Alpha', $date, $label, 3.0, $other->id, 'Alpha AMC', 'Other Limited');
+        }
+
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
+            ->get(route('mutual-funds.index'))
+            ->assertOk()
+            ->assertSee('data-mf-search="BSE Bombay Stock Exchange Exchange Limited"', false)
+            ->assertViewHas('matrix', fn (array $matrix): bool => $matrix['total_stock_count'] === 2);
+
+        foreach (['bse', 'Bombay Stock', 'Exchange Limited'] as $term) {
+            $this->get(route('mutual-funds.index', ['stock' => 'OTHER', 'search' => $term, 'amc' => 'Alpha AMC']))
+                ->assertOk()
+                ->assertViewHas('focusStock', null)
+                ->assertViewHas('amc', 'Alpha AMC')
+                ->assertViewHas('matrix', fn (array $matrix): bool => array_column($matrix['stocks'], 'stock_id') === [$bse->id]);
+        }
+
+        $this->get(route('mutual-funds.index', ['search' => 'NO_MATCH_HERE']))
+            ->assertOk()
+            ->assertSee('No stock trends matched these filters.');
+    }
+
     public function test_stock_search_accepts_a_suggested_symbol(): void
     {
         $stock = Stock::create([
@@ -483,6 +511,7 @@ class MutualFundControllerTest extends TestCase
         $this->actingAs($admin)->get(route('mutual-funds.index'))
             ->assertOk()
             ->assertSeeText('Only Nov-26 is on file')
+            ->assertSee('data-mf-search="ALPHA Alpha Ltd Alpha Ltd"', false)
             ->assertSeeText('Upload Oct-26')
             ->assertSeeText('3.00%')
             ->assertViewHas('monthHoldings', fn (array $rows): bool => count($rows) === 1 && $rows[0]['fund_count'] === 2 && $rows[0]['value_cr'] === 20.0);

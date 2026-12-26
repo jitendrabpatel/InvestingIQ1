@@ -111,7 +111,7 @@
 
     <x-ui.filter-drawer id="mutual-fund-filters" label="Mutual-fund trend filters" title="Scheme buying & selling" class="glass-panel rounded-2xl"
         :context="($months->first()?->month_label ?? 'No holdings').' · '.$marketCategories[$marketCategory]"
-        :searchable="true" :headline="true"
+        :searchable="true" :headline="true" :search-context="['stock' => null]" data-mf-filters
         :highlights="['Schemes' => number_format($matrix['scheme_count']), 'Stocks' => number_format($monthHoldings !== null ? count($monthHoldings) : $matrix['total_stock_count'])]"
         :defaults="['category' => 'ALL', 'amc' => null, 'market_category' => 'MAIN_BOARD', 'sector' => null, 'market_cap_min' => null, 'market_cap_max' => null, 'holding_change_min' => null, 'holding_change_max' => null, 'total_periods' => $maxPeriods, 'target_count' => min(2, $totalPeriods), 'smart_filter' => null, 'search' => null, 'stock' => null, 'scheme_code' => null]">
     <form method="GET" action="{{ route('mutual-funds.index') }}" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6 gap-3 items-end">
@@ -237,6 +237,7 @@
     </form>
     </x-ui.filter-drawer>
 
+    <p id="mf-search-empty" hidden role="status" class="p-4 text-center text-sm text-slate-600 dark:text-slate-300">No stocks match this search. Try another symbol or company name.</p>
     <div class="glass-panel rounded-2xl overflow-hidden shadow-xl">
         @if($months->isEmpty())
             <div class="p-8 text-center">
@@ -278,7 +279,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                             @foreach($monthHoldings as $holding)
-                                <tr>
+                                <tr data-mf-search="{{ $holding['symbol'] }} {{ $holding['company_name'] }} {{ $holding['stock_name'] }}">
                                     <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">
                                         @if($holding['symbol'])
                                             <a href="{{ route('insights.stock', $holding['symbol']) }}" class="underline decoration-dotted underline-offset-4">{{ $holding['stock_name'] }}</a>
@@ -314,7 +315,7 @@
             @endphp
             <div class="flex flex-wrap items-end gap-1 border-b border-slate-200 bg-slate-50/70 px-4 pt-3 dark:border-slate-800 dark:bg-slate-900/60" role="tablist" aria-label="Trend views" id="mf-view-tabs">
                 <button type="button" role="tab" id="mf-tab-matrix" aria-controls="mf-panel-matrix" aria-selected="true" data-mf-tab="matrix"
-                        class="{{ $tabClass }} border-slate-200 bg-white text-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-emerald-300">📋 Stock trends <span class="ml-1 font-mono text-[10px] opacity-70">{{ number_format($matrix['total_stock_count']) }}</span></button>
+                        class="{{ $tabClass }} border-slate-200 bg-white text-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-emerald-300">📋 Stock trends <span data-mf-count class="ml-1 font-mono text-[10px] opacity-70">{{ number_format($matrix['total_stock_count']) }}</span></button>
                 <button type="button" role="tab" id="mf-tab-chart" aria-controls="mf-panel-chart" aria-selected="false" tabindex="-1" data-mf-tab="chart"
                         class="{{ $tabClass }} border-transparent text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">📊 Accumulation vs reduction</button>
             </div>
@@ -350,7 +351,8 @@
                     </thead>
                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800/60">
                         @foreach($matrix['stocks'] as $stockRow)
-                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <tr data-mf-search="{{ $stockRow['symbol'] }} {{ $stockRow['company_name'] }} {{ $stockRow['stock_name'] }}"
+                                data-net-values="{{ json_encode($stockRow['net_values']) }}" class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                                 <td class="py-3 px-4 md:sticky md:left-0 md:z-10 bg-white dark:bg-slate-950" data-label="Stock">
                                     <button type="button" data-stock-activity data-stock-id="{{ $stockRow['stock_id'] }}" data-stock-name="{{ $stockRow['stock_name'] }}"
                                             aria-haspopup="dialog" aria-controls="mf-stock-activity"
@@ -477,6 +479,63 @@
 })();
 </script>
 @endif
+<script>
+(() => {
+    const search = document.querySelector('[data-mf-filters] [role="search"] input[name="search"]');
+    const drawerSearch = document.querySelector('#mutual-fund-filters input[name="search"]');
+    const counts = document.querySelectorAll('[data-mf-filters] [data-filter-metric="Stocks"], [data-mf-count]');
+    const empty = document.getElementById('mf-search-empty');
+    const chart = document.querySelector('#mf-panel-chart canvas[data-chart]');
+    const config = chart && JSON.parse(chart.dataset.chart);
+    const rows = Array.from(document.querySelectorAll('tr[data-mf-search]'), row => ({
+        row,
+        text: row.dataset.mfSearch.toLowerCase(),
+        net: JSON.parse(row.dataset.netValues || '{}'),
+    }));
+    const region = rows[0]?.row.closest('.data-table-region');
+
+    // A submitted search or 360 report contains only a subset. Ask the server for the next term.
+    const restricted = Boolean(search.defaultValue || @json($stockRequested));
+    let timer;
+    search.form.addEventListener('submit', () => clearTimeout(timer));
+    search.addEventListener('input', event => {
+        clearTimeout(timer);
+        drawerSearch.value = search.value;
+        if (event.isComposing) return;
+        const term = search.value.trim().toLowerCase();
+        if (restricted) {
+            if (term !== search.defaultValue.trim().toLowerCase()) {
+                timer = setTimeout(() => search.form.requestSubmit(), term ? 550 : 0);
+            }
+            return;
+        }
+
+        let matches = 0;
+        const labels = config?.data.labels ?? [];
+        const buying = labels.map(() => 0);
+        const selling = labels.map(() => 0);
+        for (const { row, text, net } of rows) {
+            const hidden = !text.includes(term);
+            if (row.hidden !== hidden) row.hidden = hidden;
+            if (hidden) continue;
+            matches++;
+            labels.forEach((label, index) => {
+                if (net[label] > 0) buying[index]++;
+                if (net[label] < 0) selling[index]++;
+            });
+        }
+        counts.forEach(count => count.textContent = matches.toLocaleString('en-IN'));
+        empty.hidden = !term || matches > 0 || !rows.length;
+        if (region) region.scrollTop = 0;
+        if (chart) {
+            config.data.datasets[0].data = buying;
+            config.data.datasets[1].data = selling;
+            chart.dataset.chart = JSON.stringify(config);
+            chart.dispatchEvent(new Event('iq:chart-update'));
+        }
+    });
+})();
+</script>
 <script>
 (() => {
     const tabs = [...document.querySelectorAll('[data-mf-tab]')];

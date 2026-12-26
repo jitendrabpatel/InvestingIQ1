@@ -7,6 +7,7 @@ use App\Services\Auth\AccountService;
 use App\Services\Auth\LoginCompleter;
 use App\Services\Auth\OtpService;
 use App\Services\Auth\Phone;
+use App\Services\Auth\ReferralAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,9 +33,11 @@ class RegistrationController extends Controller
 
     private const PENDING_MINUTES = 30;
 
+    public function __construct(private readonly ReferralAccess $access) {}
+
     public function show(): View|RedirectResponse
     {
-        return Auth::check() ? redirect()->route('dashboard') : view('auth.register', ['smsAvailable' => (bool) config('sms.available')]);
+        return Auth::check() ? redirect()->route('dashboard') : view('auth.register', ['smsAvailable' => (bool) config('sms.available'), 'beta' => $this->access->beta()]);
     }
 
     public function store(Request $request, OtpService $otp, AccountService $accounts, LoginCompleter $completer): Response
@@ -60,6 +63,9 @@ class RegistrationController extends Controller
         }
 
         $details = ['name' => trim($validated['name']), 'email' => strtolower(trim($validated['email'])), 'phone' => $phone];
+        if ($this->access->beta()) {
+            $details += $this->access->details($request, $phone);
+        }
 
         if ($validated['method'] === 'password') {
             $user = $accounts->register($details + ['password' => $validated['password']]);
@@ -119,13 +125,16 @@ class RegistrationController extends Controller
         }
 
         $user = $accounts->register(
-            ['name' => $pending['name'], 'email' => $pending['email'], 'phone' => $pending['phone']],
+            $pending,
             emailVerified: ! $bySms,
             phoneVerified: $bySms,
         );
         $request->session()->forget(self::SESSION_KEY);
 
         $response = $completer->complete($request, $user, 'register');
+        if ($user->awaitingReferral()) {
+            return $response;
+        }
         $request->session()->flash('success', $user->isTrialActive()
             ? '🎉 Welcome to InvestingIQ! Your 7-Day Free Trial has started.'
             : 'Welcome to InvestingIQ! Your account is ready. This mobile number has already had a free trial, so choose a plan to unlock the tools.');
@@ -150,7 +159,7 @@ class RegistrationController extends Controller
         }
 
         return redirect()->route('email.verify')->with($sent ? 'success' : 'error', $sent
-            ? 'Account created. We emailed you a code: enter it to confirm your email and start your free trial.'
+            ? ($user->awaitingReferral() ? 'Enter the code we emailed you to complete your beta application.' : 'Account created. Enter the code we emailed you to confirm your email and start your free trial.')
             : 'Account created, but we could not send the code just now. Use "Send a new code" below.');
     }
 
@@ -173,7 +182,7 @@ class RegistrationController extends Controller
     }
 
     /**
-     * @return array{name: string, email: string, phone: ?string, method: string, expires_at: int}|null
+     * @return array{name: string, email: string, phone: ?string, method: string, expires_at: int, referral_name?: string, referral_phone?: string}|null
      */
     private function pending(Request $request): ?array
     {

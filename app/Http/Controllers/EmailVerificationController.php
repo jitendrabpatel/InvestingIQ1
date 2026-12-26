@@ -26,7 +26,7 @@ class EmailVerificationController extends Controller
             return redirect($this->next($request))->with('success', 'Your email is already confirmed.');
         }
 
-        return view('auth.verify-email', ['email' => $user->email, 'next' => $this->next($request), 'trialPending' => $user->trial_ends_at === null && $user->role === 'guest']);
+        return view('auth.verify-email', ['email' => $user->email, 'next' => $this->next($request), 'trialPending' => ! $user->awaitingReferral() && $user->trial_ends_at === null && $user->role === 'guest']);
     }
 
     public function send(Request $request, OtpService $otp): RedirectResponse
@@ -60,6 +60,9 @@ class EmailVerificationController extends Controller
 
     private function next(Request $request): string
     {
+        if ($request->user()->awaitingReferral()) {
+            return route('referral.status');
+        }
         $next = (string) $request->session()->get(self::NEXT_KEY, '');
 
         return $next !== '' && str_starts_with($next, url('/')) ? $next : route('dashboard');

@@ -4,6 +4,9 @@
 
 @section('content')
 <div class="space-y-2 lg:space-y-6">
+    @if($scannerAllowed)
+        @include('insights._scanner-tabs', ['module' => 'watchlists'])
+    @endif
     <div class="flex flex-wrap items-center justify-between gap-2 lg:hidden">
         <h1 class="text-xl font-extrabold">My Watchlists</h1>
         <span class="text-sm text-slate-600 dark:text-slate-300">{{ $watchlists->count() }}/{{ $watchlistLimit }} lists · {{ number_format($watchlists->sum('stocks_count')) }}/{{ $watchlistLimit * $stockLimit }} stocks</span>
@@ -82,6 +85,10 @@
                         <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $watchlist->stocks_count >= $stockLimit ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">
                             {{ $watchlist->stocks_count }}/{{ $stockLimit }} stocks
                         </span>
+                        @if($scannerAllowed && $watchlist->stocks_count)
+                            <a class="py-2 text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300"
+                                href="{{ route('watchlists.scanner', ['selection' => $watchlist->id]) }}">Scan this list →</a>
+                        @endif
                         <form class="ml-auto lg:ml-2" method="POST" action="{{ route('watchlists.destroy', $watchlist) }}" onsubmit="return confirm('Delete this watchlist and its tracked stocks?')">
                             @csrf
                             @method('DELETE')

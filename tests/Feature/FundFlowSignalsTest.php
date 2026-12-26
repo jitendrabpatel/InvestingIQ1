@@ -19,6 +19,27 @@ class FundFlowSignalsTest extends TestCase
 
     private const OCT = '2026-10-01';
 
+    public function test_trend_changes_require_opposite_scheme_majorities_in_adjacent_months(): void
+    {
+        foreach (['Rebound' => [150, 100, 135], 'Reversal' => [100, 135, 110], 'Flat' => [150, 100, 100]] as $name => $shares) {
+            foreach ([self::AUG, self::SEP, self::OCT] as $i => $month) {
+                $this->hold('First Fund', 'First MF', $name, $month, $shares[$i]);
+            }
+        }
+        app(FundFlowBuilder::class)->rebuild();
+        $this->actingAs(User::factory()->subscribed('ELITE')->create());
+        $query = ['view' => 'reversals'];
+        $this->get(route('mutual-funds.signals', $query))->assertOk()
+            ->assertSee('Stock Rebound')->assertSee('data-from="'.self::SEP.'"', false)
+            ->assertSee('+2')->assertDontSee('Stock Reversal')->assertDontSee('Stock Flat');
+        $this->get(route('mutual-funds.signals', $query + ['side' => 'selling']))->assertOk()
+            ->assertSee('Stock Reversal')->assertDontSee('Stock Rebound');
+        foreach ([['min_lead' => 2], ['stock_search' => 'unmatched']] as $filter) {
+            $this->get(route('mutual-funds.signals', $query + $filter))->assertOk()->assertSee('No stocks match');
+        }
+        $this->get(route('mutual-funds.signals', $query + ['month' => self::SEP]))->assertOk()->assertSee('three consecutive months');
+    }
+
     public function test_flows_measure_shares_not_weights_and_classify_each_move(): void
     {
         $this->hold('Alpha Small Cap Fund', 'Alpha MF', 'FC:1', self::SEP, 1000, weight: 2.0);
@@ -37,6 +58,18 @@ class FundFlowSignalsTest extends TestCase
             DB::table('mutual_fund_flows')->orderBy('stock_key')->pluck('action', 'stock_key')->all()
         );
         $this->assertSame(300, (int) DB::table('mutual_fund_flows')->where('stock_key', 'FC:2')->value('share_change'));
+    }
+
+    public function test_trend_changes_do_not_treat_a_gap_in_the_first_disclosure_pair_as_one_month(): void
+    {
+        $this->hold('First Fund', 'First MF', 'FC:7', '2026-07-01', 100);
+        $this->hold('First Fund', 'First MF', 'FC:7', self::SEP, 150);
+        $this->hold('First Fund', 'First MF', 'FC:7', self::OCT, 110);
+        app(FundFlowBuilder::class)->rebuild();
+
+        $this->actingAs(User::factory()->subscribed('ELITE')->create())
+            ->get(route('mutual-funds.signals', ['view' => 'reversals', 'side' => 'selling']))
+            ->assertOk()->assertSee('three consecutive months')->assertDontSee('Stock FC:7');
     }
 
     public function test_a_bonus_issue_is_not_mistaken_for_buying(): void

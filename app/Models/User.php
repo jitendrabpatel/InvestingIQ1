@@ -34,6 +34,8 @@ class User extends Authenticatable implements PasskeyUser
         'password',
         'remember_token',
         'current_device_token',
+        'referral_name',
+        'referral_phone',
     ];
 
     protected function casts(): array
@@ -49,7 +51,21 @@ class User extends Authenticatable implements PasskeyUser
             'must_change_password' => 'boolean',
             'insights_scanned_on' => 'date',
             'display_preferences' => 'array',
+            'referral_name' => 'encrypted',
+            'referral_phone' => 'encrypted',
+            'referral_reviewed_at' => 'datetime',
+            'referral_released_at' => 'datetime',
         ];
+    }
+
+    public function awaitingReferral(): bool
+    {
+        return ! $this->isAdmin() && $this->referral_status !== null && $this->referral_released_at === null;
+    }
+
+    public function needsReferralApproval(): bool
+    {
+        return $this->awaitingReferral() && $this->referral_status !== 'approved';
     }
 
     /**

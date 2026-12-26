@@ -4,6 +4,9 @@
 
 @section('content')
 <div class="space-y-6">
+    @if($scannerAllowed)
+        @include('insights._scanner-tabs', ['module' => 'portfolio', 'selection' => $selectedPortfolio?->id])
+    @endif
     <section class="glass-panel p-6 rounded-3xl bg-gradient-to-r from-cyan-50/80 via-white to-white dark:from-cyan-950/30 dark:via-slate-900 dark:to-slate-900 border border-cyan-200 dark:border-cyan-500/30">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>

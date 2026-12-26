@@ -20,6 +20,7 @@
     ];
     $shortHouse = fn (string $amc): string => trim(str_ireplace([' Mutual Fund', ' Prudential', ' Asset', ' India'], '', $amc));
     $explanations = [
+        'reversals' => 'Compare two consecutive months of trading by schemes. Stock entries and exits count. Set the minimum lead to 3 to require at least three more buyers than sellers in one month and the reverse in the other.',
         'basket' => 'Pick up to five fund houses and a category. See where they agree: how many are buying or selling each stock, and whether every other fund house is doing the same or the opposite.',
         'unusual' => 'Stocks that far more schemes bought (or sold) this month than is normal, compared with other stocks this month and with the stock\'s own earlier months.',
         'entries' => 'Stocks that schemes bought for the first time, or sold completely, this month. A position opened by several fund houses at once is a strong vote of confidence.',
@@ -31,6 +32,9 @@
         'matrix' => 'Compare all available fund houses stock by stock for one reported month versus the prior month. Search stocks and expand a house cell to see the schemes buying or selling that stock, with each scheme’s category. Holdings are monthly disclosures, not live trading.',
     ];
     $filterBase = ['view' => $view, 'category' => $category, 'passive' => $includePassive ? 1 : null, 'listings' => $includeListings ? 1 : null, 'month' => $month['date'] ?? null, 'ipo_window' => $view === 'ipos' ? $ipoWindow : null, 'matrix_month' => $matrixMonth['date'] ?? null, 'stock_search' => $stockSearch, 'periods' => $periods, 'amcs' => $selectedAmcs];
+    if ($view === 'reversals') {
+        $filterBase['min_lead'] = $minLead;
+    }
     $fieldClass = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200';
     $labelClass = 'block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400';
 
@@ -123,7 +127,7 @@
         <x-ui.filter-drawer id="flow-filters" title="Fund Flow Tracker" label="Signal filters" :headline="true"
             :context="($month['label'] ?? $months->first()['label']).' · '.$views[$view]"
             :reset="route('mutual-funds.signals', ['view' => $view])"
-            :defaults="['category' => 'ALL', 'amcs' => [], 'periods' => min(3, $maxPeriods), 'month' => $months->first()['date'], 'matrix_month' => $months->first()['date'], 'passive' => false, 'listings' => false, 'ipo_window' => 6, 'min_months' => 2, 'stock_search' => null]">
+            :defaults="['category' => 'ALL', 'amcs' => [], 'periods' => min(3, $maxPeriods), 'month' => $months->first()['date'], 'matrix_month' => $months->first()['date'], 'passive' => false, 'listings' => false, 'ipo_window' => 6, 'min_months' => 2, 'min_lead' => 1, 'stock_search' => null]">
         <form method="GET" action="{{ route('mutual-funds.signals') }}" class="glass-card space-y-4 rounded-2xl p-5" aria-label="Signal filters">
             <input type="hidden" name="view" value="{{ $view }}">
             <input type="hidden" name="side" value="{{ $side }}">
@@ -157,7 +161,15 @@
                         </select>
                     </label>
                 @endif
-                @if(in_array($view, ['unusual', 'entries'], true))
+                @if($view === 'reversals')
+                    <label><span class="{{ $labelClass }}">Minimum lead in each month</span>
+                        <input class="{{ $fieldClass }}" type="number" name="min_lead" value="{{ $minLead }}" min="1" max="10000">
+                    </label>
+                    <label><span class="{{ $labelClass }}">Stock</span>
+                        <input class="{{ $fieldClass }}" type="search" name="stock_search" value="{{ $stockSearch }}" maxlength="100" placeholder="Symbol or company">
+                    </label>
+                @endif
+                @if(in_array($view, ['unusual', 'entries', 'reversals'], true))
                     <label class="space-y-1">
                         <span class="{{ $labelClass }}">Month</span>
                         <select name="month" class="{{ $fieldClass }}">
@@ -280,6 +292,8 @@
             @else
                 @include('mutual_funds._signals_matrix')
             @endif
+        @elseif($view === 'reversals' && ! $result['previous'])
+            <p class="glass-panel rounded-2xl p-4">Trend changes need three consecutive months of holdings. Choose a month with two earlier disclosures.</p>
         @elseif($rows === [])
             <div class="glass-card rounded-2xl p-6 text-sm text-slate-600 dark:text-slate-300">
                 @if($view === 'ipos')
@@ -313,6 +327,13 @@
                             @endforeach
                             <th class="px-4 py-3 text-right">Basket flow</th>
                             <th class="px-4 py-3 text-center">Other fund houses</th>
+                        @elseif($view === 'reversals')
+                            @foreach([$result['previous'], $month] as $period)
+                                <th class="px-4 py-3 text-center">{{ $period['label'] }} <span class="block">Buy / Sell</span></th>
+                            @endforeach
+                            <th class="px-4 py-3 text-right">Change in net buyers</th>
+                            <th class="px-4 py-3 text-right">Shares held Δ</th>
+                            <th class="px-4 py-3 text-right">{{ $month['label'] }} net flow</th>
                         @elseif($view === 'unusual')
                             <th class="px-4 py-3 text-center">Bought / sold</th>
                             <th class="px-4 py-3 text-center">Usually</th>
@@ -431,6 +452,16 @@
                                         <div class="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Against the crowd</div>
                                     @endif
                                 </td>
+                            @elseif($view === 'reversals')
+                                @foreach(['before' => $result['previous'], 'after' => $month] as $key => $period)
+                                    <td class="px-4 py-3 text-center font-mono font-bold" data-label="{{ $period['label'] }} buy / sell">
+                                        <button type="button" {!! $schemes($row, 'bought', $period['date'], $period['date']) !!} class="{{ $countButton }} p-2 text-emerald-700 dark:text-emerald-400">{{ $row[$key][0] }}</button> /
+                                        <button type="button" {!! $schemes($row, 'sold', $period['date'], $period['date']) !!} class="{{ $countButton }} p-2 text-rose-700 dark:text-rose-400">{{ $row[$key][1] }}</button>
+                                    </td>
+                                @endforeach
+                                <td class="px-4 py-3 text-right font-bold {{ $tone($row['swing']) }}" data-label="Change in net buyers">{{ sprintf('%+d', $row['swing']) }}</td>
+                                <td class="px-4 py-3 text-right {{ $tone((float) $row['change_pct']) }}" data-label="Shares held Δ">{{ $percent($row['change_pct']) }}</td>
+                                <td class="px-4 py-3 text-right {{ $tone($row['flow_value_cr']) }}" data-label="Net flow">{{ $crore($row['flow_value_cr']) }}</td>
                             @elseif($view === 'unusual')
                                 <td class="px-4 py-3 text-center font-mono text-xs" data-label="Bought / sold">
                                     <button type="button" {!! $schemes($row, 'bought', $monthDate, $monthDate) !!} class="{{ $countButton }} font-bold text-emerald-700 dark:text-emerald-400">{{ $row['buyers'] }}</button> /

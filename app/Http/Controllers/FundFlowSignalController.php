@@ -24,6 +24,7 @@ class FundFlowSignalController extends Controller
     public const VIEWS = [
         'basket' => 'Fund-house basket',
         'unusual' => 'Unusual activity',
+        'reversals' => 'Trend changes',
         'entries' => 'New entries & exits',
         'ipos' => 'Recent IPOs',
         'streaks' => 'Accumulation streaks',
@@ -49,6 +50,7 @@ class FundFlowSignalController extends Controller
     private const SIDES = [
         'basket' => ['buying' => 'Buying', 'selling' => 'Selling'],
         'unusual' => ['buying' => 'Unusual buying', 'selling' => 'Unusual selling'],
+        'reversals' => ['buying' => 'Selling → buying', 'selling' => 'Buying → selling'],
         'entries' => ['new' => 'New entries', 'exit' => 'Complete exits'],
         'ipos' => ['buying' => 'Funds buying', 'selling' => 'Funds selling'],
         'streaks' => ['up' => 'Accumulating', 'down' => 'Distributing'],
@@ -81,6 +83,7 @@ class FundFlowSignalController extends Controller
             'matrix_month' => ['nullable', Rule::in($months->pluck('date')->all())],
             'matrix_year' => ['nullable', Rule::in($matrixYears->all())],
             'stock_search' => ['nullable', 'string', 'max:100'],
+            'min_lead' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ], [
             'amcs.max' => 'Choose up to '.FundFlowSignals::MAX_BASKET_HOUSES.' fund houses.',
         ]);
@@ -108,9 +111,11 @@ class FundFlowSignalController extends Controller
             $matrixMonth = $months->first(fn (array $item): bool => str_starts_with($item['date'], $validated['matrix_year'])) ?? $matrixMonth;
         }
         $stockSearch = trim((string) ($validated['stock_search'] ?? ''));
+        $minLead = (int) ($validated['min_lead'] ?? 1);
 
         $result = match (true) {
             $month === null => ['rows' => []],
+            $view === 'reversals' => $signals->reversals($month['value'], $category, $includePassive, $side, $minLead, $stockSearch),
             $view === 'basket' => $signals->basket($selectedAmcs, $category, $periods, $includePassive, $side),
             $view === 'unusual' => $signals->unusual($month['value'], $category, $includePassive, $side, $includeListings),
             $view === 'entries' => $signals->entriesAndExits($month['value'], $category, $includePassive, $side, $includeListings),
@@ -135,6 +140,7 @@ class FundFlowSignalController extends Controller
             'matrixMonth' => $matrixMonth,
             'matrixYears' => $matrixYears,
             'stockSearch' => $stockSearch,
+            'minLead' => $minLead,
             'amcs' => $amcs,
             'categories' => $categories,
             'category' => $category ?? 'ALL',

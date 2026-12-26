@@ -11,6 +11,12 @@
 */
 
 return [
+    'presets' => [
+        'day' => ['label' => 'Market light', 'theme' => 'light', 'font' => 'instrument', 'weight' => 'light', 'density' => 'comfortable'],
+        'night' => ['label' => 'Market dark', 'theme' => 'dark', 'font' => 'instrument', 'weight' => 'light', 'density' => 'comfortable'],
+        'reader' => ['label' => 'Easy reading', 'theme' => 'light', 'font' => 'readable', 'weight' => 'normal', 'density' => 'spacious'],
+        'classic' => ['label' => 'Original', 'theme' => 'light', 'font' => 'classic', 'weight' => 'normal', 'density' => 'comfortable'],
+    ],
     'settings' => [
         'theme' => [
             'label' => 'Colour theme',
@@ -35,7 +41,9 @@ return [
         'font' => [
             'label' => 'Font',
             'options' => [
-                'default' => ['InvestingIQ', 'Plus Jakarta Sans with Outfit headings.'],
+                'default' => ['Adaptive', 'Lighter Instrument Sans on phones. Original InvestingIQ type on desktop.'],
+                'instrument' => ['Instrument Sans', 'Open-source type with clear, compact figures. Served locally.'],
+                'classic' => ['InvestingIQ original', 'Plus Jakarta Sans with Outfit headings.'],
                 'system' => ['This device\'s font', 'San Francisco on Apple, Segoe on Windows, Roboto on Android. Loads fastest.'],
                 'readable' => ['Extra readable', 'Atkinson Hyperlegible, designed to keep letters like I, l and 1 distinct.'],
                 'serif' => ['Classic serif', 'A newspaper-style font for long reading.'],
@@ -44,7 +52,8 @@ return [
         'weight' => [
             'label' => 'Text weight',
             'options' => [
-                'normal' => ['Normal', 'The original weight.'],
+                'normal' => ['Normal', 'Uses the default weight for your chosen font.'],
+                'light' => ['Light', 'Regular text and medium labels with stronger stock names.'],
                 'bold' => ['Bolder', 'Thicker letters. Helps on low-brightness or high-resolution screens.'],
             ],
         ],

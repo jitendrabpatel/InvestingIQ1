@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Creates accounts and hands out the free trial. The trial starts as soon as the person has proved one
+ * Creates accounts and hands out the free trial. The trial requires account access and one verified
  * contact: a code sent to their email, a code sent by SMS, or Google (which has verified the email).
  * It is a once-per-person gift: a mobile number given at sign-up (never verified) or verified later
  * cannot start a second trial.
@@ -17,13 +17,13 @@ class AccountService
     public const TRIAL_DAYS = 7;
 
     /**
-     * @param  array{name: string, email: string, phone?: ?string, password?: ?string, google_id?: ?string}  $details
+     * @param  array{name: string, email: string, phone?: ?string, password?: ?string, google_id?: ?string, referral_name?: string, referral_phone?: string}  $details
      */
     public function register(array $details, bool $emailVerified = false, bool $phoneVerified = false): User
     {
         $phone = Phone::normalize($details['phone'] ?? null);
 
-        $user = User::query()->create([
+        $user = new User([
             'name' => trim($details['name']),
             'email' => strtolower(trim($details['email'])),
             'phone' => $phone,
@@ -35,6 +35,14 @@ class AccountService
             'subscription_status' => 'EXPIRED',
             'billing_cycle' => 'MONTHLY',
         ]);
+        if (app(ReferralAccess::class)->beta()) {
+            $complete = isset($details['referral_name'], $details['referral_phone']);
+            $user->forceFill([
+                'referral_status' => $complete ? 'pending' : 'incomplete',
+                'referral_name' => $details['referral_name'] ?? null,
+                'referral_phone' => $details['referral_phone'] ?? null,
+            ]);
+        }
         $user->forceFill([
             'email_verified_at' => $emailVerified ? now() : null,
             'phone_verified_at' => $phone !== null && $phoneVerified ? now() : null,
@@ -79,6 +87,9 @@ class AccountService
      */
     public function startTrialIfEligible(User $user): bool
     {
+        if ($user->awaitingReferral()) {
+            return false;
+        }
         $provedContact = $user->email_verified_at !== null || $user->phone_verified_at !== null;
         $eligible = $provedContact && $user->role === 'guest' && $user->trial_ends_at === null && ! $user->isStarter() && ! $user->isAdmin()
             && ! ($user->phone !== null && $this->phoneInUse($user->phone, $user->id));

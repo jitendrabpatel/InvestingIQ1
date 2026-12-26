@@ -31,7 +31,10 @@ class AdminController extends Controller
             ->where('subscription_status', 'TRIALING')
             ->count();
 
-        $expiredUsers = User::where('subscription_status', 'EXPIRED')->count();
+        $pendingReferrals = User::where('referral_status', 'pending')->count();
+        $expiredUsers = User::where('subscription_status', 'EXPIRED')
+            ->where(fn ($query) => $query->whereNull('referral_status')->orWhereNotNull('referral_released_at'))
+            ->count();
 
         // Financial Metrics
         $totalGrossRevenue = (float) Payment::where('status', 'SUCCESS')->sum('amount');
@@ -108,11 +111,15 @@ class AdminController extends Controller
 
         if ($filterStatus !== 'ALL') {
             $usersQuery->where('subscription_status', $filterStatus);
+            if ($filterStatus === 'EXPIRED') {
+                $usersQuery->where(fn ($query) => $query->whereNull('referral_status')->orWhereNotNull('referral_released_at'));
+            }
         }
 
         $users = $usersQuery->paginate(20)->withQueryString();
 
         return view('admin.dashboard', compact(
+            'pendingReferrals',
             'totalUsers',
             'activeSubscribers',
             'trialUsers',
@@ -138,6 +145,10 @@ class AdminController extends Controller
      */
     public function updateUserTier(Request $request, User $user)
     {
+        if ($user->needsReferralApproval()) {
+            return back()->with('error', 'Complete the referral review before assigning a plan.');
+        }
+
         $validated = $request->validate([
             'role' => 'required|in:admin,elite,pro,starter,free_trial,guest',
             'subscription_tier' => 'required|in:ELITE,PRO,STARTER,FREE',

@@ -72,7 +72,10 @@ const render = (canvas) => {
 
 export const initCharts = () => {
     const canvases = document.querySelectorAll('canvas[data-chart]');
-    canvases.forEach(render);
+    canvases.forEach((canvas) => {
+        render(canvas);
+        canvas.addEventListener('iq:chart-update', () => render(canvas));
+    });
 
     if (canvases.length > 0) {
         new MutationObserver(() => canvases.forEach(render))

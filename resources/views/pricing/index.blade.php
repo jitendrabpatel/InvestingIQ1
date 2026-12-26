@@ -14,7 +14,7 @@
             Supercharge Your Trading with <span class="bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">Algorithmic Edge</span>
         </h1>
         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Select the subscription plan tailored for your trading style. Start risk-free with our 7-Day Free Trial.
+            {{ $betaGuest ? 'Compare plans below. You can subscribe after your referral is approved.' : 'Choose a subscription plan for your trading style.' }}
         </p>
 
         @if($requiredTier)
@@ -97,9 +97,9 @@
                                 ✓ Current Active Plan
                             </button>
                         @else
-                            <a href="{{ route('pricing.checkout', ['tier' => $planKey, 'billing' => $billingCycle]) }}"
+                            <a href="{{ $betaGuest ? route('register') : route('pricing.checkout', ['tier' => $planKey, 'billing' => $billingCycle]) }}"
                                class="w-full py-3 px-4 rounded-xl text-center font-bold text-xs transition shadow-lg block {{ $isPopular ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-500/25' : 'bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900' }}">
-                                Subscribe to {{ $plan['name'] }} →
+                                {{ $betaGuest ? 'Request beta access' : 'Subscribe to '.$plan['name'] }} →
                             </a>
                         @endif
                     </div>
@@ -132,6 +132,7 @@
         @endforeach
     </div>
 
+    @unless($betaGuest)
     <!-- Free Trial Banner -->
     <div class="glass-panel p-6 rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-indigo-500/10 text-center space-y-3">
         <h3 class="text-lg font-black text-slate-900 dark:text-white">
@@ -146,6 +147,7 @@
         </a>
     </div>
 
+    @endunless
     <!-- Frequently Asked Questions -->
     <div class="space-y-6 pt-6">
         <div class="text-center">

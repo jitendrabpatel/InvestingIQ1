@@ -52,9 +52,10 @@ class TrackedStocks
      * @param  list<int>|null  $stockIds
      * @return Collection<int, int>
      */
-    public function heldIds(User $user, ?array $stockIds = null): Collection
+    public function heldIds(User $user, ?array $stockIds = null, ?int $portfolioId = null): Collection
     {
         return PortfolioTransaction::query()
+            ->when($portfolioId !== null, fn ($query) => $query->where('portfolio_id', $portfolioId))
             ->when($stockIds !== null, fn ($query) => $query->whereIn('stock_id', $stockIds))
             ->whereIn('portfolio_id', $user->portfolios()->select('portfolios.id'))
             ->where('asset_type', 'EQUITY')

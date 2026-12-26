@@ -57,6 +57,18 @@ class DisplaySettingsTest extends TestCase
             ->assertSee(route('settings.display'));
     }
 
+    public function test_market_light_can_be_saved_with_a_custom_text_size_and_phone_table_layout(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('settings.display'))->assertOk()
+            ->assertSee('Market light')->assertSee('Market dark')->assertSee('Instrument Sans');
+        $this->put(route('settings.display.update'), [
+            'theme' => 'light', 'font' => 'instrument', 'weight' => 'light', 'density' => 'comfortable',
+        ] + self::CHOICES)->assertRedirect(route('settings.display'));
+        $saved = $user->fresh()->displaySettings();
+        $this->assertSame(['instrument', 'light', 'large', 'scroll'], [$saved['font'], $saved['weight'], $saved['text_size'], $saved['phone_tables']]);
+    }
+
     public function test_unknown_choices_are_rejected_and_reset_restores_the_defaults(): void
     {
         $user = User::factory()->create(['display_preferences' => self::CHOICES]);

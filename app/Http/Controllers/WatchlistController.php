@@ -53,6 +53,7 @@ class WatchlistController extends Controller
 
         return view('watchlists.index', [
             'watchlists' => $watchlists,
+            'scannerAllowed' => app(FeatureAccess::class)->allows('portfolio_insights', $request->user()),
             'latestHighs' => $this->latestHighs($stockIds),
             'latestVolumeGainers' => $this->latestVolumeGainers($stockIds),
             // Fund activity is part of the MF Trends feature (Elite by default).

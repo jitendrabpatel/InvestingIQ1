@@ -39,7 +39,7 @@ class TermsController extends Controller
     {
         $user = $request->user();
 
-        return $user !== null && ! $user->isAdmin()
+        return $user !== null && ! $user->isAdmin() && ! $user->awaitingReferral()
             && $user->terms_accepted_version !== (string) config('terms.version');
     }
 

@@ -11,8 +11,8 @@
 @endphp
 
 @section('content')
-<x-auth.card title="Create your account" badge="🎁 7-DAY FREE TRIAL"
-             subtitle="Full access to 52-week-high breakouts, Volume Gainers and analytics for 7 days. No card needed.">
+<x-auth.card title="Create your account" :badge="$beta ? 'PRIVATE BETA' : '🎁 7-DAY FREE TRIAL'"
+             :subtitle="$beta ? 'A referral and admin approval are required before you can use InvestingIQ, choose a plan or pay.' : 'Full access to 52-week-high breakouts, Volume Gainers and analytics for 7 days. No card needed.'">
 
     @if($googleReady)
         <a href="{{ route('auth.google') }}" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800">
@@ -52,16 +52,16 @@
             @error('method')<span class="block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
 
             <div data-panel="email" class="rounded-xl bg-indigo-50/60 px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:bg-indigo-500/10 dark:text-slate-300">
-                We email you a 6-digit code. Enter it and you are in. No password to remember; you can sign in the same way next time.
+                Enter the 6-digit code we email you to verify your address. You can use a code again next time.
             </div>
             <div data-panel="password" class="space-y-3">
                 <input type="password" name="password" autocomplete="new-password" minlength="8" placeholder="Choose a password (8+ characters)" class="{{ $inputClass }}">
                 <input type="password" name="password_confirmation" autocomplete="new-password" placeholder="Repeat the password" class="{{ $inputClass }}">
                 @error('password')<span class="block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Your account is created at once. We then email a code to confirm your address, which starts your free trial.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">We will email you a code to confirm your address.</p>
             </div>
             <div data-panel="sms" class="rounded-xl bg-indigo-50/60 px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:bg-indigo-500/10 dark:text-slate-300">
-                We text a 6-digit code to your mobile number below. Enter it and you are in.
+                We text a 6-digit code to verify your mobile number.
             </div>
         </fieldset>
 
@@ -72,6 +72,10 @@
             <input type="tel" id="reg-phone" name="phone" value="{{ old('phone') }}" autocomplete="tel" inputmode="tel" placeholder="98765 43210" class="{{ $inputClass }}">
             @error('phone')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
         </div>
+
+        @if($beta)
+            @include('auth._referral-fields')
+        @endif
 
         <button type="submit" id="signup-submit" data-loading-label="Please wait…" class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95 disabled:opacity-60">
             Send me a code

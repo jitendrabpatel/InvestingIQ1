@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppSetting;
 use App\Models\User;
+use App\Services\Auth\ReferralAccess;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
 
@@ -34,6 +36,7 @@ class HomeAndPlansTest extends TestCase
 
     public function test_visitors_see_the_plans_and_prices_on_the_home_page(): void
     {
+        AppSetting::set(ReferralAccess::MODE, 'public');
         $this->get('/')
             ->assertOk()
             ->assertSee('Start my free trial')
@@ -76,6 +79,7 @@ class HomeAndPlansTest extends TestCase
 
     public function test_choosing_a_plan_as_a_guest_returns_to_checkout_after_signing_in(): void
     {
+        AppSetting::set(ReferralAccess::MODE, 'public');
         $user = User::factory()->subscribed('STARTER')->create(['password' => 'secret-pass']);
         $checkout = route('pricing.checkout', ['tier' => 'PRO', 'billing' => 'ANNUAL']);
 

@@ -24,7 +24,7 @@
                 @foreach($highlights as $name => $value)
                     <div class="flex items-baseline gap-1.5">
                         <dt class="text-slate-600 dark:text-slate-300">{{ $name }}</dt>
-                        <dd class="font-bold tabular-nums">{{ $value }}</dd>
+                        <dd data-filter-metric="{{ $name }}" class="font-bold tabular-nums">{{ $value }}</dd>
                     </div>
                 @endforeach
             </dl>
@@ -40,7 +40,7 @@
         @if($metrics)
             <dl class="phone-metrics md:hidden">
                 @foreach($metrics as $name => $value)
-                    <div><dt>{{ $name }}</dt><dd>{{ $value }}</dd></div>
+                    <div><dt>{{ $name }}</dt><dd data-filter-metric="{{ $name }}">{{ $value }}</dd></div>
                 @endforeach
             </dl>
         @endif

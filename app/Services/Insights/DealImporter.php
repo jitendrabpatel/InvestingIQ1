@@ -50,12 +50,22 @@ class DealImporter
     public function import(): array
     {
         $totals = ['rows' => 0, 'events' => 0, 'skipped_unknown' => 0];
+        $failures = [];
 
         foreach (self::FILES as $source => $url) {
-            $result = $this->importCsv($source, $this->download($url));
+            try {
+                $result = $this->importCsv($source, $this->download($url));
+            } catch (InsightSourceException $exception) {
+                $failures[] = ($source === StockEvent::SOURCE_BULK_DEAL ? 'Bulk deals' : 'Block deals').' — '.$exception->getMessage();
+
+                continue;
+            }
             foreach ($totals as $key => $_) {
                 $totals[$key] += $result[$key];
             }
+        }
+        if ($failures !== []) {
+            throw new InsightSourceException(implode(' ', $failures));
         }
 
         return $totals;

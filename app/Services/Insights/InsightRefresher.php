@@ -41,13 +41,34 @@ class InsightRefresher
      */
     public function refresh(Collection $stocks, ?callable $progress = null): array
     {
+        $result = $this->refreshEvents($stocks, $progress);
+        $done = 0;
+        foreach ($stocks as $stock) {
+            $this->insights->refresh($stock);
+            if ($progress) {
+                $progress('Building reports', ++$done, $result['stocks']);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Refresh event feeds without generating 360 reports or changing tracked holdings.
+     *
+     * @param  Collection<int, Stock>  $stocks
+     * @param  callable(string, int, int): void|null  $progress
+     * @return array<string, mixed>
+     */
+    public function refreshEvents(Collection $stocks, ?callable $progress = null, bool $force = false): array
+    {
         $progress ??= static fn (string $stage, int $done, int $total) => null;
         $warnings = [];
         $sources = [];
         $total = $stocks->count();
 
         $progress('Reading NSE and BSE filings', 0, $total);
-        $feeds = $this->announcements->import();
+        $feeds = $this->announcements->import($force);
         $newFilings = 0;
         foreach (['nse' => 'NSE announcements', 'bse' => 'BSE announcements'] as $key => $label) {
             $sources[] = ['key' => $key, 'label' => $label] + $feeds[$key];
@@ -59,7 +80,7 @@ class InsightRefresher
 
         $progress('Reading bulk and block deals', 0, $total);
         $dealStatus = ['key' => 'deals', 'label' => 'NSE bulk & block deals', 'ok' => true, 'items' => 0, 'note' => null];
-        if (! Cache::has('insights.deals.fetched')) {
+        if ($force || ! Cache::has('insights.deals.fetched')) {
             try {
                 $dealStatus['items'] = $this->deals->import()['events'];
                 Cache::put('insights.deals.fetched', true, now()->addHours(4));
@@ -117,17 +138,11 @@ class InsightRefresher
         }
         $sources[] = [
             'key' => 'ai',
-            'label' => 'AI sentiment scoring',
+            'label' => 'Sentiment scoring',
             'ok' => $classified['llm_error'] === null,
             'items' => $classified['llm'],
-            'note' => $classified['llm_error'] !== null ? 'Keyword rules were used for some items.' : null,
+            'note' => "{$classified['llm']} AI · {$classified['rules']} by rules",
         ];
-
-        $done = 0;
-        foreach ($stocks as $stock) {
-            $this->insights->refresh($stock);
-            $progress('Building reports', ++$done, $total);
-        }
 
         return [
             'stocks' => $total,
