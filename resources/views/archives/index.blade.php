@@ -34,7 +34,7 @@
             @else
                 <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}"
                    class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                    Cumulative intraday updates require Elite
+                    Cumulative intraday updates require Stocks + Mutual Funds
                 </a>
             @endif
         </div>

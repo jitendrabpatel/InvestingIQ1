@@ -89,7 +89,7 @@
         </p>
         <ul class="list-disc space-y-1.5 pl-5 text-sm text-slate-700 dark:text-slate-300">
             <li><strong>Free / Guest</strong> — browse the basics and the Risk Calculator.</li>
-            <li><strong>Starter → Pro → Elite</strong> — each tier unlocks more screens and deeper history. A locked screen always shows what it needs and a link to <a href="{{ route('pricing.index') }}" class="font-semibold text-indigo-600 underline dark:text-indigo-300">Pricing &amp; Plans</a>.</li>
+            <li><strong>Stocks and Stocks + Mutual Funds</strong> are available monthly. A locked screen always shows what it needs and a link to <a href="{{ route('pricing.index') }}" class="font-semibold text-indigo-600 underline dark:text-indigo-300">Pricing &amp; Plans</a>.</li>
             <li>Open the menu (left on desktop, bottom bar on phones) to reach any facility. Use the <strong>search</strong> box to jump straight to a stock or a page.</li>
         </ul>
     </section>

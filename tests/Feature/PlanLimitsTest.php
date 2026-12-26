@@ -67,14 +67,14 @@ class PlanLimitsTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('volume-gainers.index'))->assertOk();
     }
 
-    public function test_the_pricing_page_sells_the_three_plans_without_advice_or_downloads(): void
+    public function test_the_pricing_page_sells_two_plans_without_advice_or_downloads(): void
     {
         $this->get(route('pricing.index'))
             ->assertOk()
-            ->assertSee('₹500')
+            ->assertDontSee('₹500')
             ->assertSee('₹1,000')
             ->assertSee('₹2,000')
-            ->assertSeeText('Company analysis reports (financials, forensic checks, annual reports and calls): 5 a month')
+            ->assertSeeText('Company analysis reports (financials, forensic checks, annual reports and calls): 10 a month')
             ->assertSeeText('Company analysis reports (financials, forensic checks, annual reports and calls): 30 a month')
             ->assertSeeText('Breakout Scanner (trend, volume & liquidity data)')
             ->assertDontSeeText('JSON Downloads')

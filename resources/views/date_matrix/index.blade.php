@@ -40,7 +40,7 @@
                 <label class="md:hidden text-sm font-bold">Trading window
                     <select class="mt-1 rounded-xl border bg-white px-2 dark:bg-slate-900" name="days">
                         @foreach(array_unique([...$windowOptions, $days]) as $d)
-                            <option value="{{ $d }}" @selected($days == $d) @disabled(!$userIsPro && $d > 7)>{{ $d }} sessions{{ !$userIsPro && $d > 7 ? ' · Pro' : '' }}</option>
+                            <option value="{{ $d }}" @selected($days == $d) @disabled(!$userIsPro && $d > 7)>{{ $d }} sessions{{ !$userIsPro && $d > 7 ? ' · Stocks' : '' }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -59,7 +59,7 @@
                         <a href="{{ route('date-matrix.index', ['tab' => $tab, 'days' => $d, 'sort' => $sort, 'category' => $category, 'search' => $search !== '' ? $search : null]) }}"
                                 @if($days == $d) aria-current="true" @endif
                                 class="px-2 py-1 text-xs font-semibold rounded-lg transition {{ $days == $d ? 'bg-indigo-600 text-white shadow-sm' : ($isLocked ? 'text-slate-400 dark:text-slate-600 opacity-60 hover:opacity-100' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800') }}"
-                                title="{{ $isLocked ? "{$d}D requires Pro Tier (Starter is 7D max)" : "Show {$d} trading sessions" }}">
+                                title="{{ $isLocked ? "{$d}D requires the Stocks plan" : "Show {$d} trading sessions" }}">
                             {{ $d }}D{{ $isLocked ? '🔒' : '' }}
                         </a>
                     @endforeach

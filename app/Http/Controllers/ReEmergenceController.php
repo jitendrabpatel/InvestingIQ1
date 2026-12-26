@@ -24,7 +24,7 @@ class ReEmergenceController extends Controller
         // Starter tier only includes 5-Session Re-Emergence. 10 & 15 require Pro or above.
         if (! app(FeatureAccess::class)->allows('re_emergence_extended', $user) && in_array($tab, ['10', '15'])) {
             return redirect()->route('pricing.index', ['required_tier' => 'PRO'])
-                ->with('error', '⚡ Pro Feature Locked: 10+ and 15+ Session Re-Emergence filters require the PRO tier or higher.');
+                ->with('error', '10+ and 15+ Session Re-Emergence filters require the Stocks plan or higher.');
         }
 
         return view('re_emergence.index', $this->results($request));
@@ -111,7 +111,7 @@ class ReEmergenceController extends Controller
         $user = auth()->user();
         if (! app(FeatureAccess::class)->allows('re_emergence_extended', $user)) {
             return redirect()->route('pricing.index', ['required_tier' => 'PRO'])
-                ->with('error', '⚡ Pro Feature Locked: Re-Emergence CSV export requires the PRO tier or higher.');
+                ->with('error', 'Re-Emergence CSV export requires the Stocks plan or higher.');
         }
 
         ['minGap' => $minGap, 'allEmergences' => $list] = $this->results($request);

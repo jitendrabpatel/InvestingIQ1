@@ -6,7 +6,7 @@
         <p style="font-size:12px;color:#64748b;margin:0 0 16px;">Invoice {{ $payment->invoice_number }} · {{ $payment->paid_at?->timezone('Asia/Kolkata')->format('j M Y, g:i A') }}</p>
         <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Dear {{ $payment->user->name }},</p>
         <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">
-            Thank you. Your <strong>{{ config('plans.plans.'.$payment->plan_tier.'.name') }}</strong> plan ({{ strtolower($payment->billing_cycle) }}) is active until
+            Thank you. Your <strong>{{ $payment->planName() }}</strong> plan ({{ strtolower($payment->billing_cycle) }}) is active until
             <strong>{{ $payment->period_ends_at?->timezone('Asia/Kolkata')->format('j M Y') }}</strong>.
         </p>
         <table style="width:100%;font-size:14px;border-collapse:collapse;margin:0 0 12px;">

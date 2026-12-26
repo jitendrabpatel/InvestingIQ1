@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $shortLabels = ['guest' => 'Guest', 'free' => 'No plan', 'trial' => 'Trial', 'starter' => 'Starter', 'pro' => 'Pro', 'elite' => 'Elite'];
-    $levelNames = ['public' => 'Everyone', 'auth' => 'Signed-in users', 'starter' => 'Starter+', 'pro' => 'Pro+', 'elite' => 'Elite', 'admin' => 'Admins only'];
+    $shortLabels = ['guest' => 'Guest', 'free' => 'No plan', 'trial' => 'Trial', 'starter' => 'Legacy Starter', 'pro' => 'Stocks', 'elite' => 'Stocks + MF'];
+    $levelNames = ['public' => 'Everyone', 'auth' => 'Signed-in users', 'starter' => 'All paid plans incl. legacy', 'pro' => 'Stocks and above', 'elite' => 'Stocks + MF', 'admin' => 'Admins only'];
 @endphp
 
 <div class="space-y-6">

@@ -16,8 +16,8 @@
         ['3', 'Choose a plan', 'Sign in after approval to start your eligible trial or subscribe.'],
     ] : [
         ['1', 'Create your account', 'Verify your email and mobile number. It takes about a minute.'],
-        ['2', "Try everything free for {$trialDays} days", 'Full Pro access. No card needed.'],
-        ['3', 'Choose a plan when you are ready', 'Pay online by UPI, card or net banking. Cancel any time.'],
+        ['2', "Try stock tools free for {$trialDays} days", 'Includes stock screens and three company reports. No card needed.'],
+        ['3', 'Choose a plan when you are ready', 'Pay online by UPI, card or net banking. Renew when you choose.'],
     ];
 @endphp
 
@@ -74,19 +74,15 @@
     <section id="plans" class="scroll-mt-24 space-y-8" aria-labelledby="plans-heading">
         <div class="space-y-3 text-center">
             <h2 id="plans-heading" class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Simple plans, priced in rupees</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Prices exclude GST. Start free, upgrade when it earns its place.</p>
-            <div class="flex items-center justify-center gap-3 pt-1 text-xs font-bold">
-                <a href="{{ route('home', ['billing' => 'MONTHLY']) }}#plans" class="rounded-full px-3 py-1 {{ $billing === 'MONTHLY' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-800 dark:hover:text-white' }}">Monthly</a>
-                <a href="{{ route('home', ['billing' => 'ANNUAL']) }}#plans" class="rounded-full px-3 py-1 {{ $billing === 'ANNUAL' ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-800 dark:hover:text-white' }}">Yearly <span class="ml-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] text-white">Save 33%</span></a>
-            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Monthly prices exclude GST.</p>
         </div>
 
-        <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
+        <div class="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-6 md:grid-cols-2">
             @foreach($plans as $key => $plan)
-                @php($price = $billing === 'ANNUAL' ? $plan['annual'] : $plan['monthly'])
+                @php($price = $plan['monthly'])
                 <article class="glass-panel relative flex flex-col justify-between rounded-3xl border p-7 {{ $plan['popular'] ? 'border-2 border-indigo-500 bg-indigo-50/20 shadow-2xl ring-4 ring-indigo-500/10 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-slate-800' }}">
                     @if($plan['popular'])
-                        <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 px-4 py-1 text-xs font-black uppercase tracking-wider text-white shadow-md">⭐ Most popular</span>
+                        <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 px-4 py-1 text-xs font-black uppercase tracking-wider text-white shadow-md">⭐ All tools</span>
                     @endif
                     <div class="space-y-4">
                         <div>
@@ -95,10 +91,7 @@
                         </div>
                         <div>
                             <span class="text-4xl font-black tracking-tight text-slate-900 dark:text-white">₹{{ number_format($price) }}</span>
-                            <span class="text-xs font-semibold text-slate-500">/ {{ $billing === 'ANNUAL' ? 'year' : 'month' }}</span>
-                            @if($billing === 'ANNUAL')
-                                <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">About ₹{{ number_format($plan['annual_monthly_equivalent']) }} a month</div>
-                            @endif
+                            <span class="text-xs font-semibold text-slate-500">/ month</span>
                         </div>
                         <ul class="space-y-2 text-xs text-slate-700 dark:text-slate-300">
                             @foreach($plan['highlights'] as $line)
@@ -109,7 +102,7 @@
                     <div class="mt-6 space-y-2">
                         <a href="{{ $beta ? route('register') : route('pricing.checkout', ['tier' => $key, 'billing' => $billing]) }}"
                            class="block rounded-xl px-4 py-3 text-center text-sm font-bold shadow-md transition {{ $plan['popular'] ? 'bg-indigo-600 text-white hover:bg-indigo-500' : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200' }}">
-                            {{ $beta ? 'Request beta access' : 'Choose '.explode(' ', $plan['name'])[0] }}
+                            {{ $beta ? 'Request beta access' : 'Choose '.$plan['name'] }}
                         </a>
                     </div>
                 </article>

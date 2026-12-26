@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Auth\ReferralAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ class AdminController extends Controller
     /**
      * Admin Analytics & Subscription Overview Dashboard.
      */
-    public function index(Request $request)
+    public function index(Request $request, ReferralAccess $access)
     {
         $search = trim($request->get('search', ''));
         $filterTier = $request->get('tier', 'ALL');
@@ -22,7 +23,7 @@ class AdminController extends Controller
 
         // 1. Core KPIs
         $totalUsers = User::count();
-        $paidRoles = ['starter', 'pro', 'elite', 'admin'];
+        $paidRoles = ['starter', 'pro', 'elite'];
         $activeSubscribers = User::whereIn('role', $paidRoles)
             ->where('subscription_status', 'ACTIVE')
             ->count();
@@ -31,9 +32,15 @@ class AdminController extends Controller
             ->where('subscription_status', 'TRIALING')
             ->count();
 
-        $pendingReferrals = User::where('referral_status', 'pending')->count();
+        $missingColumns = $access->missingColumns();
+        $migrator = app('migrator');
+        $pendingMigrations = array_diff(
+            array_keys($migrator->getMigrationFiles(database_path('migrations'))),
+            $migrator->repositoryExists() ? $migrator->getRepository()->getRan() : []
+        );
+        $pendingReferrals = $missingColumns ? null : User::where('referral_status', 'pending')->count();
         $expiredUsers = User::where('subscription_status', 'EXPIRED')
-            ->where(fn ($query) => $query->whereNull('referral_status')->orWhereNotNull('referral_released_at'))
+            ->when(! $missingColumns, fn ($query) => $query->where(fn ($query) => $query->whereNull('referral_status')->orWhereNotNull('referral_released_at')))
             ->count();
 
         // Financial Metrics
@@ -53,10 +60,10 @@ class AdminController extends Controller
         $mrr = 0.0;
         // Prices come from config/plans.php, the same place the pricing page and checkout read.
         foreach ($monthlySubscribers as $u) {
-            $mrr += (float) config("plans.plans.{$u->subscription_tier}.monthly", 0);
+            $mrr += (float) config("plans.plans.{$u->subscription_tier}.monthly", config("plans.legacy.{$u->subscription_tier}.monthly", 0));
         }
         foreach ($annualSubscribers as $u) {
-            $mrr += (float) config("plans.plans.{$u->subscription_tier}.annual", 0) / 12;
+            $mrr += (float) config("plans.legacy.{$u->subscription_tier}.annual", 0) / 12;
         }
 
         $arr = $mrr * 12;
@@ -66,12 +73,9 @@ class AdminController extends Controller
         $trialConversionRate = $conversionBase > 0 ? round(($activeSubscribers / $conversionBase) * 100, 1) : 0;
 
         // Tier Breakdown
-        $tierCounts = [
-            'ELITE' => User::where('subscription_tier', 'ELITE')->count(),
-            'PRO' => User::where('subscription_tier', 'PRO')->count(),
-            'STARTER' => User::where('subscription_tier', 'STARTER')->count(),
-            'FREE' => User::where('subscription_tier', 'FREE')->count(),
-        ];
+        $tierCounts = User::query()->whereIn('role', $paidRoles)->where('subscription_status', 'ACTIVE')
+            ->groupBy('subscription_tier')->selectRaw('subscription_tier, COUNT(*) AS total')
+            ->pluck('total', 'subscription_tier');
 
         $roleCounts = [
             'admin' => User::where('role', 'admin')->count(),
@@ -111,7 +115,7 @@ class AdminController extends Controller
 
         if ($filterStatus !== 'ALL') {
             $usersQuery->where('subscription_status', $filterStatus);
-            if ($filterStatus === 'EXPIRED') {
+            if ($filterStatus === 'EXPIRED' && ! $missingColumns) {
                 $usersQuery->where(fn ($query) => $query->whereNull('referral_status')->orWhereNotNull('referral_released_at'));
             }
         }
@@ -119,6 +123,8 @@ class AdminController extends Controller
         $users = $usersQuery->paginate(20)->withQueryString();
 
         return view('admin.dashboard', compact(
+            'missingColumns',
+            'pendingMigrations',
             'pendingReferrals',
             'totalUsers',
             'activeSubscribers',
@@ -150,14 +156,19 @@ class AdminController extends Controller
         }
 
         $validated = $request->validate([
-            'role' => 'required|in:admin,elite,pro,starter,free_trial,guest',
-            'subscription_tier' => 'required|in:ELITE,PRO,STARTER,FREE',
+            'role' => 'required|in:admin,elite,pro,free_trial,guest',
+            'subscription_tier' => 'required|in:FREE,'.implode(',', array_keys(config('plans.plans'))),
             'subscription_status' => 'required|in:ACTIVE,TRIALING,EXPIRED,CANCELLED',
-            'billing_cycle' => 'required|in:MONTHLY,ANNUAL',
+            'billing_cycle' => 'required|in:MONTHLY',
             'extend_days' => 'nullable|integer|min:0|max:3650',
         ]);
 
-        $user->role = $validated['role'];
+        $user->role = match (true) {
+            $validated['role'] === 'admin' => 'admin',
+            $validated['subscription_tier'] !== 'FREE' => strtolower($validated['subscription_tier']),
+            $validated['role'] === 'free_trial' => 'free_trial',
+            default => 'guest',
+        };
         $user->subscription_tier = $validated['subscription_tier'];
         $user->subscription_status = $validated['subscription_status'];
         $user->billing_cycle = $validated['billing_cycle'];
@@ -171,7 +182,7 @@ class AdminController extends Controller
 
         $user->save();
 
-        return back()->with('success', "Updated user [{$user->name}] subscription to {$user->subscription_tier} ({$user->subscription_status}) successfully.");
+        return back()->with('success', "Updated user [{$user->name}] subscription to {$user->planName()} ({$user->subscription_status}) successfully.");
     }
 
     /**

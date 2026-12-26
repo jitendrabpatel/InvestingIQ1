@@ -17,7 +17,7 @@
             $days = max(1, (int) ceil($now->floatDiffInDays($bannerUser->subscription_ends_at, false)));
             $banner = [
                 'tone' => 'amber',
-                'text' => "Your {$bannerUser->subscription_tier} plan ends in {$days} ".($days === 1 ? 'day' : 'days').' ('.$bannerUser->subscription_ends_at->timezone('Asia/Kolkata')->format('d M').').',
+                'text' => "Your {$bannerUser->planName()} plan ends in {$days} ".($days === 1 ? 'day' : 'days').' ('.$bannerUser->subscription_ends_at->timezone('Asia/Kolkata')->format('d M').').',
                 'cta' => 'Renew now',
             ];
         } elseif (! $bannerUser->hasActiveSubscription() && ($bannerUser->trial_ends_at !== null || $bannerUser->subscription_ends_at !== null)) {

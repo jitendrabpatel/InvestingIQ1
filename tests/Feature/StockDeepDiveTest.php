@@ -58,7 +58,7 @@ class StockDeepDiveTest extends TestCase
             ->assertOk()
             ->assertSee('Typical daily move')
             ->assertSee('Rank in sector')
-            ->assertSee('Comes with the Elite plan')
+            ->assertSee('Comes with the Stocks + Mutual Funds plan')
             ->assertDontSee('Actively managed funds were net buyers')
             ->assertDontSee('Biggest buyers in Oct-26')
             ->assertDontSee('Alpha Flexi Fund')

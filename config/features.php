@@ -71,7 +71,7 @@ return [
         ],
         'mutual_funds' => [
             'label' => 'MF Trends',
-            'description' => 'Monthly mutual-fund holding changes. Elite only; if opened to another plan here, that plan sees the last three months without the advanced filters.',
+            'description' => 'Monthly mutual-fund holding changes. Stocks + Mutual Funds only. If opened to another plan here, that plan sees the last three months without the advanced filters.',
             'group' => 'Funds',
             'default' => 'elite',
         ],

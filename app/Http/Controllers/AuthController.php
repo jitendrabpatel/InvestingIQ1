@@ -121,12 +121,6 @@ class AuthController extends Controller
                 $user->subscription_status = 'ACTIVE',
                 $user->subscription_ends_at = Carbon::now()->addMonths(1),
             ],
-            'STARTER' => [
-                $user->role = 'starter',
-                $user->subscription_tier = 'STARTER',
-                $user->subscription_status = 'ACTIVE',
-                $user->subscription_ends_at = Carbon::now()->addMonths(1),
-            ],
             'TRIAL' => [
                 $user->role = 'free_trial',
                 $user->subscription_tier = 'FREE',

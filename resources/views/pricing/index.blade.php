@@ -11,7 +11,7 @@
             💎 TRANSPARENT & PREDICTABLE PRICING
         </span>
         <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Supercharge Your Trading with <span class="bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">Algorithmic Edge</span>
+            Choose your monthly plan
         </h1>
         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
             {{ $betaGuest ? 'Compare plans below. You can subscribe after your referral is approved.' : 'Choose a subscription plan for your trading style.' }}
@@ -19,35 +19,17 @@
 
         @if($requiredTier)
             <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 font-bold inline-block mt-2">
-                🔒 You tried accessing a facility that requires the <span class="text-indigo-600 dark:text-indigo-400 font-black">[{{ $requiredTier }}]</span> tier. Choose your plan below to unlock instant access.
+                This feature requires the <strong>{{ $requiredTier }}</strong> plan.
             </div>
         @endif
 
-        <!-- Monthly / Annual Toggle Switch -->
-        <div class="flex items-center justify-center gap-3 pt-4">
-            <span class="text-xs font-bold {{ $billingCycle === 'MONTHLY' ? 'text-slate-900 dark:text-white' : 'text-slate-400' }}">Monthly</span>
-            
-            <a href="{{ request()->fullUrlWithQuery(['billing' => $billingCycle === 'MONTHLY' ? 'ANNUAL' : 'MONTHLY']) }}"
-               class="relative inline-flex h-7 w-14 items-center rounded-full transition-colors focus:outline-none {{ $billingCycle === 'ANNUAL' ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-700' }}">
-                <span class="inline-block h-5 w-5 transform rounded-full bg-white transition-transform shadow-md {{ $billingCycle === 'ANNUAL' ? 'translate-x-8' : 'translate-x-1' }}"></span>
-            </a>
-
-            <span class="text-xs font-bold flex items-center gap-1.5 {{ $billingCycle === 'ANNUAL' ? 'text-slate-900 dark:text-white' : 'text-slate-400' }}">
-                Annual Billing
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white shadow-sm">
-                    SAVE 33% (4 Mos Free)
-                </span>
-            </span>
-        </div>
     </div>
 
-    <!-- 3 Tier Cards Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+    <div class="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-6 md:grid-cols-2">
         @foreach($plans as $planKey => $plan)
             @php
                 $isPopular = $plan['popular'];
-                $price = ($billingCycle === 'ANNUAL') ? $plan['annual_price'] : $plan['monthly_price'];
-                $equivMonthly = ($billingCycle === 'ANNUAL') ? $plan['annual_monthly_equiv'] : $plan['monthly_price'];
+                $price = $plan['monthly_price'];
                 $isCurrent = ($user && $user->subscription_tier === $planKey && $user->hasActiveSubscription());
             @endphp
 
@@ -76,37 +58,22 @@
                     <!-- Price Block -->
                     <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
                         <div class="flex items-baseline gap-1">
-                            <span class="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">₹{{ number_format($equivMonthly) }}</span>
+                            <span class="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">₹{{ number_format($price) }}</span>
                             <span class="text-xs text-slate-500 font-semibold">/ month</span>
                         </div>
-                        @if($billingCycle === 'ANNUAL')
-                            <div class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
-                                Billed annually at ₹{{ number_format($price) }}/year
-                            </div>
-                        @else
-                            <div class="text-[11px] text-slate-400 mt-0.5">
-                                Billed monthly. Cancel anytime.
-                            </div>
-                        @endif
+                        <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">₹{{ number_format($price * (1 + config('plans.gst_rate'))) }} including GST</p>
                     </div>
 
-                    <!-- CTA Button -->
-                    <div>
-                        @if($isCurrent)
-                            <button disabled class="w-full py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold text-xs cursor-default">
-                                ✓ Current Active Plan
-                            </button>
-                        @else
-                            <a href="{{ $betaGuest ? route('register') : route('pricing.checkout', ['tier' => $planKey, 'billing' => $billingCycle]) }}"
-                               class="w-full py-3 px-4 rounded-xl text-center font-bold text-xs transition shadow-lg block {{ $isPopular ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-500/25' : 'bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900' }}">
-                                {{ $betaGuest ? 'Request beta access' : 'Subscribe to '.$plan['name'] }} →
-                            </a>
-                        @endif
+                    <div class="mb-5">
+                        <a href="{{ $betaGuest ? route('register') : route('pricing.checkout', ['tier' => $planKey, 'billing' => $billingCycle]) }}"
+                           class="block rounded-xl bg-indigo-600 px-3 py-3 text-center text-sm font-semibold text-white hover:bg-indigo-700">
+                            {{ $betaGuest ? 'Request beta access' : ($isCurrent ? 'Renew ' : 'Choose ').$plan['name'] }} →
+                        </a>
                     </div>
 
                     <!-- Feature Checklist -->
                     <div class="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Included Facilities:</span>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Feature comparison</span>
                         <ul class="space-y-2.5 text-xs font-medium">
                             @foreach($plan['features'] as $feat => $included)
                                 <li class="flex items-center gap-2.5 {{ $included ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400 dark:text-slate-600 line-through' }}">
@@ -126,20 +93,20 @@
 
                 <!-- Footer Note -->
                 <div class="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/60 text-[11px] text-center text-slate-400">
-                    Auto-recurring via UPI, Cards, NetBanking
+                    One month per payment · No automatic debit
                 </div>
             </div>
         @endforeach
     </div>
 
-    @unless($betaGuest)
+    @if(!$betaGuest && !$user)
     <!-- Free Trial Banner -->
     <div class="glass-panel p-6 rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-indigo-500/10 text-center space-y-3">
         <h3 class="text-lg font-black text-slate-900 dark:text-white">
-            Not ready to subscribe? Test everything with our 7-Day Free Trial.
+            Not ready to subscribe? Try stock tools free for 7 days.
         </h3>
         <p class="text-xs text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
-            Explore the 52-week high and Volume Gainer lists, mutual-fund holdings, portfolios, watchlists and {{ config('plans.company_reports.trial') }} company analysis reports for 7 full trading sessions. No credit card required.
+            Explore the 52-week high and Volume Gainer lists, portfolios, watchlists and {{ config('plans.company_reports.trial') }} company analysis reports for 7 days. No credit card required.
         </p>
         <a href="{{ route('register') }}"
            class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/25 transition">
@@ -147,7 +114,7 @@
         </a>
     </div>
 
-    @endunless
+    @endif
     <!-- Frequently Asked Questions -->
     <div class="space-y-6 pt-6">
         <div class="text-center">
@@ -166,21 +133,21 @@
             <div class="glass-panel p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
                 <h4 class="font-bold text-slate-900 dark:text-white">Can I change or cancel my subscription anytime?</h4>
                 <p class="text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Yes! You can upgrade, downgrade, or cancel your auto-renewal at any time directly from your Profile settings with zero cancellation penalties.
+                    There is no automatic renewal. A different plan starts immediately. Renewing the same plan adds a month after your current period ends.
                 </p>
             </div>
 
             <div class="glass-panel p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
-                <h4 class="font-bold text-slate-900 dark:text-white">What is the difference between Pro and Elite?</h4>
+                <h4 class="font-bold text-slate-900 dark:text-white">Which plan includes mutual fund data?</h4>
                 <p class="text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Every plan keeps your portfolio stocks up to date each day you sign in: 20 stocks free, 40 on {{ config('plans.plans.STARTER.name') }}, 60 on {{ config('plans.plans.PRO.name') }} and 80 on {{ config('plans.plans.ELITE.name') }}. All plans show data, analytics and education, not investment advice or tips; raw data downloads are not part of any plan.
+                    Stocks + Mutual Funds includes MF Trends, the Fund Flow Tracker and fund activity on watchlists. It tracks up to 80 portfolio stocks, compared with 60 on Stocks.
                 </p>
             </div>
 
             <div class="glass-panel p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
                 <h4 class="font-bold text-slate-900 dark:text-white">Do you offer GST Invoices for business expense?</h4>
                 <p class="text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Yes, all invoices contain full GST breakdown and can be claimed for business expenditure deductions under capital market research.
+                    Your payment receipt shows the base price, GST and total.
                 </p>
             </div>
         </div>

@@ -64,6 +64,7 @@ class RegistrationController extends Controller
 
         $details = ['name' => trim($validated['name']), 'email' => strtolower(trim($validated['email'])), 'phone' => $phone];
         if ($this->access->beta()) {
+            $this->access->ensureReady();
             $details += $this->access->details($request, $phone);
         }
 

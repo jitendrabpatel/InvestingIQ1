@@ -19,12 +19,10 @@ class HomeController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $billing = strtoupper((string) $request->query('billing', 'MONTHLY')) === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
-
         return view('home', [
             'beta' => app(ReferralAccess::class)->beta(),
             'plans' => config('plans.plans'),
-            'billing' => $billing,
+            'billing' => 'MONTHLY',
             'trialDays' => (int) config('plans.trial_days', 7),
         ]);
     }

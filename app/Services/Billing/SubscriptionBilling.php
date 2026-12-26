@@ -24,7 +24,7 @@ use Throwable;
  */
 class SubscriptionBilling
 {
-    public const CYCLES = ['MONTHLY' => 'monthly', 'ANNUAL' => 'annual'];
+    public const CYCLES = ['MONTHLY' => 'monthly'];
 
     public function __construct(
         private readonly PaymentGateway $gateway,

@@ -24,7 +24,7 @@
                     @if($renewing)
                         <span class="block mt-1 text-xs text-emerald-700 dark:text-emerald-300">You are renewing early: the new period starts when your current one ends, so you lose no days.</span>
                     @elseif($switching)
-                        <span class="block mt-1 text-xs text-amber-700 dark:text-amber-300">You are switching from {{ config('plans.plans.'.$user->subscription_tier.'.name') }}: the new plan starts straight away.</span>
+                        <span class="block mt-1 text-xs text-amber-700 dark:text-amber-300">You are switching from {{ $user->planName() }}: the new plan starts straight away.</span>
                     @endif
                 </p>
 
@@ -50,7 +50,7 @@
                 <h2 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Order summary</h2>
                 <div class="space-y-3 text-xs">
                     <div class="flex items-center justify-between"><span class="text-slate-500">Plan</span><span class="font-bold text-slate-900 dark:text-white">{{ $planData['name'] }}</span></div>
-                    <div class="flex items-center justify-between"><span class="text-slate-500">Billing</span><span class="font-bold text-indigo-600 dark:text-indigo-400">{{ $billingCycle === 'ANNUAL' ? 'Yearly' : 'Monthly' }}</span></div>
+                    <div class="flex items-center justify-between"><span class="text-slate-500">Billing</span><span class="font-bold text-indigo-600 dark:text-indigo-400">Monthly</span></div>
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800"><span class="text-slate-500">Plan price</span><span class="font-semibold text-slate-800 dark:text-slate-200">₹{{ number_format($amount, 2) }}</span></div>
                     <div class="flex items-center justify-between"><span class="text-slate-500">GST ({{ (int) round(config('plans.gst_rate', 0.18) * 100) }}%)</span><span class="font-semibold text-slate-800 dark:text-slate-200">₹{{ number_format($gstAmount, 2) }}</span></div>
                     <div class="flex items-center justify-between pt-3 border-t-2 border-slate-200 dark:border-slate-800 text-sm"><span class="font-extrabold text-slate-900 dark:text-white">Total</span><span class="font-black text-emerald-600 dark:text-emerald-400">₹{{ number_format($totalAmount, 2) }}</span></div>

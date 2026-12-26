@@ -19,11 +19,9 @@ class PricingController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $billingCycle = $request->get('billing', 'MONTHLY'); // MONTHLY or ANNUAL
-        $requiredTier = strtoupper($request->get('required_tier', ''));
-
-        $badges = ['STARTER' => '🚀 Get started', 'PRO' => '⭐ MOST POPULAR', 'ELITE' => '👑 EVERYTHING'];
-        $colours = ['STARTER' => 'blue', 'PRO' => 'indigo', 'ELITE' => 'purple'];
+        $billingCycle = 'MONTHLY';
+        $requiredTier = config('plans.plans')[strtoupper($request->string('required_tier')->toString())]['name'] ?? null;
+        $badges = ['PRO' => 'Stock tools', 'ELITE' => 'All tools'];
         $plans = [];
         foreach (array_values(array_keys(config('plans.plans'))) as $column => $tier) {
             $plan = config("plans.plans.{$tier}");
@@ -31,9 +29,6 @@ class PricingController extends Controller
                 'name' => $plan['name'],
                 'tagline' => $plan['tagline'],
                 'monthly_price' => $plan['monthly'],
-                'annual_price' => $plan['annual'],
-                'annual_monthly_equiv' => $plan['annual_monthly_equivalent'],
-                'color' => $colours[$tier] ?? 'indigo',
                 'badge' => $badges[$tier] ?? '',
                 'popular' => $plan['popular'],
                 'features' => $this->featureList($column + 1),
@@ -41,9 +36,10 @@ class PricingController extends Controller
         }
 
         $features = app(FeatureAccess::class);
-        if (! $features->isOnHold('simulation_lab') && $features->categoryEnabled('simulation_lab', 'starter')) {
-            foreach (config('credits.monthly_allowance') as $tier => $credits) {
-                $plans[$tier]['features']["Simulation Lab: {$credits} test credits every month"] = true;
+        if (! $features->isOnHold('simulation_lab')) {
+            foreach (array_keys($plans) as $tier) {
+                $credits = config("credits.monthly_allowance.{$tier}");
+                $plans[$tier]['features']["Simulation Lab: {$credits} test credits every month"] = $features->categoryEnabled('simulation_lab', strtolower($tier));
             }
         }
 
@@ -86,9 +82,11 @@ class PricingController extends Controller
             return redirect()->guest(route('register'))->with('info', 'Please create your free account before completing checkout.');
         }
 
-        $tier = strtoupper((string) $request->get('tier', 'PRO'));
-        $tier = array_key_exists($tier, config('plans.plans')) ? $tier : 'PRO';
-        $billingCycle = strtoupper((string) $request->get('billing', 'MONTHLY')) === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
+        $tier = strtoupper($request->string('tier', 'PRO')->toString());
+        $billingCycle = strtoupper($request->string('billing', 'MONTHLY')->toString());
+        if (! isset(config('plans.plans')[$tier], SubscriptionBilling::CYCLES[$billingCycle])) {
+            return redirect()->route('pricing.index')->with('warning', 'That subscription is no longer offered. Please choose a current monthly plan.');
+        }
 
         // The same figures the server charges (in paise), so the page and the payment always agree.
         $billing = app(SubscriptionBilling::class);

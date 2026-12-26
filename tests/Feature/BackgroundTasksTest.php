@@ -67,7 +67,11 @@ class BackgroundTasksTest extends TestCase
             ->assertSeeText('ReadResearchDocuments')
             ->assertSeeText('Groq is rate limited')
             ->assertSeeText('mutual-funds:warm-cache')
-            ->assertSeeText('Debug pages are off');
+            ->assertSeeText('Debug pages are off')
+            ->assertSeeText('All referral columns are present.')
+            ->assertSeeText('Built frontend assets')
+            ->assertViewHas('settings', fn (array $settings): bool => collect($settings)
+                ->firstWhere('label', 'Site address matches this HTTPS domain')['ok'] === false);
 
         Queue::fake();
         $this->actingAs($admin)->post(route('admin.system.warm-mutual-funds'))->assertRedirect()->assertSessionHas('success');

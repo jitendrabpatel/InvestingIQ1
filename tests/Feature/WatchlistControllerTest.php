@@ -84,7 +84,7 @@ class WatchlistControllerTest extends TestCase
         $this->actingAs($user)->get(route('watchlists.index'))
             ->assertOk()
             ->assertSee('DMART')
-            ->assertSeeText('🔒 Elite plan')
+            ->assertSeeText('🔒 Stocks + Mutual Funds plan')
             ->assertViewHas('mutualFundSignals', fn ($signals): bool => $signals->isEmpty());
     }
 

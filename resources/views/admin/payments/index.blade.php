@@ -79,7 +79,7 @@
                         <tr>
                             <td class="py-2 pr-3 whitespace-nowrap">{{ ($payment->paid_at ?? $payment->created_at)->timezone('Asia/Kolkata')->format('j M Y, g:i A') }}</td>
                             <td class="py-2 pr-3">{{ $payment->user?->name }}<span class="block text-[10px] text-slate-500">{{ $payment->user?->email }}</span></td>
-                            <td class="py-2 pr-3">{{ config('plans.plans.'.$payment->plan_tier.'.name', $payment->plan_tier) }} · {{ strtolower($payment->billing_cycle) }}</td>
+                            <td class="py-2 pr-3">{{ $payment->planName() }} · {{ strtolower($payment->billing_cycle) }}</td>
                             <td class="py-2 pr-3 text-right font-mono">{{ \App\Models\Payment::rupees($payment->total_paise) }}</td>
                             <td class="py-2 pr-3"><span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $statusTone[$payment->status] ?? $statusTone['CREATED'] }}">{{ $payment->status === 'CREATED' ? 'NOT PAID' : $payment->status }}</span>
                                 @if($payment->failure_reason)<span class="block text-[10px] text-rose-600">{{ \Illuminate\Support\Str::limit($payment->failure_reason, 60) }}</span>@endif</td>

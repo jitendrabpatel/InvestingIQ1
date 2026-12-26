@@ -83,7 +83,7 @@ class SimulationLabTest extends TestCase
 
         $this->actingAs(User::factory()->create())
             ->get(route('simulation-lab.index'))
-            ->assertRedirect(route('pricing.index', ['required_tier' => 'STARTER']));
+            ->assertRedirect(route('pricing.index', ['required_tier' => 'PRO']));
     }
 
     public function test_opening_the_lab_issues_the_monthly_allowance_once(): void

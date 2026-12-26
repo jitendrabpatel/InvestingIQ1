@@ -16,7 +16,7 @@ class SubscriptionReminderMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $plan = config('plans.plans.'.$this->user->subscription_tier.'.name', 'Your');
+        $plan = $this->user->planName();
 
         return new Envelope(subject: $this->daysLeft > 0
             ? "{$plan} plan ends in {$this->daysLeft} ".($this->daysLeft === 1 ? 'day' : 'days').': renew to keep access'

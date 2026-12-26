@@ -62,7 +62,9 @@ class EnsureFeatureEnabled
 
         $tier = $this->features->requiredTier($feature);
 
+        $plan = config("plans.plans.{$tier}.name");
+
         return redirect()->route('pricing.index', ['required_tier' => $tier])
-            ->with('error', "⚡ Premium Feature Locked: Upgrade to the [{$tier}] tier or higher to access this facility.");
+            ->with('error', "This feature requires the {$plan} plan.");
     }
 }

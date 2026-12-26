@@ -93,7 +93,7 @@
         <div class="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800/60 dark:bg-amber-950/30">
             <div class="text-[11px] font-bold text-amber-900 dark:text-amber-200">🧪 Developer demo accounts (local only)</div>
             <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
-                @foreach(['admin' => '🛡️ Admin', 'elite' => '👑 Elite', 'pro' => '⭐ Pro', 'starter' => '🚀 Starter', 'trial' => '🎁 Trial', 'expired' => '🔒 Expired'] as $who => $label)
+                @foreach(['admin' => '🛡️ Admin', 'elite' => '👑 Stocks + Mutual Funds', 'pro' => '⭐ Stocks', 'trial' => '🎁 Trial', 'expired' => '🔒 Expired'] as $who => $label)
                     <button type="button" data-demo="{{ $who }}@algodhara.com" class="rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-amber-800 shadow-xs hover:bg-amber-100 dark:border-amber-800/60 dark:bg-slate-800 dark:text-amber-200">{{ $label }}</button>
                 @endforeach
             </div>

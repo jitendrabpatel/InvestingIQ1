@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Console\Commands\WarmMutualFundCacheCommand;
+use App\Services\Auth\ReferralAccess;
 use App\Services\BackgroundTasks;
 use App\Services\MutualFundTrendService;
 use Illuminate\Console\Scheduling\Event;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -96,10 +98,18 @@ class AdminSystemController extends Controller
      */
     private function settingChecks(): array
     {
+        $url = (string) config('app.url');
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $publicAddress = str_starts_with($url, 'https://') && $host === strtolower(request()->getHost())
+            && ! in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
+        $missing = app(ReferralAccess::class)->missingColumns();
+
         return [
             ['label' => 'Environment is production', 'ok' => app()->isProduction(), 'detail' => 'APP_ENV='.config('app.env').' (set APP_ENV=production on the server)'],
             ['label' => 'Debug pages are off', 'ok' => ! config('app.debug'), 'detail' => 'APP_DEBUG='.(config('app.debug') ? 'true' : 'false').' (must be false in production: error pages expose internals)'],
-            ['label' => 'Site address uses HTTPS', 'ok' => str_starts_with((string) config('app.url'), 'https://'), 'detail' => 'APP_URL='.config('app.url')],
+            ['label' => 'Site address matches this HTTPS domain', 'ok' => $publicAddress, 'detail' => 'APP_URL='.$url],
+            ['label' => 'Built frontend assets', 'ok' => ! Vite::isRunningHot() && is_file(public_path('build/manifest.json')), 'detail' => 'Deploy public/build and keep public/hot off the server.'],
+            ['label' => 'Referral database columns', 'ok' => ! $missing, 'detail' => $missing ? 'Missing from users: '.implode(', ', $missing) : 'All referral columns are present.'],
             ['label' => 'Emails are really sent', 'ok' => ! in_array(config('mail.default'), ['log', 'array'], true), 'detail' => 'MAIL_MAILER='.config('mail.default').' (log only writes emails to the log file)'],
             ['label' => 'Gemini key set (research reports)', 'ok' => filled(config('services.gemini.key')), 'detail' => 'GEMINI_API_KEY'],
             ['label' => 'Groq key set (AI fallback and sentiment)', 'ok' => filled(config('services.groq.key')), 'detail' => 'GROQ_API_KEY'],

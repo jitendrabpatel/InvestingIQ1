@@ -73,7 +73,7 @@ class PhoneVerificationController extends Controller
         $trialStarted = $accounts->markPhoneVerified($request->user(), $phone);
 
         return redirect()->route('dashboard')->with('success', $trialStarted
-            ? '🎉 Mobile number verified. Your 7-Day Pro Free Trial has started.'
+            ? '🎉 Mobile number verified. Your 7-day free trial has started.'
             : 'Mobile number verified.');
     }
 }

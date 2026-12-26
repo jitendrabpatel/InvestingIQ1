@@ -26,7 +26,7 @@ return [
     | The plan to suggest when a user hits their limit.
     */
     'upgrade_path' => [
-        'free' => 'STARTER',
+        'free' => 'PRO',
         'trial' => 'PRO',
         'starter' => 'PRO',
         'pro' => 'ELITE',

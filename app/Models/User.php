@@ -58,6 +58,11 @@ class User extends Authenticatable implements PasskeyUser
         ];
     }
 
+    public function planName(): string
+    {
+        return config("plans.plans.{$this->subscription_tier}.name", config("plans.legacy.{$this->subscription_tier}.name", $this->subscription_tier ?? 'Free'));
+    }
+
     public function awaitingReferral(): bool
     {
         return ! $this->isAdmin() && $this->referral_status !== null && $this->referral_released_at === null;
@@ -271,7 +276,7 @@ class User extends Authenticatable implements PasskeyUser
             return ['name' => $this->isTrialActive() ? 'FREE TRIAL (7D)' : strtoupper((string) config('plans.plans.PRO.name')), 'color' => 'indigo', 'icon' => '⭐', 'bg' => 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'];
         }
         if ($this->isStarter()) {
-            return ['name' => strtoupper((string) config('plans.plans.STARTER.name')), 'color' => 'blue', 'icon' => '🚀', 'bg' => 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'];
+            return ['name' => strtoupper((string) config('plans.legacy.STARTER.name')), 'color' => 'blue', 'icon' => '🚀', 'bg' => 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'];
         }
 
         return ['name' => 'FREE GUEST', 'color' => 'slate', 'icon' => '👤', 'bg' => 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30'];

@@ -54,7 +54,7 @@
                 <span class="font-semibold text-amber-800 dark:text-amber-300">
                     You hold {{ $trackingSummary['held'] }} stocks.
                     @if($trackingSummary['upgrade'])
-                        <a href="{{ route('pricing.index', ['required_tier' => $trackingSummary['upgrade']]) }}" class="underline">Upgrade to {{ ucfirst(strtolower($trackingSummary['upgrade'])) }}</a> to track more, or choose which ones below.
+                        <a href="{{ route('pricing.index', ['required_tier' => $trackingSummary['upgrade']]) }}" class="underline">Upgrade to {{ config('plans.plans.'.$trackingSummary['upgrade'].'.name') }}</a> to track more, or choose which ones below.
                     @else
                         Choose which ones to track below.
                     @endif

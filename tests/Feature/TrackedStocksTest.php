@@ -57,7 +57,7 @@ class TrackedStocksTest extends TestCase
         $this->assertSame(40, $tracking->limitFor($this->userOn('STARTER')));
         $this->assertSame(60, $tracking->limitFor($this->userOn('PRO')));
         $this->assertSame(80, $tracking->limitFor($this->userOn('ELITE')));
-        $this->assertSame('STARTER', $tracking->upgradeTierFor($this->userOn(null)));
+        $this->assertSame('PRO', $tracking->upgradeTierFor($this->userOn(null)));
         $this->assertSame('PRO', $tracking->upgradeTierFor($this->userOn('STARTER')));
         $this->assertNull($tracking->upgradeTierFor($this->userOn('ELITE')));
     }
@@ -99,7 +99,7 @@ class TrackedStocksTest extends TestCase
 
         $this->actingAs($user)->post(route('insights.stock.track', $smallest->symbol))
             ->assertRedirect()
-            ->assertSessionHas('warning', fn (string $message): bool => str_contains($message, 'keeps 20 stocks') && str_contains($message, 'upgrade to STARTER'));
+            ->assertSessionHas('warning', fn (string $message): bool => str_contains($message, 'keeps 20 stocks') && str_contains($message, 'upgrade to Stocks'));
         $this->assertFalse($tracking->isTracked($user, $smallest));
 
         $this->actingAs($user)->post(route('insights.stock.track', $stocks[20]->symbol))->assertSessionHas('success');
@@ -136,7 +136,7 @@ class TrackedStocksTest extends TestCase
         $this->actingAs($user)->get(route('insights.stock', $stocks[0]->symbol))
             ->assertOk()
             ->assertSee('Showing the latest stored readings')
-            ->assertSee('upgrade to STARTER');
+            ->assertSee('upgrade to Stocks');
 
         $this->assertTrue(app(TrackedStocks::class)->mayScan(User::factory()->create(['role' => 'admin']), $stocks[0]));
     }
@@ -150,7 +150,7 @@ class TrackedStocksTest extends TestCase
             ->assertOk()
             ->assertSee('20 of 20')
             ->assertSee('You hold 22 stocks')
-            ->assertSee('Upgrade to Starter')
+            ->assertSee('Upgrade to Stocks')
             ->assertSee('+ Track');
     }
 }

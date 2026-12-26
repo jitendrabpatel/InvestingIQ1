@@ -38,8 +38,11 @@ class ReferralController extends Controller
         return redirect()->route('referral.status');
     }
 
-    public function index(Request $request, ReferralAccess $access): View
+    public function index(Request $request, ReferralAccess $access): View|RedirectResponse
     {
+        if ($access->missingColumns() !== []) {
+            return redirect()->route('admin.dashboard')->with('error', 'Referral approvals require a database update.');
+        }
         $statuses = ['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'incomplete' => 'Missing referral', 'launched' => 'Public launch'];
         $filter = $request->validate(['status' => ['nullable', Rule::in(array_keys($statuses))]])['status'] ?? 'pending';
         $applicants = User::query()->where('referral_status', $filter)->latest('id')->paginate(25)->withQueryString();
@@ -52,16 +55,18 @@ class ReferralController extends Controller
         ]);
     }
 
-    public function mode(Request $request): RedirectResponse
+    public function mode(Request $request, ReferralAccess $access): RedirectResponse
     {
+        $access->ensureReady();
         $mode = $request->validate(['mode' => ['required', Rule::in(['beta', 'public'])]])['mode'];
         AppSetting::set(ReferralAccess::MODE, $mode, 'Public registration mode');
 
         return back()->with('success', $mode === 'beta' ? 'Beta referrals are required for new registrations.' : 'Public launch is active. New sign-ups no longer require referral or approval.');
     }
 
-    public function review(Request $request, User $user): RedirectResponse
+    public function review(Request $request, User $user, ReferralAccess $access): RedirectResponse
     {
+        $access->ensureReady();
         $decision = $request->validate(['decision' => ['required', Rule::in(['approved', 'rejected', 'reopen'])]])['decision'];
 
         return DB::transaction(function () use ($request, $user, $decision): RedirectResponse {

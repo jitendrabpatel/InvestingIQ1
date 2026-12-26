@@ -235,7 +235,7 @@ class PortfolioInsightController extends Controller
         $limit = $tracking->limitFor($request->user());
         $upgrade = $tracking->upgradeTierFor($request->user());
 
-        return "Live scans cover the {$limit} stocks you track from your portfolio. Track this stock there".($upgrade ? ", or upgrade to {$upgrade} to track more." : '.');
+        return "Live scans cover the {$limit} stocks you track from your portfolio. Track this stock there".($upgrade ? ', or upgrade to '.config("plans.plans.{$upgrade}.name").' to track more.' : '.');
     }
 
     /**

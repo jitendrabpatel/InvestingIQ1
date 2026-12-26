@@ -35,7 +35,9 @@ class AccountService
             'subscription_status' => 'EXPIRED',
             'billing_cycle' => 'MONTHLY',
         ]);
-        if (app(ReferralAccess::class)->beta()) {
+        $access = app(ReferralAccess::class);
+        if ($access->beta()) {
+            $access->ensureReady();
             $complete = isset($details['referral_name'], $details['referral_phone']);
             $user->forceFill([
                 'referral_status' => $complete ? 'pending' : 'incomplete',

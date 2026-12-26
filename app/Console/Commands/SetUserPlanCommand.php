@@ -18,7 +18,7 @@ class SetUserPlanCommand extends Command
 {
     protected $signature = 'user:set-plan
                             {email : The user\'s email address}
-                            {tier : STARTER, PRO or ELITE}
+                            {tier : PRO (Stocks) or ELITE (Stocks + Mutual Funds)}
                             {--months=0 : Months until expiry; 0 means no expiry (lifetime)}
                             {--cycle=MONTHLY : Billing cycle label to store (MONTHLY or ANNUAL)}';
 

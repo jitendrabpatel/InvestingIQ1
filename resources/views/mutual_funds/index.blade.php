@@ -216,7 +216,7 @@
         </label>
         @unless($fullAccess)
             <p class="text-xs text-slate-600 dark:text-slate-300 sm:col-span-2 xl:col-span-4 2xl:col-span-6">
-                🔒 Your plan shows the last {{ $maxPeriods }} months. <a href="{{ route('pricing.index', ['required_tier' => 'PRO']) }}" class="font-bold text-indigo-700 underline dark:text-indigo-300">{{ config('plans.plans.PRO.name') }}</a> adds 12 months of history and fund-house, scheme, market-cap, holding-change and buying/selling filters.
+                🔒 Your plan shows the last {{ $maxPeriods }} months. <a href="{{ route('pricing.index', ['required_tier' => 'ELITE']) }}" class="font-bold text-indigo-700 underline dark:text-indigo-300">{{ config('plans.plans.ELITE.name') }}</a> adds 12 months of history and fund-house, scheme, market-cap, holding-change and buying/selling filters.
             </p>
         @endunless
         <div data-desktop-actions class="flex gap-2">

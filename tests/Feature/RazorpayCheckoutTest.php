@@ -38,15 +38,15 @@ class RazorpayCheckoutTest extends TestCase
         $user = User::factory()->create();
         $this->fakeRazorpay(status: 'captured');
 
-        // 1. The server creates the order for the plan price plus 18% GST: ₹500 + ₹90 = ₹590 = 59,000 paise.
-        $order = $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'STARTER', 'billing_cycle' => 'MONTHLY'])
+        // 1. The server creates the order for the plan price plus 18% GST: ₹1,000 + ₹180 = ₹1,180 = 118,000 paise.
+        $order = $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'PRO', 'billing_cycle' => 'MONTHLY'])
             ->assertOk()
-            ->assertJson(['order_id' => 'order_TEST1', 'amount' => 59000, 'currency' => 'INR', 'key_id' => 'rzp_test_ABC123'])
+            ->assertJson(['order_id' => 'order_TEST1', 'amount' => 118000, 'currency' => 'INR', 'key_id' => 'rzp_test_ABC123'])
             ->assertJsonMissing(['key_secret' => self::SECRET]);
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/v1/orders') && $request['amount'] === 59000
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/v1/orders') && $request['amount'] === 118000
             && $request->header('Authorization')[0] === 'Basic '.base64_encode('rzp_test_ABC123:'.self::SECRET));
         $this->assertSame(Payment::STATUS_CREATED, Payment::first()->status);
-        $this->assertFalse($user->fresh()->isStarter(), 'Creating an order changes nothing.');
+        $this->assertFalse($user->fresh()->isPro(), 'Creating an order changes nothing.');
 
         // 2. The browser posts back the checkout result; the signature and the payment are verified.
         $this->actingAs($user)->postJson(route('payment.verify'), $this->checkoutResult('order_TEST1', 'pay_TEST1'))
@@ -55,16 +55,16 @@ class RazorpayCheckoutTest extends TestCase
 
         $user->refresh();
         $payment = Payment::first();
-        $this->assertTrue($user->isStarter());
+        $this->assertTrue($user->isPro());
         $this->assertSame('ACTIVE', $user->subscription_status);
         $this->assertTrue($user->subscription_ends_at->between(now()->addMonth()->subMinute(), now()->addMonth()->addMinute()));
-        $this->assertSame([Payment::STATUS_SUCCESS, 'pay_TEST1', 'UPI', 'checkout', 50000, 9000, 59000], [$payment->status, $payment->gateway_payment_id, $payment->payment_method, $payment->verified_via, $payment->base_paise, $payment->gst_paise, $payment->total_paise]);
+        $this->assertSame([Payment::STATUS_SUCCESS, 'pay_TEST1', 'UPI', 'checkout', 100000, 18000, 118000], [$payment->status, $payment->gateway_payment_id, $payment->payment_method, $payment->verified_via, $payment->base_paise, $payment->gst_paise, $payment->total_paise]);
         $this->assertMatchesRegularExpression('#^IQ/\d{2}-\d{2}/00001$#', $payment->invoice_number);
         $this->assertDatabaseHas('subscription_events', ['user_id' => $user->id, 'action' => 'activated', 'payment_id' => $payment->id]);
         Mail::assertSent(PaymentReceiptMail::class, 1);
 
         // The receipt is the payer's (and the admin's) only.
-        $this->actingAs($user)->get(route('payment.receipt', $payment))->assertOk()->assertSee($payment->invoice_number)->assertSee('₹590.00');
+        $this->actingAs($user)->get(route('payment.receipt', $payment))->assertOk()->assertSee($payment->invoice_number)->assertSee('₹1,180.00');
         $this->actingAs(User::factory()->create())->get(route('payment.receipt', $payment))->assertNotFound();
 
         // Confirming the same payment again (e.g. a double click) changes nothing.
@@ -73,11 +73,27 @@ class RazorpayCheckoutTest extends TestCase
         Mail::assertSent(PaymentReceiptMail::class, 1);
     }
 
+    public function test_retired_plans_and_annual_links_cannot_create_new_orders(): void
+    {
+        $user = User::factory()->subscribed('STARTER')->create();
+        Http::preventStrayRequests();
+
+        foreach ([['STARTER', 'MONTHLY', 'tier'], ['PRO', 'ANNUAL', 'billing_cycle']] as [$tier, $cycle, $field]) {
+            $this->actingAs($user)->get(route('pricing.checkout', ['tier' => $tier, 'billing' => $cycle]))
+                ->assertRedirect(route('pricing.index'));
+            $this->postJson(route('payment.order'), ['tier' => $tier, 'billing_cycle' => $cycle])
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertTrue($user->fresh()->isStarter());
+        $this->assertFalse($user->fresh()->isPro());
+    }
+
     public function test_a_wrong_signature_or_missing_details_never_activate_a_plan(): void
     {
         $user = User::factory()->create();
         $this->fakeRazorpay(status: 'captured');
-        $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'ELITE', 'billing_cycle' => 'ANNUAL'])->assertOk();
+        $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'ELITE', 'billing_cycle' => 'MONTHLY'])->assertOk()->assertJsonPath('amount', 236000);
 
         $this->actingAs($user)->postJson(route('payment.verify'), ['razorpay_order_id' => 'order_TEST1', 'razorpay_payment_id' => 'pay_TEST1', 'razorpay_signature' => 'forged'])
             ->assertStatus(400);
@@ -92,23 +108,23 @@ class RazorpayCheckoutTest extends TestCase
     {
         $user = User::factory()->create();
         $this->fakeRazorpay(status: 'captured', paidAmount: 100);
-        $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'STARTER', 'billing_cycle' => 'MONTHLY'])->assertOk();
+        $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'PRO', 'billing_cycle' => 'MONTHLY'])->assertOk();
 
         $this->actingAs($user)->postJson(route('payment.verify'), $this->checkoutResult('order_TEST1', 'pay_TEST1'))
             ->assertStatus(400)->assertJsonPath('message', 'The payment does not match this order, so it was not applied.');
-        $this->assertFalse($user->fresh()->isStarter());
+        $this->assertFalse($user->fresh()->isPro());
     }
 
     public function test_an_authorised_payment_is_captured_and_an_early_renewal_adds_to_the_current_period(): void
     {
         $endsAt = Carbon::now()->addDays(10)->startOfMinute();
-        $user = User::factory()->create(['subscription_tier' => 'STARTER', 'subscription_status' => 'ACTIVE', 'role' => 'starter', 'billing_cycle' => 'MONTHLY', 'subscription_ends_at' => $endsAt]);
+        $user = User::factory()->create(['subscription_tier' => 'PRO', 'subscription_status' => 'ACTIVE', 'role' => 'pro', 'billing_cycle' => 'MONTHLY', 'subscription_ends_at' => $endsAt]);
         $this->fakeRazorpay(status: 'authorized');
-        $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'STARTER', 'billing_cycle' => 'MONTHLY'])->assertOk();
+        $this->actingAs($user)->postJson(route('payment.order'), ['tier' => 'PRO', 'billing_cycle' => 'MONTHLY'])->assertOk();
 
         $this->actingAs($user)->postJson(route('payment.verify'), $this->checkoutResult('order_TEST1', 'pay_TEST1'))->assertOk();
 
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/payments/pay_TEST1/capture') && $request['amount'] === 59000);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/payments/pay_TEST1/capture') && $request['amount'] === 118000);
         $this->assertTrue($user->fresh()->subscription_ends_at->equalTo($endsAt->copy()->addMonthNoOverflow()));
         $this->assertDatabaseHas('subscription_events', ['user_id' => $user->id, 'action' => 'renewed']);
     }

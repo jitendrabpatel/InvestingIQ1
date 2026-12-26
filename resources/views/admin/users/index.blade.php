@@ -82,7 +82,7 @@
                         <tr>
                             <td class="py-2 pr-3 font-semibold">{{ $row->name }}</td>
                             <td class="pr-3">{{ $row->email }}</td>
-                            <td class="pr-3">{{ $row->subscription_tier }} · {{ $row->subscription_status }}</td>
+                            <td class="pr-3">{{ $row->planName() }} · {{ $row->subscription_status }}</td>
                             <td class="pr-3">{{ $row->must_change_password ? 'Temporary' : 'Chosen by user' }}</td>
                             <td class="pr-3">{{ $row->last_login_at?->timezone('Asia/Kolkata')->format('d M, h:i A') ?? 'Never' }}</td>
                             <td class="space-x-2 whitespace-nowrap text-right">

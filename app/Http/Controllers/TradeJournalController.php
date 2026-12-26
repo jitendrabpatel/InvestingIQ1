@@ -96,7 +96,7 @@ class TradeJournalController extends Controller
             $existingCount = $user->tradeJournals()->count();
             if ($existingCount >= 50) {
                 return redirect()->route('pricing.index', ['required_tier' => 'PRO'])
-                    ->with('error', '⚡ Starter Journal Limit Reached: Starter tier includes up to 50 trade logs. Upgrade to PRO for unlimited journal logging and CSV analytics.');
+                    ->with('error', 'Your current plan includes up to 50 trade logs. Upgrade to Stocks for unlimited journal logging and CSV analytics.');
             }
         }
 

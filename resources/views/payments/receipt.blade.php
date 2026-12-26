@@ -43,7 +43,7 @@
             <tbody>
                 <tr class="border-t border-slate-100">
                     <td class="py-2">
-                        {{ config('plans.plans.'.$payment->plan_tier.'.name') }} plan, {{ $payment->billing_cycle === 'ANNUAL' ? 'yearly' : 'monthly' }} subscription
+                        {{ $payment->planName() }} plan, {{ $payment->billing_cycle === 'ANNUAL' ? 'yearly' : 'monthly' }} subscription
                         <span class="block text-xs text-slate-500">{{ $payment->period_starts_at->timezone('Asia/Kolkata')->format('j M Y') }} to {{ $payment->period_ends_at->timezone('Asia/Kolkata')->format('j M Y') }} @if($seller['sac_code']) · SAC {{ $seller['sac_code'] }} @endif</span>
                     </td>
                     <td class="py-2 text-right font-mono">{{ \App\Models\Payment::rupees($payment->base_paise) }}</td>

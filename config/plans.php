@@ -23,69 +23,55 @@ return [
         'ELITE' => 30,
     ],
 
+    // Retain historical prices for active subscriptions and reporting only.
+    'legacy' => [
+        'STARTER' => ['name' => 'Starter (legacy)', 'monthly' => 500, 'annual' => 4999],
+        'PRO' => ['annual' => 9999],
+        'ELITE' => ['annual' => 19999],
+    ],
+
     'plans' => [
-        'STARTER' => [
-            'name' => 'Starter',
-            'tagline' => 'Daily market data and fund holdings at a glance',
-            'monthly' => 500,
-            'annual' => 4999,
-            'annual_monthly_equivalent' => 417,
+        'PRO' => [
+            'name' => 'Stocks',
+            'tagline' => 'Track stock momentum, screen breakouts and manage your portfolio.',
+            'monthly' => 1000,
             'popular' => false,
             'highlights' => [
-                'Daily 52-week highs, Volume Gainers and Re-Emergence',
-                'Date Matrix: 7 days of 52-week-high and volume history',
-                '5 company analysis reports a month',
-                'Portfolio, watchlists, 360° stock view and risk calculator',
-            ],
-        ],
-        'PRO' => [
-            'name' => 'Investor',
-            'tagline' => 'Deeper screening, fund-flow tracking and more company reports',
-            'monthly' => 1000,
-            'annual' => 9999,
-            'annual_monthly_equivalent' => 833,
-            'popular' => true,
-            'highlights' => [
-                'Everything in Starter',
-                'Breakout Scanner with trend, volume and liquidity data',
-                '60-day Date Matrix and 10 / 15-session Re-Emergence',
+                '52-week highs, volume gainers and breakout scanners',
+                '60-day Date Matrix and 5, 10 and 15-session Re-Emergence',
+                'Watchlists, portfolio tools and trade journal',
                 '10 company analysis reports a month',
             ],
         ],
         'ELITE' => [
-            'name' => 'Elite',
-            'tagline' => 'Every tool, the deepest fund-flow analysis and the most reports',
+            'name' => 'Stocks + Mutual Funds',
+            'tagline' => 'All stock tools plus mutual fund holdings and trading trends.',
             'monthly' => 2000,
-            'annual' => 19999,
-            'annual_monthly_equivalent' => 1667,
-            'popular' => false,
+            'popular' => true,
             'highlights' => [
-                'Everything in Investor',
-                'MF Trends and the full Fund Flow Tracker: what fund managers bought and sold',
+                'All Stocks features',
+                'MF Trends with up to 12 months of holdings and all filters',
+                'Full Fund Flow Tracker and fund activity on watchlists',
                 '30 company analysis reports a month',
-                'Most Simulation Lab credits and priority support',
             ],
         ],
     ],
 
-    /*
-     * The comparison on the pricing page: [label, Starter, Investor, Elite]. true / false shows a tick or
-     * a cross; a string is shown after the label ("Company analysis reports: 5 a month").
-     */
+    // Comparison columns follow the order of the two available plans.
     'features' => [
-        ['Daily 52-week high list (Momentum Dashboard)', true, true, true],
-        ['Volume Gainers', true, true, true],
-        ['Date Matrix', '7 days', '60 days', '60 days'],
-        ['Re-Emergence', '5 sessions', '5 / 10 / 15 sessions', '5 / 10 / 15 sessions'],
-        ['MF Trends: 12 months of fund holding changes with every filter', false, false, true],
-        ['Fund Flow Tracker: unusual activity, new entries & exits, sector shifts', false, false, true],
-        ['Fund Flow Tracker: fund-house baskets, accumulation streaks, ownership breadth, sector drill-downs', false, false, true],
-        ['Mutual-fund activity on your watchlists', false, false, true],
-        ['Breakout Scanner (trend, volume & liquidity data)', false, true, true],
-        ['Company analysis reports (financials, forensic checks, annual reports and calls)', '5 a month', '10 a month', '30 a month'],
-        ['Portfolio manager, watchlists and 360° stock view', true, true, true],
-        ['Risk & position-size calculator', true, true, true],
-        ['Trade journal', '50 entries', 'unlimited', 'unlimited'],
-        ['Priority support', false, false, true],
+        ['Daily 52-week high list (Momentum Dashboard)', true, true],
+        ['Volume Gainers', true, true],
+        ['Date Matrix', '60 days', '60 days'],
+        ['Re-Emergence', '5 / 10 / 15 sessions', '5 / 10 / 15 sessions'],
+        ['MF Trends: 12 months of fund holding changes with every filter', false, true],
+        ['Fund Flow Tracker: unusual activity, new entries & exits, sector shifts', false, true],
+        ['Fund Flow Tracker: fund-house baskets, accumulation streaks, ownership breadth, sector drill-downs', false, true],
+        ['Mutual-fund activity on your watchlists', false, true],
+        ['Breakout Scanner (trend, volume & liquidity data)', true, true],
+        ['Company analysis reports (financials, forensic checks, annual reports and calls)', '10 a month', '30 a month'],
+        ['Portfolio manager, watchlists and 360° stock view', true, true],
+        ['Risk & position-size calculator', true, true],
+        ['Trade journal', 'unlimited', 'unlimited'],
+        ['Priority support', false, true],
     ],
 ];

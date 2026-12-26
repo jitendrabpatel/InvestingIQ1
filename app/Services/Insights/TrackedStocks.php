@@ -121,7 +121,7 @@ class TrackedStocks
             $upgrade = $this->upgradeTierFor($user);
 
             throw new TrackingLimitReachedException(
-                "Your plan keeps {$limit} stocks up to date. Stop tracking one first".($upgrade ? ", or upgrade to {$upgrade} to track more." : '.')
+                "Your plan keeps {$limit} stocks up to date. Stop tracking one first".($upgrade ? ', or upgrade to '.config("plans.plans.{$upgrade}.name").' to track more.' : '.')
             );
         }
 

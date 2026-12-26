@@ -6,11 +6,26 @@ use App\Models\AppSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class ReferralAccess
 {
     public const MODE = 'registration.mode';
+
+    /** @return list<string> */
+    public function missingColumns(): array
+    {
+        return array_values(array_diff([
+            'referral_status', 'referral_name', 'referral_phone',
+            'referral_reviewed_by', 'referral_reviewed_at', 'referral_released_at',
+        ], Schema::getColumnListing('users')));
+    }
+
+    public function ensureReady(): void
+    {
+        abort_if($this->missingColumns() !== [], 503, 'Registration is temporarily unavailable during a database update. Please try again later.');
+    }
 
     public function beta(): bool
     {
@@ -48,6 +63,7 @@ class ReferralAccess
         if (! $user->awaitingReferral()) {
             return false;
         }
+        $this->ensureReady();
         if ($user->referral_status === 'rejected' || ($user->referral_status !== 'approved' && $this->beta())) {
             return true;
         }

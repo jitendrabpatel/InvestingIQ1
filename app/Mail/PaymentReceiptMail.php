@@ -16,7 +16,7 @@ class PaymentReceiptMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Payment received: '.config('plans.plans.'.$this->payment->plan_tier.'.name').' plan, invoice '.$this->payment->invoice_number);
+        return new Envelope(subject: 'Payment received: '.$this->payment->planName().' plan, invoice '.$this->payment->invoice_number);
     }
 
     public function content(): Content

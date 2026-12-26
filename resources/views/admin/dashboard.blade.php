@@ -4,10 +4,31 @@
 
 @section('content')
 <div class="space-y-6">
+    @if($missingColumns || $pendingMigrations)
+        <section role="alert" class="space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950 wrap-anywhere dark:bg-amber-950 dark:text-amber-100">
+            <h2 class="font-bold">Database update needed</h2>
+            @if($missingColumns)
+                <p>Referral approvals and beta registration are paused. Missing columns in <code>users</code> include {{ implode(', ', $missingColumns) }}.</p>
+            @endif
+            @if($pendingMigrations)
+                <details>
+                    <summary class="cursor-pointer font-semibold">{{ count($pendingMigrations) }} pending database updates</summary>
+                    @foreach($pendingMigrations as $migration)
+                        <div><code>{{ $migration }}</code></div>
+                    @endforeach
+                </details>
+                <p>Review <code>php artisan migrate:status</code> on this server. After a backup, run <code>php artisan migrate --force</code> from the project directory.</p>
+            @else
+                <p>Check the configured database and migration history. The schema differs from the installed migrations.</p>
+            @endif
+        </section>
+    @endif
+    @if(!$missingColumns)
     <a href="{{ route('admin.referrals.index') }}" class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
         Referral approvals &amp; launch mode
         <span class="rounded-lg bg-white/15 px-2 py-1">{{ $pendingReferrals }} pending</span>
     </a>
+    @endif
     <!-- Top Header & Breadcrumbs -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -115,10 +136,10 @@
                     <h3 class="text-sm font-bold text-slate-900 dark:text-white">Active Subscription Breakdown by Tier</h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400">User distribution across monetization tiers</p>
                 </div>
-                <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">100% Monetization Coverage</span>
+                <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">Monthly plans</span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <!-- Elite Card -->
                 <div class="p-4 rounded-xl border border-purple-500/20 bg-purple-500/5">
                     <div class="flex items-center justify-between text-xs mb-1">
@@ -126,7 +147,7 @@
                         <span class="text-[10px] font-mono text-slate-500">₹{{ number_format(config('plans.plans.ELITE.monthly')) }}/mo</span>
                     </div>
                     <div class="text-2xl font-black font-mono text-purple-900 dark:text-purple-300">
-                        {{ $tierCounts['ELITE'] }}
+                        {{ $tierCounts['ELITE'] ?? 0 }}
                     </div>
                 </div>
 
@@ -137,21 +158,9 @@
                         <span class="text-[10px] font-mono text-slate-500">₹{{ number_format(config('plans.plans.PRO.monthly')) }}/mo</span>
                     </div>
                     <div class="text-2xl font-black font-mono text-indigo-900 dark:text-indigo-300">
-                        {{ $tierCounts['PRO'] }}
+                        {{ $tierCounts['PRO'] ?? 0 }}
                     </div>
                     <div class="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1">Patterns & Multi-Tab Matrix</div>
-                </div>
-
-                <!-- Starter Card -->
-                <div class="p-4 rounded-xl border border-teal-500/20 bg-teal-500/5">
-                    <div class="flex items-center justify-between text-xs mb-1">
-                        <span class="font-bold text-teal-700 dark:text-teal-400">🚀 {{ config('plans.plans.STARTER.name') }}</span>
-                        <span class="text-[10px] font-mono text-slate-500">₹{{ number_format(config('plans.plans.STARTER.monthly')) }}/mo</span>
-                    </div>
-                    <div class="text-2xl font-black font-mono text-teal-900 dark:text-teal-300">
-                        {{ $tierCounts['STARTER'] }}
-                    </div>
-                    <div class="text-[10px] text-teal-600 dark:text-teal-400 mt-1">Daily 52WH & VG</div>
                 </div>
 
                 <!-- Free Trial Card -->
@@ -163,7 +172,7 @@
                     <div class="text-2xl font-black font-mono text-amber-900 dark:text-amber-300">
                         {{ $trialUsers }}
                     </div>
-                    <div class="text-[10px] text-amber-600 dark:text-amber-400 mt-1">Pro Trial Active</div>
+                    <div class="text-[10px] text-amber-600 dark:text-amber-400 mt-1">Trial active</div>
                 </div>
             </div>
         </div>
@@ -219,9 +228,9 @@
                 <input type="text" name="search" value="{{ $search }}" placeholder="Search name, email, phone..." class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
                 <select name="tier" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white">
                     <option value="ALL" {{ $filterTier === 'ALL' ? 'selected' : '' }}>All Tiers</option>
-                    <option value="ELITE" {{ $filterTier === 'ELITE' ? 'selected' : '' }}>Elite</option>
-                    <option value="PRO" {{ $filterTier === 'PRO' ? 'selected' : '' }}>Pro</option>
-                    <option value="STARTER" {{ $filterTier === 'STARTER' ? 'selected' : '' }}>Starter</option>
+                    <option value="ELITE" {{ $filterTier === 'ELITE' ? 'selected' : '' }}>Stocks + Mutual Funds</option>
+                    <option value="PRO" {{ $filterTier === 'PRO' ? 'selected' : '' }}>Stocks</option>
+                    <option value="STARTER" {{ $filterTier === 'STARTER' ? 'selected' : '' }}>Starter (legacy)</option>
                     <option value="FREE" {{ $filterTier === 'FREE' ? 'selected' : '' }}>Free / Trial</option>
                 </select>
                 <select name="status" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white">
@@ -355,7 +364,7 @@
                             </td>
                             <td class="px-4 py-3 font-sans">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400">
-                                    {{ $p->plan_tier }} ({{ $p->billing_cycle }})
+                                    {{ $p->planName() }} ({{ $p->billing_cycle }})
                                 </span>
                             </td>
                             <td class="px-4 py-3 font-sans text-slate-600 dark:text-slate-300 text-[11px]">
@@ -407,19 +416,18 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">System Role</label>
-                        <select name="role" id="modal-role" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+                        <select name="role" id="modal-role" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
                             <option value="admin">Admin</option>
-                            <option value="elite">Elite</option>
-                            <option value="pro">Pro</option>
-                            <option value="starter">Starter</option>
+                            <option value="elite">Stocks + Mutual Funds</option>
+                            <option value="pro">Stocks</option>
                             <option value="free_trial">Free Trial</option>
                             <option value="guest">Guest</option>
                         </select>
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Subscription Tier</label>
-                        <select name="subscription_tier" id="modal-tier" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
-                            @foreach(['ELITE', 'PRO', 'STARTER'] as $tierKey)
+                        <select name="subscription_tier" id="modal-tier" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+                            @foreach(array_keys(config('plans.plans')) as $tierKey)
                                 <option value="{{ $tierKey }}">{{ config("plans.plans.{$tierKey}.name") }} (₹{{ number_format(config("plans.plans.{$tierKey}.monthly")) }})</option>
                             @endforeach
                             <option value="FREE">FREE / TRIAL</option>
@@ -441,7 +449,6 @@
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Billing Cycle</label>
                         <select name="billing_cycle" id="modal-cycle" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
                             <option value="MONTHLY">Monthly</option>
-                            <option value="ANNUAL">Annual</option>
                         </select>
                     </div>
                 </div>
@@ -474,10 +481,18 @@ function openEditUserModal(user) {
     form.action = `/admin/users/${user.id}/update-tier`;
     info.innerText = `${user.name} (${user.email})`;
     
-    document.getElementById('modal-role').value = user.role;
+    const role = document.getElementById('modal-role');
+    const tier = document.getElementById('modal-tier');
+    role.value = user.role;
+    tier.onchange = () => {
+        if (role.value !== 'admin') role.value = tier.value === 'FREE' ? 'guest' : tier.value.toLowerCase();
+    };
+    role.onchange = () => {
+        if (role.value !== 'admin') tier.value = ['guest', 'free_trial'].includes(role.value) ? 'FREE' : role.value.toUpperCase();
+    };
     document.getElementById('modal-tier').value = user.subscription_tier;
     document.getElementById('modal-status').value = user.subscription_status;
-    document.getElementById('modal-cycle').value = user.billing_cycle || 'MONTHLY';
+    document.getElementById('modal-cycle').value = 'MONTHLY';
     
     modal.classList.remove('hidden');
 }

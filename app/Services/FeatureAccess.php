@@ -28,9 +28,9 @@ class FeatureAccess
         'guest' => 'Guest (signed out)',
         'free' => 'Registered, no plan',
         'trial' => 'Free trial',
-        'starter' => 'Starter',
-        'pro' => 'Pro',
-        'elite' => 'Elite',
+        'starter' => 'Legacy Starter',
+        'pro' => 'Stocks',
+        'elite' => 'Stocks + Mutual Funds',
     ];
 
     /**
@@ -145,7 +145,7 @@ class FeatureAccess
     {
         $level = config("features.catalog.{$feature}.default", 'starter');
 
-        return in_array($level, ['starter', 'pro', 'elite'], true) ? strtoupper($level) : 'STARTER';
+        return $level === 'elite' ? 'ELITE' : 'PRO';
     }
 
     /**

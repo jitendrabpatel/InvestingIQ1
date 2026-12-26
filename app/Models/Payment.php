@@ -56,6 +56,11 @@ class Payment extends Model
         'gateway_response' => 'array',
     ];
 
+    public function planName(): string
+    {
+        return config("plans.plans.{$this->plan_tier}.name", config("plans.legacy.{$this->plan_tier}.name", $this->plan_tier ?? 'Subscription'));
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

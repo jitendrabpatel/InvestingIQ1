@@ -42,7 +42,7 @@ class PaymentController extends Controller
             'currency' => $payment->currency,
             'key_id' => $gateway->publicKey(),
             'name' => config('app.name'),
-            'description' => config('plans.plans.'.$payment->plan_tier.'.name').' plan, '.strtolower($payment->billing_cycle),
+            'description' => $payment->planName().' plan, '.strtolower($payment->billing_cycle),
             'prefill' => ['name' => $user->name, 'email' => $user->email, 'contact' => (string) $user->phone],
         ]);
     }
@@ -69,7 +69,7 @@ class PaymentController extends Controller
             return response()->json(['message' => $exception->getMessage()], $exception->status);
         }
 
-        $request->session()->flash('success', 'Payment received. Your '.config('plans.plans.'.$payment->plan_tier.'.name').' plan is active until '.$payment->period_ends_at->timezone('Asia/Kolkata')->format('j M Y').'.');
+        $request->session()->flash('success', 'Payment received. Your '.$payment->planName().' plan is active until '.$payment->period_ends_at->timezone('Asia/Kolkata')->format('j M Y').'.');
 
         return response()->json(['success' => true, 'redirect' => route('payment.receipt', $payment)]);
     }

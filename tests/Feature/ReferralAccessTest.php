@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Auth\ReferralAccess;
 use App\Services\SystemSyncService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
@@ -137,6 +138,26 @@ class ReferralAccessTest extends TestCase
         $this->post(route('admin.referrals.review', $user), ['decision' => 'approved'])->assertRedirect(route('dashboard'));
         $this->assertNull(AppSetting::get(ReferralAccess::MODE));
         $this->assertNull($user->fresh()->referral_status);
+    }
+
+    public function test_a_missing_referral_migration_keeps_admin_access_and_prevents_incomplete_signups(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $migration = '2026_12_25_152115_add_referral_review_to_users_table';
+        (require database_path("migrations/{$migration}.php"))->down();
+        DB::table('migrations')->where('migration', $migration)->delete();
+
+        $this->actingAs($admin)->get(route('admin.dashboard', ['status' => 'EXPIRED']))
+            ->assertOk()->assertSee('Database update needed')->assertSee('referral_status')
+            ->assertSee($migration)->assertDontSee('pending</span>', false);
+        $this->get(route('admin.referrals.index'))->assertRedirect(route('admin.dashboard'));
+        $this->put(route('admin.referrals.mode'), ['mode' => 'public'])->assertStatus(503);
+        $this->post(route('logout'));
+
+        Mail::fake();
+        $this->post(route('register.post'), ['method' => 'email'] + self::DETAILS + self::REFERRAL)->assertStatus(503);
+        Mail::assertNothingSent();
+        $this->assertDatabaseMissing('users', ['email' => self::DETAILS['email']]);
     }
 
     private function code(): string

@@ -40,19 +40,19 @@ class HomeAndPlansTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Start my free trial')
-            ->assertSee('Starter')
-            ->assertSee('Investor')
-            ->assertSee('Elite')
-            ->assertSee('₹500')
+            ->assertSee('Stocks + Mutual Funds')
+            ->assertSee('Choose Stocks')
+            ->assertDontSee('Starter')
+            ->assertDontSee('₹500')
             ->assertSee('₹1,000')
             ->assertSee('₹2,000')
             ->assertSeeText(config('terms.footer'))
             ->assertDontSee('id="terms-consent"', false);
     }
 
-    public function test_the_home_page_can_show_yearly_prices(): void
+    public function test_an_old_yearly_link_only_shows_available_monthly_prices(): void
     {
-        $this->get('/?billing=ANNUAL')->assertOk()->assertSee('₹4,999')->assertSee('₹19,999')->assertSee('/ year');
+        $this->get('/?billing=ANNUAL')->assertOk()->assertDontSee('₹4,999')->assertDontSee('₹19,999')->assertSee('/ month');
     }
 
     public function test_signed_in_users_go_straight_to_their_dashboard(): void
@@ -81,13 +81,13 @@ class HomeAndPlansTest extends TestCase
     {
         AppSetting::set(ReferralAccess::MODE, 'public');
         $user = User::factory()->subscribed('STARTER')->create(['password' => 'secret-pass']);
-        $checkout = route('pricing.checkout', ['tier' => 'PRO', 'billing' => 'ANNUAL']);
+        $checkout = route('pricing.checkout', ['tier' => 'PRO', 'billing' => 'MONTHLY']);
 
         $this->get($checkout)->assertRedirect(route('register'));
         $location = (string) $this->post(route('login.post'), ['email' => $user->email, 'password' => 'secret-pass'])->headers->get('Location');
         parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
         $this->assertSame(route('pricing.checkout'), strtok($location, '?'));
-        $this->assertSame(['PRO', 'ANNUAL'], [$query['tier'], $query['billing']]);
+        $this->assertSame(['PRO', 'MONTHLY'], [$query['tier'], $query['billing']]);
     }
 
     public function test_a_trial_user_is_told_how_long_is_left_and_where_to_choose_a_plan(): void
@@ -106,7 +106,7 @@ class HomeAndPlansTest extends TestCase
         $user = User::factory()->subscribed('PRO')->create();
         $user->forceFill(['subscription_ends_at' => now()->addDays(3)->addHour()])->save();
 
-        $this->actingAs($user)->get(route('profile'))->assertOk()->assertSee('Your PRO plan ends in 4 days')->assertSee('Renew now');
+        $this->actingAs($user)->get(route('profile'))->assertOk()->assertSee('Your Stocks plan ends in 4 days')->assertSee('Renew now');
     }
 
     public function test_an_ended_plan_or_trial_asks_the_user_to_choose_a_plan(): void
@@ -136,10 +136,25 @@ class HomeAndPlansTest extends TestCase
         $admin = User::factory()->subscribed('STARTER')->create(['role' => 'admin', 'billing_cycle' => 'MONTHLY']);
 
         $this->actingAs($admin)->get(route('profile'))->assertOk()
-            ->assertSeeTextInOrder(['SUPER ADMIN', 'ACTIVE', 'ADMIN ACCESS', 'Plan Tier', 'ELITE', 'Valid Until', 'Lifetime', 'Days Remaining', 'Unlimited'])
+            ->assertSeeTextInOrder(['SUPER ADMIN', 'ACTIVE', 'ADMIN ACCESS', 'Plan Tier', 'All tools', 'Valid Until', 'Lifetime', 'Days Remaining', 'Unlimited'])
             ->assertDontSeeText('MONTHLY BILLING')
             ->assertDontSeeText('Upgrade / Change Plan')
             ->assertDontSeeText($admin->subscription_ends_at->format('M d, Y'));
+    }
+
+    public function test_subscription_tools_match_the_selected_plan_after_admin_changes(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->subscribed('ELITE')->create();
+        $this->actingAs($user)->get(route('profile'))->assertOk()->assertSee('✓ MF Trends')->assertSee('✓ Fund Flow Tracker');
+
+        $this->actingAs($admin)->post(route('admin.users.update-tier', $user), [
+            'role' => 'elite', 'subscription_tier' => 'PRO', 'subscription_status' => 'ACTIVE', 'billing_cycle' => 'MONTHLY',
+        ])->assertSessionHas('success');
+
+        $this->actingAs($user->fresh())->get(route('profile'))->assertOk()->assertSee('✓ Breakout Scanner')
+            ->assertDontSee('✓ MF Trends')->assertDontSee('✓ Fund Flow Tracker');
+        $this->get(route('mutual-funds.index'))->assertRedirect(route('pricing.index', ['required_tier' => 'ELITE']));
     }
 
     public function test_the_upgrade_button_shows_for_everyone_who_is_not_on_elite(): void

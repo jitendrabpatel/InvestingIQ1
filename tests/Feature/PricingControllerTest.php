@@ -13,17 +13,18 @@ class PricingControllerTest extends TestCase
     {
         $this->get(route('pricing.index'))
             ->assertOk()
+            ->assertSee('₹1,180 including GST')->assertSee('₹2,360 including GST')
+            ->assertDontSee('Annual Billing')->assertDontSee('Starter')
             ->assertViewHas('plans', function (array $plans): bool {
                 $reports = 'Company analysis reports (financials, forensic checks, annual reports and calls)';
                 $fundBasics = 'Fund Flow Tracker: unusual activity, new entries & exits, sector shifts';
                 $fundAdvanced = 'Fund Flow Tracker: fund-house baskets, accumulation streaks, ownership breadth, sector drill-downs';
 
-                return [$plans['STARTER']['monthly_price'], $plans['PRO']['monthly_price'], $plans['ELITE']['monthly_price']] === [500, 1000, 2000]
-                    && $plans['STARTER']['features']["{$reports}: 5 a month"] === true
+                return array_keys($plans) === ['PRO', 'ELITE']
+                    && [$plans['PRO']['monthly_price'], $plans['ELITE']['monthly_price']] === [1000, 2000]
                     && $plans['PRO']['features']["{$reports}: 10 a month"] === true
                     && $plans['ELITE']['features']["{$reports}: 30 a month"] === true
                     // Mutual-fund tools are Elite only.
-                    && $plans['STARTER']['features'][$fundBasics] === false
                     && $plans['PRO']['features'][$fundBasics] === false
                     && $plans['PRO']['features'][$fundAdvanced] === false
                     && $plans['ELITE']['features'][$fundBasics] === true
