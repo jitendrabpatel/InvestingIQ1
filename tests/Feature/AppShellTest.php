@@ -47,7 +47,17 @@ class AppShellTest extends TestCase
 
         $response->assertOk()
             ->assertSee(route('admin.dashboard'), false)
-            ->assertSee('Admin Panel');
+            ->assertSee('Admin Panel')
+            ->assertSee('data-menu-group="Admin System" data-default-open="1"', false)
+            ->assertSee(route('admin.settings.index'), false)
+            ->assertSee('System Settings')
+            ->assertSee(route('admin.system.index'), false)
+            ->assertSee('System Health');
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee(route('admin.settings.index'), false)
+            ->assertSee(route('admin.system.index'), false);
     }
 
     public function test_bottom_bar_groups_research_and_reserves_the_first_tab_for_admins(): void

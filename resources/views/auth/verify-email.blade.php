@@ -8,8 +8,13 @@
 
 @section('content')
 <x-auth.card title="Confirm your email"
-             :badge="$trialPending ? '🎁 Confirming starts your 7-day free trial' : null"
+             :badge="$trialPending ? '🎁 Confirming starts your 7-day free trial' : (auth()->user()->awaitingReferral() ? 'Application saved · verify email' : null)"
              :subtitle="'We sent a 6-digit code to '.$email.'. It works for 10 minutes.'">
+    @if(auth()->user()->awaitingReferral())
+        <p class="rounded-xl bg-indigo-50 px-3.5 py-2.5 text-sm leading-relaxed text-indigo-950">
+            Your referral request is saved for admin review. Enter the 6-digit code below to verify your email so an admin can approve you. If you close this page, come back anytime with <strong>Sign in → Email code</strong>.
+        </p>
+    @endif
     <form method="POST" action="{{ route('email.confirm') }}" class="space-y-4">
         @csrf
         <div>
@@ -22,7 +27,7 @@
         </button>
     </form>
 
-    <div class="flex items-center justify-between border-t border-slate-100 pt-4 text-xs dark:border-slate-800">
+    <div class="flex items-center justify-between border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
         <form method="POST" action="{{ route('email.send') }}">
             @csrf
             <button type="submit" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Send a new code</button>

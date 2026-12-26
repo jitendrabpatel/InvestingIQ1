@@ -51,6 +51,14 @@
             <a href="{{ route('admin.features.index') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition flex items-center gap-1.5">
                 Feature Access
             </a>
+            <a href="{{ route('admin.settings.index') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 shadow-sm transition flex items-center gap-1.5">
+                <x-ui.icon name="cog" class="h-4 w-4 shrink-0" />
+                <span>System Settings</span>
+            </a>
+            <a href="{{ route('admin.system.index') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 shadow-sm transition flex items-center gap-1.5">
+                <x-ui.icon name="pulse" class="h-4 w-4 shrink-0" />
+                <span>System Health</span>
+            </a>
             <a href="{{ route('admin.export-transactions') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 shadow-sm transition flex items-center gap-1.5">
                 <span>📥</span> Export Transactions CSV
             </a>

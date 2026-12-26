@@ -34,8 +34,8 @@
         <nav aria-label="Primary navigation" class="space-y-2">
             @foreach($modules->groupBy('section') as $section => $entries)
                 @php($holdsCurrent = $entries->contains('route', $current['route'] ?? null))
-                {{-- Admin groups start closed so the menu stays short; the group holding the page is always open. --}}
-                <div data-menu-group="{{ $section }}" data-default-open="{{ $holdsCurrent || ! str_starts_with($section, 'Admin') ? '1' : '0' }}" @if($holdsCurrent) data-current @endif>
+                {{-- Keep Admin System open alongside non-admin groups so System Settings and System Health stay visible. --}}
+                <div data-menu-group="{{ $section }}" data-default-open="{{ $holdsCurrent || $section === 'Admin System' || ! str_starts_with($section, 'Admin') ? '1' : '0' }}" @if($holdsCurrent) data-current @endif>
                     <button type="button" data-menu-heading aria-expanded="true" class="app-sidebar-section flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800">
                         <span>{{ $section }}</span>
                         <span data-menu-chevron aria-hidden="true">▾</span>

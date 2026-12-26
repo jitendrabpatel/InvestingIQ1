@@ -52,7 +52,11 @@
             @error('method')<span class="block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
 
             <div data-panel="email" class="rounded-xl bg-indigo-50/60 px-3.5 py-3 text-xs leading-relaxed text-slate-600 dark:bg-indigo-500/10 dark:text-slate-300">
-                Enter the 6-digit code we email you to verify your address. You can use a code again next time.
+                @if($beta)
+                    We save your referral request right away and email a 6-digit code. Enter that code on the next screen to verify your email so an admin can approve you. Check Spam/Promotions if you don’t see it.
+                @else
+                    Enter the 6-digit code we email you on the next screen to finish creating your account. Check Spam/Promotions if you don’t see it.
+                @endif
             </div>
             <div data-panel="password" class="space-y-3">
                 <input type="password" name="password" autocomplete="new-password" minlength="8" placeholder="Choose a password (8+ characters)" class="{{ $inputClass }}">
@@ -78,7 +82,7 @@
         @endif
 
         <button type="submit" id="signup-submit" data-loading-label="Please wait…" class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95 disabled:opacity-60">
-            Send me a code
+            {{ $beta ? 'Submit request & send code' : 'Send me a code' }}
         </button>
         <p class="text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
             By continuing you accept our <a href="{{ route('terms.show') }}" class="underline">terms of use</a>. One free trial per person.
@@ -103,7 +107,7 @@
         const phone = document.getElementById('reg-phone');
         const phoneNote = document.getElementById('phone-note');
         const submit = document.getElementById('signup-submit');
-        const labels = { email: 'Send me a code', password: 'Create my account', sms: 'Send me an SMS code' };
+        const labels = { email: @json($beta ? 'Submit request & send code' : 'Send me a code'), password: 'Create my account', sms: 'Send me an SMS code' };
 
         const select = (key) => {
             tabs.forEach((tab) => {

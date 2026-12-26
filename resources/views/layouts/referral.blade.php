@@ -13,8 +13,9 @@
             <div class="flex items-center gap-2 text-lg font-bold"><img src="{{ asset('investingiq.svg') }}" width="32" height="32" alt="">InvestingIQ</div>
             <form action="{{ route('logout') }}" method="POST">@csrf<button class="px-2 py-3 text-sm font-semibold text-indigo-700">Sign out</button></form>
         </header>
-        @foreach(['success','warning','error'] as $key)
-            @if(session($key))<p role="status" class="rounded-xl bg-indigo-50 p-3 text-sm">{{ session($key) }}</p>@endif
+        @php($flashStyles = ['success' => 'bg-emerald-50 text-emerald-900 border border-emerald-200', 'warning' => 'bg-amber-50 text-amber-950 border border-amber-200', 'error' => 'bg-rose-50 text-rose-900 border border-rose-200'])
+        @foreach($flashStyles as $key => $style)
+            @if(session($key))<p role="{{ $key === 'error' ? 'alert' : 'status' }}" class="rounded-xl p-3 text-sm {{ $style }}">{{ session($key) }}</p>@endif
         @endforeach
         @yield('content')
     </main>

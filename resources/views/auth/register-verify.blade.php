@@ -30,7 +30,7 @@
         <a href="{{ route('register') }}" class="font-semibold text-slate-500 hover:underline dark:text-slate-400">Change my details</a>
     </div>
     @unless($bySms)
-        <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">Nothing in your inbox? Check Spam or Promotions.</p>
+        <p class="text-center text-sm text-slate-600 dark:text-slate-300">Keep this page open while checking your email (or Spam/Promotions). Your request is completed only after you enter the 6-digit code.</p>
     @endunless
 </x-auth.card>
 @endsection

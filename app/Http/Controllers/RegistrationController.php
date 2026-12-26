@@ -71,7 +71,14 @@ class RegistrationController extends Controller
         if ($validated['method'] === 'password') {
             $user = $accounts->register($details + ['password' => $validated['password']]);
 
-            return $this->afterPasswordSignUp($request, $user, $completer, $otp);
+            return $this->afterUnverifiedSignUp($request, $user, $completer, $otp);
+        }
+
+        // In private beta, save email-code applications immediately so a dropped session or missed email never hides a referral from Admin.
+        if ($validated['method'] === 'email' && $this->access->beta()) {
+            $user = $accounts->register($details);
+
+            return $this->afterUnverifiedSignUp($request, $user, $completer, $otp);
         }
 
         $request->session()->put(self::SESSION_KEY, $details + [
@@ -144,9 +151,10 @@ class RegistrationController extends Controller
     }
 
     /**
-     * Password sign-up: signed in at once; a code to the email address confirms it and starts the trial.
+     * Save-first sign-up (password, or email-code in private beta): signed in at once; an emailed
+     * code confirms the address so the free trial or admin referral review can proceed.
      */
-    private function afterPasswordSignUp(Request $request, User $user, LoginCompleter $completer, OtpService $otp): Response
+    private function afterUnverifiedSignUp(Request $request, User $user, LoginCompleter $completer, OtpService $otp): Response
     {
         // Signed in now; remember where they were heading (e.g. checkout from a plan) for after the email check.
         $signedIn = $completer->complete($request, $user, 'register');
@@ -159,9 +167,11 @@ class RegistrationController extends Controller
             $sent = false;
         }
 
+        $savedLabel = $user->awaitingReferral() ? 'Application saved' : 'Account created';
+
         return redirect()->route('email.verify')->with($sent ? 'success' : 'error', $sent
-            ? ($user->awaitingReferral() ? 'Enter the code we emailed you to complete your beta application.' : 'Account created. Enter the code we emailed you to confirm your email and start your free trial.')
-            : 'Account created, but we could not send the code just now. Use "Send a new code" below.');
+            ? ($user->awaitingReferral() ? "{$savedLabel}. Enter the 6-digit code we emailed you so an admin can review and approve your account." : "{$savedLabel}. Enter the code we emailed you to confirm your email and start your free trial.")
+            : "{$savedLabel}, but we could not send the code just now. Use \"Send a new code\" below.");
     }
 
     private function sendCode(Request $request, OtpService $otp, bool $first): RedirectResponse

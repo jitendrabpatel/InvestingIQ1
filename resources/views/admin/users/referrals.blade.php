@@ -52,6 +52,9 @@
                             <button name="decision" value="reopen" class="rounded-xl border border-slate-300 px-4 py-3 font-semibold">Reopen application</button>
                         @endif
                     </form>
+                    @if($filter === 'pending' && ! $verified)
+                        <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">Waiting for email/mobile verification. Ask them to enter the code or use Sign in → Email code.</p>
+                    @endif
                 @endif
             </div>
         </article>
