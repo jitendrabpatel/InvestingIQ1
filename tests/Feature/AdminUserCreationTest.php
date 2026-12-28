@@ -68,7 +68,8 @@ class AdminUserCreationTest extends TestCase
         $user = User::query()->where('email', 'demo@example.test')->firstOrFail();
 
         $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('password.change'));
-        $this->actingAs($user)->get(route('password.change'))->assertOk()->assertSeeText('Temporary password');
+        $this->actingAs($user)->get(route('password.change'))->assertOk()->assertSeeText('Temporary password')
+            ->assertDontSee('id="terms-consent"', false);
 
         $this->actingAs($user)->put(route('password.change.update'), ['current_password' => 'wrong', 'password' => 'New-pass-123', 'password_confirmation' => 'New-pass-123'])->assertSessionHasErrors('current_password');
         $this->actingAs($user)->put(route('password.change.update'), ['current_password' => 'Temp-pass-1', 'password' => 'Temp-pass-1', 'password_confirmation' => 'Temp-pass-1'])->assertSessionHasErrors('password');
@@ -76,6 +77,9 @@ class AdminUserCreationTest extends TestCase
 
         $user->refresh();
         $this->assertFalse($user->must_change_password);
+        $this->actingAs($user)->get(route('profile'))->assertOk()->assertSeeText('I agree, continue');
+        $this->post(route('terms.accept'), ['agree' => '1', 'return' => '/profile'])->assertRedirect('/profile');
+        $this->get(route('profile'))->assertOk()->assertDontSeeText('I agree, continue');
         $this->assertTrue(Hash::check('New-pass-123', $user->password));
         $this->actingAs($user)->get(route('password.change'))->assertOk()->assertSeeText('Current password');
     }

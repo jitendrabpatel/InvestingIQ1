@@ -6,7 +6,7 @@
     $tiles = [
         ['📈', 'Daily 52-week highs and volume spikes', 'See which stocks made new 52-week highs and which are attracting unusual volume, refreshed from NSE every trading day.'],
         ['🏦', 'What fund houses are buying and selling', 'Click any stock to see which mutual funds added or trimmed it, month by month.'],
-        ['🧭', '360° portfolio analyser', 'Trend, deals, filings and news for the stocks you hold, in one report, scanned for you every day.'],
+        ['🧭', '360° portfolio analyser', 'Open reports on trends, deals, filings and news for up to '.\App\Services\Insights\DailyStockReports::LIMIT.' stocks a day, including stocks you don’t own.'],
         ['🧮', 'Position sizing and trade journal', 'Work out how much to risk, log your trades and learn from the results.'],
         ['🔔', 'Built for busy people', 'Sign in with a fingerprint, Google or a one-time code. Nothing to remember.'],
     ];

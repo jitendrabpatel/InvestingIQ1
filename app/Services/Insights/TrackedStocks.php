@@ -89,14 +89,6 @@ class TrackedStocks
     }
 
     /**
-     * Whether live scans of this stock are open to the user: tracked stocks only, and any stock for admins.
-     */
-    public function mayScan(User $user, Stock $stock): bool
-    {
-        return $user->role === 'admin' || $this->isTracked($user, $stock);
-    }
-
-    /**
      * Start or stop tracking a held stock. Returns whether it is now tracked.
      *
      * @throws TrackingLimitReachedException when adding would pass the plan's limit

@@ -8,6 +8,7 @@ use App\Models\Stock;
 use App\Models\StockInsight;
 use App\Services\FeatureAccess;
 use App\Services\Insights\DailyPortfolioScan;
+use App\Services\Insights\DailyStockReports;
 use App\Services\Insights\InsightRefresher;
 use App\Services\Insights\StockDeepDive;
 use App\Services\Insights\StockInsightService;
@@ -16,6 +17,7 @@ use App\Services\PortfolioService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
@@ -85,10 +87,10 @@ class PortfolioInsightController extends Controller
      * Scan the live sources for one stock right now and say which answered.
      * Called by the report page when it opens with stale data.
      */
-    public function scanStock(Request $request, Stock $stock, InsightRefresher $refresher, TrackedStocks $tracking): JsonResponse
+    public function scanStock(Request $request, Stock $stock, InsightRefresher $refresher, DailyStockReports $reports): JsonResponse
     {
-        if (! $tracking->mayScan($request->user(), $stock)) {
-            return response()->json(['state' => 'locked', 'message' => $this->untrackedMessage($request, $tracking)], 403);
+        if ($reports->open($request->user(), $stock) === null) {
+            return response()->json(['state' => 'locked', 'message' => $this->limitMessage()], 429);
         }
 
         $lock = Cache::lock("insights.scan.lock.{$stock->id}", 120);
@@ -120,9 +122,17 @@ class PortfolioInsightController extends Controller
     /**
      * The full 360 report for one stock.
      */
-    public function show(Request $request, Stock $stock, StockInsightService $insights, PortfolioService $portfolios, TrackedStocks $tracking, StockDeepDive $deepDive): View
+    public function show(Request $request, Stock $stock, StockInsightService $insights, PortfolioService $portfolios, DailyStockReports $reports, StockDeepDive $deepDive): View|Response
     {
         $user = $request->user();
+        $reportsUsed = $reports->open($user, $stock);
+        if ($reportsUsed === null) {
+            return response()->view('insights.limit', [
+                'message' => $this->limitMessage(),
+                'symbols' => $reports->symbols($user),
+            ], 429);
+        }
+
         $report = $insights->build($stock);
 
         $position = null;
@@ -157,8 +167,7 @@ class PortfolioInsightController extends Controller
             'portfolio' => $portfolio,
             'deep' => $deep,
             'fundsAllowed' => $fundsAllowed,
-            'canScan' => $tracking->mayScan($user, $stock),
-            'untrackedMessage' => $tracking->mayScan($user, $stock) ? null : $this->untrackedMessage($request, $tracking),
+            'reportsUsed' => $reportsUsed,
         ]);
     }
 
@@ -197,10 +206,10 @@ class PortfolioInsightController extends Controller
     /**
      * Refresh one stock right now (takes a few seconds).
      */
-    public function refreshStock(Request $request, Stock $stock, InsightRefresher $refresher, TrackedStocks $tracking): RedirectResponse
+    public function refreshStock(Request $request, Stock $stock, InsightRefresher $refresher, DailyStockReports $reports): RedirectResponse
     {
-        if (! $tracking->mayScan($request->user(), $stock)) {
-            return back()->with('warning', $this->untrackedMessage($request, $tracking));
+        if ($reports->open($request->user(), $stock) === null) {
+            return back()->with('warning', $this->limitMessage());
         }
 
         set_time_limit(90);
@@ -230,12 +239,9 @@ class PortfolioInsightController extends Controller
             : "{$stock->symbol} is no longer tracked. It stays in your portfolio.");
     }
 
-    private function untrackedMessage(Request $request, TrackedStocks $tracking): string
+    private function limitMessage(): string
     {
-        $limit = $tracking->limitFor($request->user());
-        $upgrade = $tracking->upgradeTierFor($request->user());
-
-        return "Live scans cover the {$limit} stocks you track from your portfolio. Track this stock there".($upgrade ? ', or upgrade to '.config("plans.plans.{$upgrade}.name").' to track more.' : '.');
+        return 'You have opened '.DailyStockReports::LIMIT.' different 360° stock reports today. You can open new stocks after midnight IST.';
     }
 
     /**

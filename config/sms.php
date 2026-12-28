@@ -13,6 +13,7 @@ return [
     // Whether texts really reach phones ("log" only writes them to storage/logs/laravel.log). The SMS-code
     // option at sign-up and sign-in appears only when this is true (Indian SMS needs DLT registration first).
     'available' => $smsDriver !== 'log',
+    'login_enabled' => $smsDriver !== 'log' && env('SMS_LOGIN_ENABLED', false),
 
     'twilio' => [
         'sid' => env('TWILIO_SID'),

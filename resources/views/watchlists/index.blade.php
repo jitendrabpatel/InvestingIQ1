@@ -30,6 +30,10 @@
         </div>
     </div>
 
+    @feature('portfolio_insights')
+        <p class="text-sm text-slate-600 dark:text-slate-300">360° reports · Up to {{ \App\Services\Insights\DailyStockReports::LIMIT }} stocks a day across InvestingIQ. Reopening the same stock uses no extra slot.</p>
+    @endfeature
+
     <x-ui.filter-drawer id="watchlist-filters" :defaults="['market_category' => 'ALL']" :context="$marketCategories[$marketCategory]">
     <form method="GET" action="{{ route('watchlists.index') }}" class="glass-panel p-4 rounded-2xl flex flex-wrap items-end gap-3">
         <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -141,6 +145,9 @@
                                     <td class="py-3 px-4">
                                         <div class="font-extrabold font-mono text-slate-900 dark:text-white">{{ $stock->symbol }}</div>
                                         <div class="text-xs text-slate-500 dark:text-slate-400">{{ $stock->company_name }}</div>
+                                        @feature('portfolio_insights')
+                                            <a href="{{ route('insights.stock', $stock->symbol) }}" class="inline-flex min-h-10 items-center font-bold text-indigo-700 hover:underline dark:text-indigo-300" aria-label="360° report for {{ $stock->symbol }}">360° report →</a>
+                                        @endfeature
                                         <x-ui.stock-tags :category="$stock->marketCategoryLabel()" :sector="$stock->sector" class="mt-1" />
                                         <x-index-membership-hint :indices="$stock->marketIndices" />
                                     </td>

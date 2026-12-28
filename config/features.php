@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Insights\DailyStockReports;
+
 /**
  * Catalog of switchable features. Admins change who can use each one from
  * Admin Panel > Feature Access; the "default" below only applies until an
@@ -107,7 +109,7 @@ return [
         ],
         'portfolio_insights' => [
             'label' => '360° portfolio analyser',
-            'description' => 'Trend, fund-house activity, large deals and news sentiment for tracked holdings, with a full report per stock. How many stocks are tracked depends on the plan (config/insights.php).',
+            'description' => '360° reports for up to '.DailyStockReports::LIMIT.' different stocks per day across the portal. Portfolio tracking limits depend on the plan.',
             'group' => 'Portfolio',
             'default' => 'auth',
         ],

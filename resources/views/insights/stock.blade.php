@@ -26,7 +26,15 @@
 
 <div class="space-y-6">
     <div class="glass-panel rounded-3xl p-6">
-        <a href="{{ $backUrl }}" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-300">← Back to Portfolio</a>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div class="flex gap-4 font-semibold text-indigo-700 dark:text-indigo-300">
+                <a href="{{ $backUrl }}" class="hover:underline">Portfolio</a>
+                <a href="{{ route('watchlists.index') }}" class="hover:underline">Watchlists</a>
+            </div>
+            <p class="text-slate-600 dark:text-slate-300">
+                <strong>{{ $reportsUsed }} of {{ \App\Services\Insights\DailyStockReports::LIMIT }}</strong> stocks opened today · Resets at midnight IST
+            </p>
+        </div>
         <div class="mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
                 <h1 class="font-heading text-2xl font-black tracking-tight text-slate-900 dark:text-white">{{ $report['stock']['name'] }} <span class="font-mono text-base font-semibold text-slate-500">{{ $report['stock']['symbol'] }}</span></h1>
@@ -45,21 +53,19 @@
                 @feature('research_reports')
                     <a href="{{ route('research.show', $stock->symbol) }}" class="rounded-xl border border-amber-400/60 bg-[#1B2A4A] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#24375f]">📑 Full research report</a>
                 @endfeature
-                @if($canScan)
-                    <button type="button" id="scan-button" class="hidden rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500 disabled:cursor-progress disabled:opacity-70">↻ Scan latest sources</button>
-                    <noscript>
-                        <form method="POST" action="{{ route('insights.stock.refresh', $stock->symbol) }}">
-                            @csrf
-                            <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500">↻ Refresh news &amp; deals</button>
-                        </form>
-                    </noscript>
-                @endif
+                <button type="button" id="scan-button" class="hidden rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500 disabled:cursor-progress disabled:opacity-70">↻ Scan latest sources</button>
+                <noscript>
+                    <form method="POST" action="{{ route('insights.stock.refresh', $stock->symbol) }}">
+                        @csrf
+                        <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500">↻ Refresh news &amp; deals</button>
+                    </form>
+                </noscript>
             </div>
         </div>
     </div>
 
     @php
-        $needsScan = $canScan && ($lastScan === null || $lastScan->lt(now()->subHours(3)));
+        $needsScan = $lastScan === null || $lastScan->lt(now()->subHours(3));
         $scanSources = ['nse' => 'NSE announcements', 'bse' => 'BSE announcements', 'deals' => 'NSE bulk & block deals', 'google' => 'Google News', 'press' => 'Moneycontrol, Economic Times, Business Standard, Mint', 'yahoo' => 'Yahoo Finance', 'sector' => 'Sector news', 'ai' => 'AI sentiment scoring'];
     @endphp
     <x-ui.ai-notice what="The overall reading, news sentiment and highlights on this page are" />
@@ -68,15 +74,10 @@
              data-scan-url="{{ route('insights.stock.scan', $stock->symbol) }}" data-auto="{{ $needsScan ? '1' : '0' }}">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h2 id="scan-title" class="text-sm font-bold text-slate-900 dark:text-white">{{ ! $canScan ? 'Showing the latest stored readings' : ($needsScan ? 'Checking the latest from the exchanges, news sites and Yahoo Finance…' : 'Sources are up to date') }}</h2>
+                <h2 id="scan-title" class="text-sm font-bold text-slate-900 dark:text-white">{{ $needsScan ? 'Checking the latest from the exchanges, news sites and Yahoo Finance…' : 'Sources are up to date' }}</h2>
                 <p id="scan-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">
                     @if($lastScan)Last scanned {{ $lastScan->diffForHumans() }}.@else Not scanned yet.@endif
                     This page is already showing everything collected so far.
-                    @unless($canScan)
-                        <span class="mt-1 block font-semibold text-amber-700 dark:text-amber-300">{{ $untrackedMessage }}
-                            <a href="{{ route('pricing.index') }}" class="underline">See plans</a>
-                        </span>
-                    @endunless
                 </p>
             </div>
         </div>

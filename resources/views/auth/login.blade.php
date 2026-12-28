@@ -5,7 +5,11 @@
 @php
     $inputClass = 'w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm';
     $googleReady = filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
-    $startTab = old('channel') === 'sms' ? 'sms' : (old('channel') === 'email' ? 'email' : 'password');
+    $methods = ['password' => 'Password', 'email' => 'Email code'];
+    if (config('sms.login_enabled')) {
+        $methods['sms'] = 'Mobile code';
+    }
+    $startTab = in_array(old('channel'), array_keys($methods), true) ? old('channel') : 'password';
 @endphp
 
 @section('content')
@@ -34,8 +38,8 @@
 
     {{-- Method tabs --}}
     <div class="space-y-4" id="login-methods" data-start="{{ $startTab }}">
-        <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-slate-800/70" role="tablist" aria-label="Sign-in method">
-            @foreach(['password' => 'Password', 'email' => 'Email code', 'sms' => 'Mobile code'] as $key => $label)
+        <div class="grid {{ config('sms.login_enabled') ? 'grid-cols-3' : 'grid-cols-2' }} gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-slate-800/70" role="tablist" aria-label="Sign-in method">
+            @foreach($methods as $key => $label)
                 <button type="button" role="tab" data-tab="{{ $key }}" aria-selected="false"
                         class="rounded-lg px-2 py-2 text-slate-600 transition dark:text-slate-300">{{ $label }}</button>
             @endforeach
@@ -64,6 +68,7 @@
         </form>
 
         @foreach(['email' => ['Email address', 'email', 'you@example.com', 'email'], 'sms' => ['Mobile number', 'tel', '98765 43210', 'tel']] as $channel => [$label, $type, $placeholder, $autocomplete])
+            @continue(! isset($methods[$channel]))
             <form data-panel="{{ $channel }}" method="POST" action="{{ route('login.code.send') }}" class="hidden space-y-4">
                 @csrf
                 <input type="hidden" name="channel" value="{{ $channel }}">

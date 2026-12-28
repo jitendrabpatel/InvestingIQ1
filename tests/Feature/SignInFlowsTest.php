@@ -177,8 +177,21 @@ class SignInFlowsTest extends TestCase
 
     // ---- SMS code -------------------------------------------------------------------------
 
+    public function test_mobile_login_is_disabled_even_for_an_existing_sms_challenge(): void
+    {
+        $this->get(route('login'))->assertOk()->assertSeeText('Email code')->assertDontSeeText('Mobile code')->assertDontSee('data-panel="sms"', false);
+        $this->post(route('login.code.send'), ['channel' => 'sms', 'destination' => '9876543210'])->assertSessionHasErrors('channel');
+        $this->assertSame([], $this->texts);
+
+        $pending = ['login_code' => ['channel' => 'sms', 'destination' => '+919876543210']];
+        $this->withSession($pending)->get(route('login.code'))->assertRedirect(route('login'));
+        $this->withSession($pending)->post(route('login.code.verify'), ['code' => '123456'])->assertRedirect(route('login'))->assertSessionMissing('login_code');
+        $this->assertGuest();
+    }
+
     public function test_sms_code_signs_in_only_numbers_that_were_verified(): void
     {
+        config(['sms.login_enabled' => true]);
         $verified = $this->member(['phone' => '+919876543210', 'phone_verified_at' => now()]);
         $unverified = User::factory()->subscribed('PRO')->create(['email' => 'ravi@example.test', 'phone' => '+919000000001', 'phone_verified_at' => null]);
 

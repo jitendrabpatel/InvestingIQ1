@@ -27,7 +27,7 @@ class OtpLoginController extends Controller
     public function send(Request $request, OtpService $otp): RedirectResponse
     {
         $validated = $request->validate([
-            'channel' => ['required', 'in:email,sms'],
+            'channel' => ['required', config('sms.login_enabled') ? 'in:email,sms' : 'in:email'],
             'destination' => ['required', 'string', 'max:190'],
         ]);
 
@@ -58,8 +58,8 @@ class OtpLoginController extends Controller
 
     public function form(Request $request): View|RedirectResponse
     {
-        $pending = $request->session()->get(self::SESSION_KEY);
-        if (! is_array($pending)) {
+        $pending = $this->pendingCode($request);
+        if ($pending === null) {
             return redirect()->route('login');
         }
 
@@ -73,8 +73,8 @@ class OtpLoginController extends Controller
     {
         $request->validate(['code' => ['required', 'string', 'max:12']]);
 
-        $pending = $request->session()->get(self::SESSION_KEY);
-        if (! is_array($pending)) {
+        $pending = $this->pendingCode($request);
+        if ($pending === null) {
             return redirect()->route('login')->with('error', 'Please ask for a new code.');
         }
 
@@ -97,6 +97,19 @@ class OtpLoginController extends Controller
         $request->session()->forget(self::SESSION_KEY);
 
         return redirect()->route('login');
+    }
+
+    /** @return array{channel: string, destination: string}|null */
+    private function pendingCode(Request $request): ?array
+    {
+        $pending = $request->session()->get(self::SESSION_KEY);
+        if (! is_array($pending) || ($pending['channel'] !== OtpService::CHANNEL_EMAIL && ! config('sms.login_enabled'))) {
+            $request->session()->forget(self::SESSION_KEY);
+
+            return null;
+        }
+
+        return $pending;
     }
 
     private function accountFor(string $channel, string $destination): ?User

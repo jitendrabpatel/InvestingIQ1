@@ -21,10 +21,11 @@
             <div class="flex flex-col gap-3 border-t border-slate-200 px-6 py-4 dark:border-slate-800">
                 <form method="POST" action="{{ route('terms.accept') }}" class="space-y-3">
                     @csrf
+                    <input type="hidden" name="agree" value="1">
                     <input type="hidden" name="return" value="{{ request()->getRequestUri() }}">
                     <p class="text-sm text-slate-800 dark:text-slate-200">By selecting “I agree, continue”, I confirm I have read and agree to the terms of use.</p>
                     @error('agree')<p class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
-                    <button type="submit" name="agree" value="1" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow hover:bg-indigo-500">I agree, continue</button>
+                    <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow hover:bg-indigo-500">I agree, continue</button>
                 </form>
                 <form method="POST" action="{{ route('terms.decline') }}">
                     @csrf
@@ -33,5 +34,10 @@
             </div>
         </section>
     </div>
-    <script>document.documentElement.classList.add('overflow-hidden');</script>
+    <script>
+        document.documentElement.classList.add('overflow-hidden');
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) window.location.reload();
+        });
+    </script>
 @endif

@@ -31,6 +31,7 @@ class WatchlistControllerTest extends TestCase
 
         $this->actingAs($user)->get(route('watchlists.index'))
             ->assertOk()
+            ->assertSee(route('insights.stock', 'FROG'))
             ->assertSee('FROG')
             ->assertSee('DMART')
             ->assertSeeText('Telecommunication')

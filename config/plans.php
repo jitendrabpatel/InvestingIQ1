@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Insights\DailyStockReports;
+
 /**
  * Subscription packages: the one place prices, report allowances and the feature comparison live. The
  * pricing page, the home page, checkout and the admin dashboard all read from here. Prices are in
@@ -69,7 +71,7 @@ return [
         ['Mutual-fund activity on your watchlists', false, true],
         ['Breakout Scanner (trend, volume & liquidity data)', true, true],
         ['Company analysis reports (financials, forensic checks, annual reports and calls)', '10 a month', '30 a month'],
-        ['Portfolio manager, watchlists and 360° stock view', true, true],
+        ['Portfolio manager, watchlists and 360° reports for '.DailyStockReports::LIMIT.' stocks a day', true, true],
         ['Risk & position-size calculator', true, true],
         ['Trade journal', 'unlimited', 'unlimited'],
         ['Priority support', false, true],

@@ -18,9 +18,14 @@ class TermsController extends Controller
     public function accept(Request $request): RedirectResponse
     {
         $request->validate(['agree' => ['accepted']], ['agree.accepted' => 'Please confirm you have read and agree to the terms.']);
-        $this->log($request, 'accepted');
-
-        $request->user()->forceFill(['terms_accepted_version' => (string) config('terms.version')])->save();
+        DB::transaction(function () use ($request): void {
+            $user = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->id);
+            if (blank($user->terms_accepted_version)) {
+                $this->log($request, 'accepted');
+                $user->forceFill(['terms_accepted_version' => (string) config('terms.version')])->save();
+            }
+            $request->user()->setAttribute('terms_accepted_version', $user->terms_accepted_version);
+        });
 
         return redirect()->to($this->safeReturnUrl($request));
     }
@@ -40,7 +45,7 @@ class TermsController extends Controller
         $user = $request->user();
 
         return $user !== null && ! $user->isAdmin() && ! $user->awaitingReferral()
-            && $user->terms_accepted_version !== (string) config('terms.version');
+            && ! $user->must_change_password && blank($user->terms_accepted_version);
     }
 
     private function log(Request $request, string $decision): void

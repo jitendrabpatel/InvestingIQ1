@@ -20,7 +20,7 @@
             <h2 class="text-base font-extrabold text-slate-900 dark:text-white">How are your holdings looking right now?</h2>
             <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                 Each stock is read from four angles: its <strong>price trend</strong>, what <strong>fund houses</strong> are doing, <strong>large bulk and block deals</strong>, and the tone of recent <strong>news</strong> about it and its sector.
-                Click a stock for its full report.
+                Open a full 360° report for up to {{ \App\Services\Insights\DailyStockReports::LIMIT }} different stocks per day across InvestingIQ. Reopening the same stock uses no extra slot.
             </p>
         </div>
         <div class="flex shrink-0 flex-col items-start gap-1 lg:items-end">

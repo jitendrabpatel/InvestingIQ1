@@ -2,9 +2,8 @@
 
 /**
  * How many portfolio stocks are kept up to date (daily scan, Refresh 360° and
- * live scans) for each plan. Every plan step adds 20 stocks. Holdings beyond
- * the limit stay in the portfolio; they are simply not scanned until the user
- * upgrades or swaps which stocks they track.
+ * other portfolio updates) for each plan. Individual 360° reports have
+ * a separate daily allowance shared across all entry points.
  *
  * Keys are the Feature Access user categories.
  */

@@ -28,7 +28,7 @@ class TermsConsentTest extends TestCase
         $user = User::factory()->subscribed('PRO')->create();
         $this->actingAs($user)->get(route('profile'))->assertOk()
             ->assertSee('id="terms-consent"', false)
-            ->assertSee('button type="submit" name="agree" value="1"', false)
+            ->assertSee('input type="hidden" name="agree" value="1"', false)
             ->assertSee('not registered with SEBI');
 
         $this->post(route('terms.accept'), ['return' => '/profile'])->assertSessionHasErrors('agree');
@@ -75,7 +75,7 @@ class TermsConsentTest extends TestCase
         $this->get('/')->assertDontSee('id="terms-consent"', false);
     }
 
-    public function test_new_terms_are_asked_again_and_the_return_address_stays_on_this_site(): void
+    public function test_acceptance_is_permanent_and_the_return_address_stays_on_this_site(): void
     {
         $this->actingAs(User::factory()->subscribed()->create());
         $this->post(route('terms.accept'), ['agree' => '1', 'return' => 'https://evil.example.com/phish'])->assertRedirect(route('home'));
@@ -83,7 +83,9 @@ class TermsConsentTest extends TestCase
         $this->get(route('profile'))->assertOk()->assertDontSee('id="terms-consent"', false);
 
         config(['terms.version' => '2099-01-01']);
-        $this->get(route('profile'))->assertOk()->assertSee('id="terms-consent"', false)->assertSee('Version 2099-01-01');
+        $this->get(route('profile'))->assertOk()->assertDontSee('id="terms-consent"', false);
+        $this->assertDatabaseCount('consent_logs', 1);
+        $this->assertNotSame('2099-01-01', auth()->user()->terms_accepted_version);
     }
 
     public function test_every_page_shows_the_disclaimer_and_the_full_terms_are_public(): void

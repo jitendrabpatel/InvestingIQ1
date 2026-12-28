@@ -7,6 +7,8 @@ use App\Models\PortfolioTransaction;
 use App\Models\Stock;
 use App\Models\User;
 use App\Services\Insights\DailyPortfolioScan;
+use App\Services\Insights\DailyStockReports;
+use App\Services\Insights\InsightRefresher;
 use App\Services\Insights\TrackedStocks;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -121,24 +123,37 @@ class TrackedStocksTest extends TestCase
         $this->assertFalse(app(TrackedStocks::class)->isTracked($user, $stranger));
     }
 
-    public function test_live_scans_are_refused_for_stocks_outside_the_tracked_set_but_open_to_admins(): void
+    public function test_any_stock_can_be_opened_and_refreshed_within_the_shared_daily_allowance(): void
     {
         $user = $this->userOn(null);
-        $stocks = $this->holdings($user, 21);
-        Http::fake();
+        $stocks = $this->holdings($user, 11);
+        $reader = $this->userOn('PRO');
+        $this->travelTo(now('Asia/Kolkata')->setTime(23, 59, 59));
+        $this->mock(InsightRefresher::class)->shouldReceive('refresh')->once()->andReturn(['new_headlines' => 0, 'warnings' => []]);
 
-        $this->actingAs($user)->postJson(route('insights.stock.scan', $stocks[0]->symbol))
-            ->assertForbidden()
-            ->assertJsonPath('state', 'locked');
-        $this->actingAs($user)->post(route('insights.stock.refresh', $stocks[0]->symbol))->assertSessionHas('warning');
+        $this->actingAs($reader)->get(route('insights.stock', $stocks[0]->symbol))
+            ->assertOk()->assertSeeText('1 of 10')->assertSee('id="scan-button"', false);
+        $this->postJson(route('insights.stock.scan', $stocks[0]->symbol))->assertOk();
+        $this->assertDatabaseCount('daily_stock_reports', 1);
+
+        $reports = app(DailyStockReports::class);
+        foreach (array_slice($stocks, 1, 9) as $stock) {
+            $reports->open($reader, $stock);
+        }
+
+        $this->get(route('insights.stock', $stocks[10]->symbol))->assertStatus(429)
+            ->assertSeeText('midnight IST')->assertSee(route('insights.stock', $stocks[0]->symbol));
+        $this->postJson(route('insights.stock.scan', $stocks[10]->symbol))->assertStatus(429)->assertJsonPath('state', 'locked');
+        $this->post(route('insights.stock.refresh', $stocks[10]->symbol))->assertSessionHas('warning');
+        $this->get(route('insights.stock', $stocks[0]->symbol))->assertOk()->assertSeeText('10 of 10');
+        $this->assertDatabaseCount('daily_stock_reports', 10);
+
+        $this->actingAs($user)->get(route('insights.stock', ['stock' => $stocks[10]->symbol, 'portfolio' => $user->portfolios()->first()->id]))
+            ->assertOk()->assertSeeText('1 of 10');
+        $this->travel(1)->second();
+        $this->actingAs($reader)->get(route('insights.stock', $stocks[10]->symbol))->assertOk()->assertSeeText('1 of 10');
+        $this->assertDatabaseCount('daily_stock_reports', 2);
         Http::assertNothingSent();
-
-        $this->actingAs($user)->get(route('insights.stock', $stocks[0]->symbol))
-            ->assertOk()
-            ->assertSee('Showing the latest stored readings')
-            ->assertSee('upgrade to Stocks');
-
-        $this->assertTrue(app(TrackedStocks::class)->mayScan(User::factory()->create(['role' => 'admin']), $stocks[0]));
     }
 
     public function test_the_portfolio_page_shows_the_allowance_and_an_upgrade_prompt(): void

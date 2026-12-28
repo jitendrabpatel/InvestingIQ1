@@ -153,7 +153,12 @@
 
         <div class="glass-card space-y-2 rounded-2xl p-5">
             <h3 class="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white"><x-ui.icon name="briefcase" class="text-indigo-500" /> Portfolio</h3>
-            <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">Track your actual holdings and their value. You can add holdings by hand, or connect a supported broker to pull them in. The portfolio feeds the stock insight reports.</p>
+            <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">Track your actual holdings and their value. You can add holdings by hand, or connect a supported broker to pull them in. Automatic tracking follows your plan’s holding limit.</p>
+        </div>
+
+        <div class="glass-card space-y-2 rounded-2xl p-5">
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">360° stock reports</h3>
+            <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">Use the 360° report link in a watchlist, select a portfolio stock or find a symbol in search. You can open {{ \App\Services\Insights\DailyStockReports::LIMIT }} different stocks per account each day. Reopening or refreshing the same stock uses no extra slot. The count resets at midnight IST. Automatic portfolio updates and monthly company analysis reports have separate limits.</p>
         </div>
 
         <div class="glass-card space-y-2 rounded-2xl p-5">
