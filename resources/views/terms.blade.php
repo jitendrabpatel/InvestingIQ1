@@ -36,5 +36,6 @@
     @elseif(auth()->user()?->terms_accepted_version === config('terms.version'))
         <p class="text-sm text-emerald-700 dark:text-emerald-300">✓ You have accepted these terms for this version.</p>
     @endif
+    <p class="text-sm">TradingView Lightweight Charts™ Copyright (с) 2025 <a href="https://www.tradingview.com/" class="underline" target="_blank" rel="noopener">TradingView, Inc.</a></p>
 </article>
 @endsection

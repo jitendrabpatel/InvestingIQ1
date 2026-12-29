@@ -244,6 +244,12 @@
             @endif
         @endauth
 
+        @if(session('offer_quick_sign_in') && \App\Services\Auth\PasswordSetup::available(request())
+            && ! request()->routeIs('password.change', 'terms.show')
+            && ! \App\Http\Controllers\TermsController::needsConsent(request()))
+            @include('auth._quick-sign-in')
+        @endif
+
         <!-- Flash session message -->
         @if(session('success'))
             <div role="status" class="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-medium flex items-center justify-between shadow-sm">
@@ -309,6 +315,16 @@
             </p>
         </div>
     </footer>
+
+    @auth
+        @unless(request()->routeIs('stocks.chart'))
+            @feature('portfolio_insights')
+                <dialog id="stock-chart" aria-labelledby="chart-symbol">
+                    @include('stocks._chart-panel')
+                </dialog>
+            @endfeature
+        @endunless
+    @endauth
 
     @include('layouts._terms-consent')
 

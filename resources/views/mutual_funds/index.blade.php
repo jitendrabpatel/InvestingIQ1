@@ -283,6 +283,7 @@
                                     <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">
                                         @if($holding['symbol'])
                                             <a href="{{ route('insights.stock', $holding['symbol']) }}" class="underline decoration-dotted underline-offset-4">{{ $holding['stock_name'] }}</a>
+                                            <x-ui.stock-chart-link :symbol="$holding['symbol']" />
                                         @else
                                             {{ $holding['stock_name'] }}
                                         @endif
@@ -358,6 +359,9 @@
                                             aria-haspopup="dialog" aria-controls="mf-stock-activity"
                                             title="See which fund houses are buying or selling {{ $stockRow['stock_name'] }}"
                                             class="text-left font-bold text-slate-900 underline decoration-dotted decoration-slate-400 underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-600 dark:text-white dark:hover:text-emerald-300">{{ $stockRow['stock_name'] }}</button>
+                                    @if($stockRow['symbol'])
+                                        <x-ui.stock-chart-link :symbol="$stockRow['symbol']" />
+                                    @endif
                                     <x-ui.stock-badge :label="$stockRow['market_category']" class="mt-1" />
                                     <x-ui.sector-pill :label="$stockRow['sector']" class="mt-1" />
                                     <x-index-membership-hint :indices="$stockRow['index_names'] ?? []" />

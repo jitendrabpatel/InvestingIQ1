@@ -26,6 +26,7 @@
                                         <span class="font-mono font-bold">{{ $row['symbol'] }}</span>
                                         <x-ui.sector-pill :label="$row['sector']" />
                                         <a href="{{ route('mutual-funds.index', ['stock' => $row['symbol'], 'market_category' => 'ALL']) }}" class="font-semibold text-indigo-700 hover:underline dark:text-indigo-300">MF trend</a>
+                                        <x-ui.stock-chart-link :symbol="$row['symbol']" />
                                     </div>
                                 @else
                                     <span class="font-bold text-slate-900 dark:text-white">{{ $row['stock_name'] }}</span>

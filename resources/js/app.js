@@ -534,7 +534,7 @@ document.querySelectorAll('[data-export-toggle]').forEach((button) => {
 
 const exportCellText = (cell) => {
     const clone = cell.cloneNode(true);
-    clone.querySelectorAll('[data-sort-indicator], [data-mobile-row-toggle], .stock-metrics').forEach((indicator) => indicator.remove());
+    clone.querySelectorAll('[data-sort-indicator], [data-mobile-row-toggle], [data-stock-chart], .stock-metrics').forEach((indicator) => indicator.remove());
 
     return clone.innerText.trim().replace(/\s+/g, ' ');
 };
@@ -617,6 +617,7 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+    if (document.querySelector('#stock-chart[open]')) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         if (globalSearchModal?.classList.contains('hidden')) {
@@ -1241,3 +1242,31 @@ if (document.documentElement.dataset.phoneTables !== 'scroll') {
     restore();
     wide.addEventListener('change', restore);
 })();
+
+const pricePanel = document.querySelector('#stock-chart, [data-chart-page]');
+if (pricePanel) {
+    let chartModule;
+    const openChart = async (link) => {
+        try {
+            chartModule ??= import('./stock-chart.js').then(module => module.initStockChart(pricePanel));
+            const open = await chartModule;
+            open(link);
+        } catch {
+            if (link) {
+                window.location.assign(link.href);
+            } else {
+                pricePanel.querySelector('[data-message]').textContent = 'Chart unavailable. Please reload this page.';
+            }
+        }
+    };
+    if (pricePanel.hasAttribute('data-chart-page')) {
+        openChart();
+    } else {
+        document.addEventListener('click', event => {
+            const link = event.target.closest('a[data-stock-chart]');
+            if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            openChart(link);
+        });
+    }
+}

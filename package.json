@@ -18,6 +18,7 @@
     },
     "dependencies": {
         "@laravel/passkeys": "^0.4.1",
-        "chart.js": "^4.6.2"
+        "chart.js": "^4.6.2",
+        "lightweight-charts": "^5.4.0"
     }
 }

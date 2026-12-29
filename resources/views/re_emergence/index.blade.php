@@ -227,6 +227,7 @@
                                     <div class="font-black text-slate-900 dark:text-white font-mono text-sm tracking-tight">
                                         {{ $row['symbol'] }}
                                     </div>
+                                    <x-ui.stock-chart-link :symbol="$row['symbol']" />
                                     <div class="mt-1 flex flex-wrap gap-1">
                                         <x-ui.stock-badge :label="$row['market_category']" />
                                         <x-ui.sector-pill :label="$row['sector']" />

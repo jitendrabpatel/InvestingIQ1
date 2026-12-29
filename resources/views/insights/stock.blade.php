@@ -45,6 +45,7 @@
                 <p class="mt-3 max-w-3xl text-sm leading-relaxed text-slate-700 dark:text-slate-300">{{ $report['summary'] }}</p>
             </div>
             <div class="flex shrink-0 flex-col items-start gap-3 lg:items-end">
+                <x-ui.stock-chart-link :symbol="$stock->symbol" />
                 <div class="rounded-2xl border px-5 py-3 text-center {{ $labelStyles[$report['label']] ?? $labelStyles['Not enough data'] }}">
                     <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">Overall reading</div>
                     <div class="text-xl font-black">{{ strtoupper($report['label']) }}</div>

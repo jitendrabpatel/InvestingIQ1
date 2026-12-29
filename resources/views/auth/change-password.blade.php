@@ -7,17 +7,20 @@
 @endphp
 
 @section('content')
-<x-auth.card title="Change your password"
+<x-auth.card :title="$settingUp ? 'Set your sign-in password' : 'Change your password'"
              :badge="$forced ? 'Please choose your own password to continue' : null"
-             :subtitle="$forced ? 'Your account was set up with a temporary password. Choose a new one that only you know.' : 'Enter your current password, then a new one.'">
+             :subtitle="$forced ? 'Your account was set up with a temporary password. Choose a new one that only you know.' : ($settingUp ? 'Your email code confirmed your identity. Choose a password to use next time.' : 'Enter your current password, then a new one.')">
     <form method="POST" action="{{ route('password.change.update') }}" class="space-y-4">
         @csrf
         @method('PUT')
+        <input type="hidden" name="email" autocomplete="username" value="{{ auth()->user()->email }}">
+        @unless($settingUp)
         <div>
             <label for="current_password" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{{ $forced ? 'Temporary password' : 'Current password' }}</label>
             <input type="password" id="current_password" name="current_password" required autofocus autocomplete="current-password" class="{{ $inputClass }}">
             @error('current_password')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
         </div>
+        @endunless
         <div>
             <label for="password" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">New password (8+ characters)</label>
             <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password" class="{{ $inputClass }}">
@@ -31,6 +34,9 @@
             Save new password
         </button>
     </form>
+    @unless($forced || $settingUp)
+        <p class="text-sm text-slate-600 dark:text-slate-300">Joined with a code? Sign out and use Email code once, then select Set a password within 10 minutes.</p>
+    @endunless
     @if($forced)
         <form method="POST" action="{{ route('logout') }}" class="text-center text-xs">
             @csrf

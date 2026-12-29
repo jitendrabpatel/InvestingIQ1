@@ -177,6 +177,7 @@
                                             <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                                                 {{ $row->stock->symbol }}
                                             </span>
+                                            <x-ui.stock-chart-link :symbol="$row->stock->symbol" />
                                             <x-ui.stock-badge :label="$row->stock->marketCategoryLabel()" />
                                             @if($row->is_new)
                                                 <x-ui.stock-badge label="NEW" variant="positive" />

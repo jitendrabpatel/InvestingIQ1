@@ -136,6 +136,7 @@ class SiteSearch
         $category = $stock->marketCategoryKey();
         $facts = [];
         $links = [
+            $this->link('Price chart', route('stocks.chart', $symbol), 'portfolio_insights', $user, 'Candles, volume, 20 and 200 EMA'),
             $this->link('360° stock view', route('insights.stock', $symbol), 'portfolio_insights', $user, 'News, fundamentals, technicals and AI reading'),
             $this->link('Research report', route('research.show', $symbol), 'research_reports', $user, 'Full research report with annual reports and call transcripts'),
         ];

@@ -123,6 +123,7 @@
                     <tr class="align-top hover:bg-slate-50 dark:hover:bg-slate-800/40 {{ $row['tracked'] ? '' : 'opacity-70' }}">
                         <td class="px-4 py-3" data-label="Stock">
                             <a href="{{ route('insights.stock', ['stock' => $row['symbol'], 'portfolio' => $selectedPortfolio->id]) }}" class="font-extrabold text-slate-900 hover:text-indigo-700 hover:underline dark:text-white dark:hover:text-indigo-300">{{ $row['symbol'] }}</a>
+                            <x-ui.stock-chart-link :symbol="$row['symbol']" />
                             <div class="text-[11px] text-slate-500 dark:text-slate-400">{{ $row['name'] }}</div>
                         </td>
                         <td class="px-4 py-3 text-right font-mono tabular-nums" data-label="Weight">{{ number_format($row['weight_pct'], 1) }}%</td>

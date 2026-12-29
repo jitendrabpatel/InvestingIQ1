@@ -359,9 +359,9 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
             line-height: 1.35;
         }
         & thead th:not([data-preview]), & tr[data-mobile-expanded="false"] td:not([data-preview]),
-        & tr[data-mobile-expanded="false"] td[data-preview="0"] > :not(:first-child, .mobile-stock-row-toggle, .stock-metrics),
+        & tr[data-mobile-expanded="false"] td[data-preview="0"] > :not(:first-child, .mobile-stock-row-toggle, .stock-metrics, [data-stock-chart]),
         & tr[data-mobile-expanded="false"] [data-stock-tags],
-        & tr[data-mobile-expanded="false"] [data-stock-identity] > div:first-child > :not(:first-child) {
+        & tr[data-mobile-expanded="false"] [data-stock-identity] > div:first-child > :not(:first-child, [data-stock-chart]) {
             display: none;
         }
         & tr[data-mobile-expanded="false"] td:not([data-preview="0"]) {
@@ -487,7 +487,7 @@ html:has(#stock-timeline-modal:not(.hidden), #category-list-modal:not(.hidden), 
         }
         & thead th:first-child::after { content: ' ↔'; color: #6366f1; }
         & thead th:not(:first-child) [data-sort-indicator] { position: absolute; top: .5rem; right: .25rem; }
-        & tbody td:first-child > :not([data-stock-activity]) { display: none; }
+        & tbody td:first-child > :not([data-stock-activity], [data-stock-chart]) { display: none; }
         & [data-stock-name]:not([data-transition]) { font-weight: var(--stock-weight, 800); font-size: 1rem; line-height: 1.3; }
         & [data-transition] { min-width: 7.5rem; padding: .375rem; }
     }
@@ -1063,4 +1063,81 @@ html[data-payment-fit] .razorpay-container > iframe.razorpay-checkout-frame {
     body:has(#payment-receipt) > :not(main),
     body:has(#payment-receipt) #app-main > div > :not(#payment-receipt) { display: none !important; }
     body:has(#payment-receipt), #app-main:has(#payment-receipt) { padding: 0; background: white; }
+}
+
+/* Stock charts use the available viewport, including on tall phones in desktop mode. */
+html:has(#stock-chart[open], .stock-chart-page.is-expanded) { overflow: hidden; }
+#stock-chart {
+    margin: auto;
+    width: min(96vw, 74rem);
+    height: min(92dvh, 54rem);
+    max-width: 100%;
+    max-height: 100dvh;
+    padding: 0;
+    border: none;
+    border-radius: 1rem;
+    box-shadow: 0 20px 70px #02061740;
+}
+#stock-chart::backdrop { background: rgb(2 6 23 / .58); }
+.stock-chart-page { height: max(38rem, 78dvh); border-radius: 1rem; overflow: hidden; }
+.stock-chart-page.is-expanded { position: fixed; inset: 0; z-index: 110; }
+#stock-chart.is-expanded, .stock-chart-page.is-expanded { width: 100%; height: 100dvh; border-radius: 0; }
+.iq-prices {
+    --edge: #e2e8f0;
+    --control: #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    color: #0f172a;
+    background: #fff;
+}
+.dark .iq-prices { --edge: #334155; --control: #1e293b; background: #0f172a; color: #f1f5f9; }
+.iq-prices-top, .iq-prices-controls, .iq-prices-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem;
+    padding: .5rem .9rem;
+}
+.iq-prices-top { border-bottom: 1px solid var(--edge); flex-wrap: nowrap; }
+.iq-prices button:not([hidden]) {
+    display: inline-grid;
+    place-items: center;
+    min-height: 2.6rem;
+    min-width: 2.6rem;
+    padding: 0 .7rem;
+    border-radius: .6rem;
+    font-size: .9rem;
+    font-weight: 600;
+    background: var(--control);
+    cursor: pointer;
+}
+.iq-prices-top button:not([hidden]) { padding: 0; font-size: 1.45rem; }
+.iq-prices button[aria-pressed="true"] { background: #4f46e5; color: white; }
+.iq-prices button:disabled { opacity: .45; cursor: default; }
+.iq-prices button:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.iq-prices-readout { padding: 0 .9rem .35rem; font-size: .875rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.iq-prices-plot { flex: 1 0 13rem; position: relative; overflow: hidden; }
+.iq-prices [data-plot] { position: absolute; inset: 0; isolation: isolate; }
+.iq-prices [data-state] { background: var(--control); }
+.iq-prices-foot { border-top: 1px solid var(--edge); font-size: .78rem; }
+@media (max-width: 767px), (max-height: 600px) {
+    #stock-chart { width: 100%; height: 100dvh; border-radius: 0; }
+    #stock-chart [data-maximize] { display: none; }
+    .iq-prices-top, .iq-prices-controls, .iq-prices-foot { padding: .4rem .65rem; }
+    .iq-prices-readout { padding-inline: .65rem; }
+    .iq-prices-controls button:not([hidden]) { padding: 0 .55rem; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+    .iq-prices { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(10rem,1fr) auto; }
+    .iq-prices-top { border: 0; }
+    .iq-prices [data-company] { display: none; }
+    .iq-prices-readout:not([hidden]) { display: flex; flex-wrap: wrap; column-gap: 1rem; align-items: baseline; font-size: .8rem; }
+    .iq-prices-readout, .iq-prices-plot, .iq-prices-foot { grid-column: 1/-1; }
+    .iq-prices-plot { grid-row: 3; }
 }

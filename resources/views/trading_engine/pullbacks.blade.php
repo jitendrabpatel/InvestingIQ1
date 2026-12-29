@@ -145,6 +145,7 @@
                             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60">
                                 <td class="px-4 py-3 text-left">
                                     <a class="font-bold text-indigo-700 hover:underline dark:text-indigo-300" href="{{ route('dashboard', ['date' => $row->trade_date, 'search' => $row->symbol, 'category' => $filters['market_category']]) }}">{{ $row->symbol }}</a>
+                                    <x-ui.stock-chart-link :symbol="$row->symbol" />
                                     <span class="block max-w-60 whitespace-normal text-xs text-slate-600 dark:text-slate-400">{{ $row->company_name }}</span>
                                 </td>
                                 <td class="px-4 py-3 font-bold text-rose-700 dark:text-rose-300">{{ number_format($row->drop_pct, 2) }}%</td>

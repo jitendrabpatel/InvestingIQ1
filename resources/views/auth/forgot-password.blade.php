@@ -1,9 +1,9 @@
 @extends('layouts.app')
 
-@section('title', 'Reset your password - InvestingIQ')
+@section('title', 'Set or reset your password - InvestingIQ')
 
 @section('content')
-<x-auth.card title="Reset your password" subtitle="Enter your email and we will send you a link to choose a new one. Prefer not to use a password? Go back and sign in with a one-time code.">
+<x-auth.card title="Set or reset your password" subtitle="Enter your email and we will send you a link to choose a new one. Prefer not to use a password? Go back and sign in with a one-time code.">
     <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
         @csrf
         <div>

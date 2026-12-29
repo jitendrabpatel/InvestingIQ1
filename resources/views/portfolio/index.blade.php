@@ -197,6 +197,7 @@
                                     @if($position['asset_type'] === 'EQUITY' && $position['symbol'])
                                         @feature('portfolio_insights')
                                             <a href="{{ route('insights.stock', ['stock' => $position['symbol'], 'portfolio' => $selectedPortfolio->id]) }}" class="font-extrabold text-slate-900 hover:text-indigo-700 hover:underline dark:text-white dark:hover:text-indigo-300" title="Open the 360° report">{{ $position['symbol'] }}</a>
+                                            <x-ui.stock-chart-link :symbol="$position['symbol']" />
                                         @else
                                             <div class="font-extrabold text-slate-900 dark:text-white">{{ $position['symbol'] }}</div>
                                         @endfeature

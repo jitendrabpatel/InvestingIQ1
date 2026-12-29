@@ -12,6 +12,11 @@
                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-center font-mono text-2xl tracking-[0.5em] text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
             @error('code')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
         </div>
+        <input type="hidden" name="remember" value="0">
+        <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" name="remember" value="1" @checked(old('remember', true)) class="size-5 accent-indigo-600">
+            Keep me signed in on this device
+        </label>
         <button type="submit" data-loading-label="Checking…" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500">Sign in</button>
     </form>
 

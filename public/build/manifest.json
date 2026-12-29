@@ -27,8 +27,12 @@
     "file": "assets/instrument-sans-600-normal-B9e8oLYv.woff",
     "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
   },
+  "node_modules/lightweight-charts/LICENSE": {
+    "file": "assets/LICENSE-CuJaijtx.",
+    "src": "node_modules/lightweight-charts/LICENSE"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-ubb8Vgn4.css",
+    "file": "assets/app-B7g0B-Du.css",
     "name": "app",
     "names": [
       "app.css"
@@ -37,12 +41,13 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Cx6eI9Fo.js",
+    "file": "assets/app-ya_5aKq3.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
-      "resources/js/charts.js"
+      "resources/js/charts.js",
+      "resources/js/stock-chart.js"
     ]
   },
   "resources/js/charts.js": {
@@ -52,9 +57,18 @@
     "isDynamicEntry": true
   },
   "resources/js/passkeys.js": {
-    "file": "assets/passkeys-A5lbHVmY.js",
+    "file": "assets/passkeys-4xAEXx0R.js",
     "name": "passkeys",
     "src": "resources/js/passkeys.js",
     "isEntry": true
+  },
+  "resources/js/stock-chart.js": {
+    "file": "assets/stock-chart-hPZWZU7B.js",
+    "name": "stock-chart",
+    "src": "resources/js/stock-chart.js",
+    "isDynamicEntry": true,
+    "assets": [
+      "assets/LICENSE-CuJaijtx."
+    ]
   }
 }

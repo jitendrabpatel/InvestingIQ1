@@ -103,6 +103,49 @@ class SignInFlowsTest extends TestCase
 
     // ---- email code -----------------------------------------------------------------------
 
+    private function signInByEmailCode(User $user): void
+    {
+        Mail::fake();
+        $this->post(route('login.code.send'), ['channel' => 'email', 'destination' => $user->email])
+            ->assertRedirect(route('login.code'));
+        $code = Mail::sent(OtpCodeMail::class)->sole()->code;
+        $response = $this->post(route('login.code.verify'), ['code' => $code, 'remember' => '1'])->assertRedirect();
+        $this->withCookie(SingleDeviceSession::COOKIE, (string) $response->getCookie(SingleDeviceSession::COOKIE)?->getValue());
+    }
+
+    public function test_verified_email_code_offers_a_passkey_and_one_password_setup_without_the_generated_password(): void
+    {
+        $user = $this->member();
+        $this->signInByEmailCode($user);
+        $this->get(route('profile'))->assertOk()->assertSeeText('I agree, continue')->assertDontSee('data-quick-setup', false);
+        $this->post(route('terms.accept'), ['agree' => 1, 'return' => '/profile'])->assertRedirect('/profile');
+        $this->get(route('profile'))->assertOk()->assertSeeText('Set a password')->assertSee('data-quick-setup', false);
+        $this->get(route('profile'))->assertOk()->assertDontSee('data-quick-setup', false);
+        $this->get(route('password.change'))->assertOk()->assertDontSee('name="current_password"', false);
+        $credentials = ['password' => 'my-new-pass123', 'password_confirmation' => 'my-new-pass123'];
+        $this->put(route('password.change.update'), $credentials)->assertRedirect(route('profile'))
+            ->assertSessionMissing('email_password_setup')->assertCookie(auth()->guard()->getRecallerName());
+        $this->put(route('password.change.update'), $credentials)->assertSessionHasErrors('current_password');
+        $this->post(route('logout'))->assertRedirect();
+        $this->post(route('login.post'), ['email' => $user->email, 'password' => $credentials['password']])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_password_setup_expires_and_cannot_replace_a_temporary_password(): void
+    {
+        $user = $this->member();
+        $this->signInByEmailCode($user);
+        $this->travel(10)->minutes();
+        $credentials = ['password' => 'my-new-pass123', 'password_confirmation' => 'my-new-pass123'];
+        $this->put(route('password.change.update'), $credentials)->assertSessionHasErrors('current_password');
+        $this->post(route('logout'));
+
+        $user->forceFill(['must_change_password' => true])->save();
+        $this->signInByEmailCode($user);
+        $this->get(route('password.change'))->assertOk()->assertSeeText('Temporary password');
+        $this->put(route('password.change.update'), $credentials)->assertSessionHasErrors('current_password');
+    }
+
     public function test_email_code_signs_in_once_and_cannot_be_replayed(): void
     {
         Mail::fake();

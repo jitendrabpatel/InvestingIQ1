@@ -156,6 +156,7 @@
                                 <span class="font-extrabold text-slate-900 dark:text-white font-mono text-base group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors block">
                                     {{ $g->stock->symbol }}
                                 </span>
+                                <x-ui.stock-chart-link :symbol="$g->stock->symbol" />
                                 <x-ui.stock-badge :label="$g->stock->marketCategoryLabel()" class="mt-1" />
                                 <span class="text-xs text-slate-500 dark:text-slate-400 max-w-sm whitespace-normal break-words block">
                                     {{ $g->stock->company_name ?? 'Equity' }}

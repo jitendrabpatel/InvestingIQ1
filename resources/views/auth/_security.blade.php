@@ -31,12 +31,14 @@
         </li>
     </ul>
 
-    <a href="{{ route('password.change') }}" class="inline-block text-xs font-bold text-indigo-600 underline dark:text-indigo-400">Change password</a>
+    <a href="{{ route('password.change') }}" class="inline-flex min-h-12 items-center rounded-xl border border-indigo-300 px-4 text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">
+        {{ \App\Services\Auth\PasswordSetup::available(request()) ? 'Set a password' : 'Change password' }}
+    </a>
 
     <div class="space-y-3" data-passkey-wrap>
         <div>
-            <h4 class="text-xs font-bold text-slate-900 dark:text-white">Fingerprint, face or screen-lock sign-in (passkeys)</h4>
-            <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Add this device once, then sign in with one touch. Your fingerprint never leaves your device.</p>
+            <h4 class="text-base font-bold text-slate-900 dark:text-white">Fingerprint, face or screen-lock sign-in (passkeys)</h4>
+            <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">Add this device once, then sign in with one touch. Your fingerprint never leaves your device.</p>
         </div>
 
         @forelse($passkeys as $passkey)
@@ -60,7 +62,7 @@
         <form data-passkey-register class="flex flex-col gap-2 sm:flex-row">
             <input type="text" name="name" maxlength="60" placeholder="Name this device, e.g. My phone"
                    class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-            <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-indigo-500 disabled:opacity-60">+ Add this device</button>
+            <button type="submit" class="min-h-12 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow hover:bg-indigo-500 disabled:opacity-60">+ Add this device</button>
             <p data-passkey-message class="hidden sm:basis-full" role="alert"></p>
         </form>
     </div>

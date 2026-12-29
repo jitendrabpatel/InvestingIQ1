@@ -603,7 +603,10 @@
 
         <!-- Modal Bottom Footer Actions -->
         <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                @feature('portfolio_insights')
+                    <a id="stl-chart" href="#" data-stock-chart aria-haspopup="dialog" class="inline-flex min-h-10 items-center rounded-xl bg-indigo-600 px-3 text-sm font-bold text-white">Chart</a>
+                @endfeature
                 <a id="stl-tv-link" href="#" target="_blank"
                    class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition flex items-center gap-1.5">
                     <span>📈</span> TradingView
@@ -1142,6 +1145,8 @@
             </tr>
         `;
 
+        const priceChart = document.getElementById('stl-chart');
+        if (priceChart) priceChart.href = @json(route('stocks.chart', '__SYMBOL__')).replace('__SYMBOL__', encodedSymbol);
         document.getElementById('stl-tv-link').href = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodedSymbol}`;
         document.getElementById('stl-risk-link').href = `/risk-calculator?symbol=${encodedSymbol}`;
 

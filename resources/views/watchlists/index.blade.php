@@ -147,6 +147,7 @@
                                         <div class="text-xs text-slate-500 dark:text-slate-400">{{ $stock->company_name }}</div>
                                         @feature('portfolio_insights')
                                             <a href="{{ route('insights.stock', $stock->symbol) }}" class="inline-flex min-h-10 items-center font-bold text-indigo-700 hover:underline dark:text-indigo-300" aria-label="360° report for {{ $stock->symbol }}">360° report →</a>
+                                            <x-ui.stock-chart-link :symbol="$stock->symbol" />
                                         @endfeature
                                         <x-ui.stock-tags :category="$stock->marketCategoryLabel()" :sector="$stock->sector" class="mt-1" />
                                         <x-index-membership-hint :indices="$stock->marketIndices" />

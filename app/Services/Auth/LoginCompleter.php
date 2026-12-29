@@ -55,6 +55,10 @@ class LoginCompleter
                 : redirect()->route('referral.status');
         }
 
+        if ($method === 'email_code' || ($method === 'register' && $user->email_verified_at)) {
+            PasswordSetup::offer($request, $user, $remember);
+        }
+
         $syncMessage = '';
         if ($this->sync->needsDailySyncToday()) {
             $result = $this->sync->executeGlobalSync('AUTO_FIRST_LOGIN', $user->id);

@@ -45,6 +45,7 @@ use App\Http\Controllers\ResearchReportController;
 use App\Http\Controllers\RiskCalculatorController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SimulationLabController;
+use App\Http\Controllers\StockChartController;
 use App\Http\Controllers\TermsController;
 use App\Http\Controllers\TradeJournalController;
 use App\Http\Controllers\TradingEngineController;
@@ -141,6 +142,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/portfolio/{portfolio}/insights/refresh', [PortfolioInsightController::class, 'refresh'])->middleware('throttle:6,1')->name('insights.refresh');
         Route::get('/portfolio/{portfolio}/insights/status', [PortfolioInsightController::class, 'status'])->name('insights.status');
         Route::get('/insights/daily-status', [PortfolioInsightController::class, 'dailyStatus'])->name('insights.daily.status');
+        Route::get('/stocks/{stock:symbol}/chart', StockChartController::class)->middleware('throttle:120,1')->name('stocks.chart');
         Route::get('/stocks/{stock:symbol}/insights', [PortfolioInsightController::class, 'show'])->name('insights.stock');
         Route::post('/stocks/{stock:symbol}/insights/scan', [PortfolioInsightController::class, 'scanStock'])->middleware('throttle:10,1')->name('insights.stock.scan');
         Route::post('/stocks/{stock:symbol}/track', [PortfolioInsightController::class, 'track'])->middleware('throttle:30,1')->name('insights.stock.track');

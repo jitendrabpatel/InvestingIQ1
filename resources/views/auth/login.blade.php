@@ -13,7 +13,7 @@
 @endphp
 
 @section('content')
-<x-auth.card title="Welcome back" subtitle="Sign in to your intelligent algorithmic trading terminal">
+<x-auth.card title="Welcome back" subtitle="Use your password, a saved passkey or an email code.">
 
     {{-- One-tap methods first: they are the quickest on a phone --}}
     <div class="space-y-2.5">
@@ -55,7 +55,7 @@
             <div>
                 <div class="mb-1.5 flex items-center justify-between">
                     <label for="login-password" class="text-xs font-bold text-slate-700 dark:text-slate-300">Password</label>
-                    <a href="{{ route('password.request') }}" class="text-[11px] font-bold text-indigo-600 hover:underline dark:text-indigo-400">Forgot password?</a>
+                    <a href="{{ route('password.request') }}" class="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400">Set or reset password</a>
                 </div>
                 <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="••••••••" class="{{ $inputClass }}">
                 @error('password')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
@@ -79,7 +79,7 @@
                         @error('destination')<span class="mt-1 block text-xs font-semibold text-rose-500">{{ $message }}</span>@enderror
                     @endif
                     <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {{ $channel === 'email' ? 'We will email you a 6-digit code. No password needed.' : 'We will text you a 6-digit code. Works for numbers you have verified on your account.' }}
+                        {{ $channel === 'email' ? 'Enter the 6-digit code we email you. After sign-in, you can set a password or add this device for faster access.' : 'We will text you a 6-digit code. Works for numbers you have verified on your account.' }}
                     </p>
                 </div>
                 <button type="submit" data-loading-label="Sending code…" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500">Send me a code</button>

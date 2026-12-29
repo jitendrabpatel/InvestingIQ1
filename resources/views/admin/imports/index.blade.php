@@ -19,7 +19,7 @@
             <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Data
                 <select id="import-dataset" class="mt-1 block rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900">
                     @foreach($datasets as $key => $dataset)
-                        <option value="{{ $key }}">{{ $dataset['label'] }}</option>
+                        <option value="{{ $key }}" @selected(request('dataset') === $key)>{{ $dataset['label'] }}</option>
                     @endforeach
                 </select>
             </label>
@@ -29,6 +29,12 @@
             <button type="button" id="import-start" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-60">Upload</button>
             <button type="button" id="import-stop" class="hidden rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold dark:border-slate-600">Pause upload</button>
         </div>
+        @if(request('dataset') === 'ohlcv')
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+                For stock charts, include symbol, bar_date, open, high, low, close and volume for each trading day.
+                The 200 EMA needs daily prices covering at least 200 trading days, 200 weeks or 200 months for the selected interval.
+            </p>
+        @endif
         <p id="import-message" class="text-sm text-slate-600 dark:text-slate-300" role="status" aria-live="polite">
             If an upload stops (lost connection, closed tab), choose the same file and press Upload: it carries on where it was. Do not open and save the file in Excel before uploading; Excel rewrites months and large numbers.
         </p>

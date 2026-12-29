@@ -56,12 +56,18 @@ document.querySelectorAll('[data-passkey-register]').forEach((form) => {
         return;
     }
 
+    form.hidden = false;
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const name = form.querySelector('input[name="name"]')?.value?.trim() || 'My device';
         button.disabled = true;
         try {
             await Passkeys.register({ name });
+            if (form.hasAttribute('data-quick-setup')) {
+                button.hidden = true;
+                showMessage(message, 'Passkey saved. Choose fingerprint, face or screen lock next time you sign in.', false);
+                return;
+            }
             window.location.reload();
         } catch (error) {
             message?.classList.remove('hidden');

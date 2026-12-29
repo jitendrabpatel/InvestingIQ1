@@ -346,6 +346,7 @@
                                 </a>
                                 @feature('portfolio_insights')
                                     <a href="{{ route('insights.stock', $c->stock->symbol) }}" class="text-[11px] font-bold text-indigo-700 hover:underline dark:text-indigo-300">360° view</a>
+                                    <x-ui.stock-chart-link :symbol="$c->stock->symbol" />
                                 @endfeature
                             </div>
                         </td>
