@@ -20,6 +20,13 @@
             </div>
             <a class="text-sm font-bold text-indigo-600 underline dark:text-indigo-300" href="{{ route('admin.settings.index', ['group' => 'brokers']) }}">Broker settings</a>
         </div>
+        @if($enabled)
+            <form method="POST" action="{{ route('admin.angel.check') }}" class="flex flex-wrap items-center gap-3 text-sm">
+                @csrf
+                <button class="rounded-xl border border-indigo-300 px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300" data-loading-label="Checking…">Test saved Angel One settings</button>
+                <span>Checks login, NSE symbol lookup and recent SBIN candles without changing your queue.</span>
+            </form>
+        @endif
         @if(!$enabled)
             <p class="rounded-xl bg-amber-500/10 p-3 text-sm">{{ config('app.env') === 'production' ? 'Run the database migrations on this server to enable history.' : 'Downloads are disabled outside production. Open Data imports on the live portal.' }}</p>
         @else

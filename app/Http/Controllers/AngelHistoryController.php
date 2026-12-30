@@ -47,6 +47,15 @@ class AngelHistoryController extends Controller
         ] + ($enabled ? $this->status() : []));
     }
 
+    public function check(): RedirectResponse
+    {
+        abort_unless($this->history->enabled(), 403);
+
+        $result = $this->history->checkConnection();
+
+        return back()->with($result['ok'] ? 'success' : 'error', $this->history->provider()->credentialSource().' · '.$result['message']);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         abort_unless($this->history->enabled(), 403);
@@ -224,6 +233,14 @@ class AngelHistoryController extends Controller
             $row->percent = $row->status === 'ready' ? 100 : min(99, (int) floor(100 * $done / $total));
         }
 
-        return ['items' => $items, 'counts' => $counts, 'cron' => $this->tasks->cronIsRunning()];
+        return [
+            'items' => $items,
+            'counts' => $counts,
+            'cron' => $this->tasks->cronIsRunning(),
+            'heartbeat' => $this->tasks->lastCronHeartbeat()?->timezone('Asia/Kolkata')->format('d M H:i:s'),
+            'lastRun' => $this->history->lastRun(),
+            'issues' => DB::table(AngelHistory::TABLE)->whereIn('status', ['failed', 'pending'])
+                ->whereNotNull('error')->orderByDesc('updated_at')->limit(3)->get(['symbol', 'error']),
+        ];
     }
 }

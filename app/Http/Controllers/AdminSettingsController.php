@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Brokers\AngelHistory;
+use App\Services\Brokers\BrokerManager;
 use App\Services\Settings\SystemSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class AdminSettingsController extends Controller
         return view('admin.settings.index', [
             'groups' => $groups,
             'angelSource' => $active === 'brokers' ? $history->provider()->credentialSource() : null,
+            'canCheckAngel' => $active === 'brokers' && $history->enabled(),
             'active' => $active,
             'group' => $groups[$active],
             'state' => $this->settings->formState($active),
@@ -35,7 +37,7 @@ class AdminSettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, string $group): RedirectResponse
+    public function update(Request $request, string $group, BrokerManager $brokers): RedirectResponse
     {
         $definition = $this->definition($group);
         $validated = $request->validate($this->rules($definition['fields']) + [
@@ -44,6 +46,9 @@ class AdminSettingsController extends Controller
         ]);
 
         $this->settings->save($group, $validated, $validated['clear'] ?? [], $request->user());
+        if ($group === 'brokers') {
+            $brokers->forgetProviders();
+        }
 
         return redirect()->route('admin.settings.index', ['group' => $group])->with('success', $definition['name'].' saved. The new values are used from the next page load.');
     }

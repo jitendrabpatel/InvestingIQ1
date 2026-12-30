@@ -207,6 +207,7 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::get('/imports/angel/progress', [AngelHistoryController::class, 'progress'])->middleware('throttle:60,1,angel-progress')->name('admin.angel.progress');
     Route::get('/imports/angel/export-52wh', [AngelHistoryController::class, 'export52wHighs'])->middleware('throttle:30,1,angel-export')->name('admin.angel.export-52wh');
     Route::post('/imports/angel/sync-ohlcv', [AngelHistoryController::class, 'syncOhlcv'])->middleware('throttle:6,1,angel-sync-ohlcv')->name('admin.angel.sync-ohlcv');
+    Route::post('/imports/angel/check', [AngelHistoryController::class, 'check'])->middleware('throttle:3,1,angel-check')->name('admin.angel.check');
     Route::post('/imports/angel/history', [AngelHistoryController::class, 'store'])->middleware('throttle:10,1,angel-start')->name('admin.angel.start');
     Route::post('/imports/angel/{stock}/{action}', [AngelHistoryController::class, 'control'])->whereIn('action', ['pause', 'resume', 'daily', 'manual'])->middleware('throttle:60,1,angel-control')->name('admin.angel.control');
     // Data Imports. Each group has its own throttle counter, so polling cannot use up the upload's allowance.

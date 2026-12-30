@@ -3,9 +3,23 @@
         <h2 class="text-lg font-bold">Download progress</h2>
         <p class="text-sm" role="status">{{ $counts->get('ready', 0) }} ready · {{ $counts->get('pending', 0) }} queued or running · {{ $counts->get('paused', 0) }} paused · {{ $counts->get('failed', 0) }} failed</p>
     </div>
+    <div class="space-y-1 text-sm text-slate-600 dark:text-slate-300">
+        <p>Scheduler heartbeat · {{ $heartbeat ? $heartbeat.' IST' : 'None recorded' }}</p>
+        <p>Last Angel One run · {{ $lastRun ?? 'No recent run recorded' }}</p>
+    </div>
+    @if($issues->isNotEmpty())
+        <div class="space-y-1 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-800 dark:text-rose-200">
+            <strong>Recent download issues</strong>
+            @foreach($issues as $issue)
+                <p><strong>{{ $issue->symbol }}</strong> · {{ $issue->error }}</p>
+            @endforeach
+        </div>
+    @endif
     @unless($cron)
         <div class="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
-            No recent scheduler heartbeat. Set a server cron to run <code>php artisan schedule:run</code> every minute in the project directory. Queued work waits for cron.
+            No recent scheduler heartbeat. Check the existing cron job or set up this command every minute on the live server.
+            <code class="mt-2 block break-all">cd {{ base_path() }} &amp;&amp; php artisan schedule:run</code>
+            <p class="mt-2">A successful connection test does not start the scheduler.</p>
         </div>
     @else
         <p class="text-sm text-slate-600 dark:text-slate-300">You can close this page. The server saves each batch. Percentages show the date range processed, including non-trading days.</p>

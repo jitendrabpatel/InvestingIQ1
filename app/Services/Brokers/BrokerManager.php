@@ -12,6 +12,11 @@ class BrokerManager
     /** @var array<string, BrokerProvider> */
     private array $resolved = [];
 
+    public function forgetProviders(): void
+    {
+        $this->resolved = [];
+    }
+
     public function has(string $key): bool
     {
         return config("brokers.providers.{$key}") !== null;

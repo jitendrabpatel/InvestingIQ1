@@ -12,6 +12,7 @@ use App\Services\Imports\FiftyTwoWeekHighDataset;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -25,6 +26,8 @@ class AngelHistoryTest extends TestCase
     private bool $invalidBar = false;
 
     private bool $unavailable = false;
+
+    private bool $denied = false;
 
     protected function setUp(): void
     {
@@ -52,11 +55,15 @@ class AngelHistoryTest extends TestCase
             'broker.test/*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'session']]),
             'broker.test/*getProfile' => Http::response(['status' => true, 'data' => ['clientcode' => 'CLIENT']]),
             'broker.test/*searchScrip' => Http::response(['status' => true, 'data' => [
+                ['exchange' => 'NSE', 'tradingsymbol' => 'SBIN-EQ', 'symboltoken' => '3045'],
                 ['exchange' => 'NSE', 'tradingsymbol' => 'SAMPLE-BE', 'symboltoken' => '2'],
                 ['exchange' => 'NSE', 'tradingsymbol' => 'SAMPLE-EQ', 'symboltoken' => '3'],
             ]]),
             'broker.test/*getCandleData' => function (Request $request) {
                 $date = substr($request['todate'], 0, 10);
+                if ($this->denied) {
+                    return Http::response(['status' => false, 'message' => 'Invalid API key: private failure detail']);
+                }
                 if ($this->unavailable) {
                     return Http::response('Unavailable', 503);
                 }
@@ -67,6 +74,66 @@ class AngelHistoryTest extends TestCase
                 return Http::response(['status' => true, 'data' => [[$date.'T00:00:00+05:30', 100, 110, 90, 105, 999]]]);
             },
         ]);
+    }
+
+    public function test_saved_custom_credentials_are_used_for_the_entire_admin_check_without_processing_pending_stocks(): void
+    {
+        $this->fakeBroker();
+        $this->post(route('admin.angel.start'), ['symbols' => 'SAMPLE', 'years' => 1])->assertRedirect();
+        $this->put(route('admin.settings.update', 'brokers'), [
+            'angelone_admin_source' => 'custom',
+            'angelone_direct_api_key' => 'saved-market-key',
+            'angelone_client_code' => 'CLIENT',
+            'angelone_pin' => '2345',
+            'angelone_totp_secret' => 'GEZDGNBVGY3TQOJQ',
+        ])->assertRedirect();
+        $settings = route('admin.settings.index', ['group' => 'brokers']);
+        $this->get($settings)->assertOk()->assertSeeText('Custom admin settings (ANGELONE_*)')
+            ->assertSeeText('Test saved Angel One settings')->assertDontSee('saved-market-key');
+        $this->from($settings)->post(route('admin.angel.check'))->assertRedirect($settings)
+            ->assertSessionHas('success', fn (string $text): bool => str_contains($text, 'login and history verified'));
+        Http::assertSentCount(4);
+        Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'loginByPassword')
+            && $r['password'] === '2345' && $r->hasHeader('X-PrivateKey', 'saved-market-key'));
+        Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), 'getCandleData')
+            && $r['symboltoken'] === '3045' && $r->hasHeader('X-PrivateKey', 'saved-market-key'));
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'pending', 'sessions' => 0, 'bars' => null]);
+        $this->assertDatabaseEmpty('ohlcv_bars');
+    }
+
+    public function test_connection_check_distinguishes_a_market_data_refusal_from_a_login_error(): void
+    {
+        $this->fakeBroker();
+        $this->denied = true;
+        $this->post(route('admin.angel.check'))->assertSessionHas('error',
+            fn (string $text): bool => str_contains($text, 'Login succeeded but market data access was refused')
+                && ! str_contains($text, 'private failure detail'));
+        $this->assertDatabaseEmpty(AngelHistory::TABLE);
+    }
+
+    public function test_connection_check_hides_private_details_on_login_failure_and_stops_before_price_requests(): void
+    {
+        Http::fake(['broker.test/*loginByPassword' => Http::response([
+            'status' => false, 'message' => 'private failure detail', 'errorcode' => 'AB1007',
+        ])]);
+        $this->post(route('admin.angel.check'))->assertSessionHas('error',
+            fn (string $text): bool => str_contains($text, 'failed at login')
+                && ! str_contains($text, 'private failure detail'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_connection_check_is_production_admin_only_and_does_not_interrupt_a_download(): void
+    {
+        $this->fakeBroker();
+        config(['app.env' => 'local']);
+        $this->post(route('admin.angel.check'))->assertForbidden();
+        config(['app.env' => 'production']);
+        Cache::lock('angel-history:process', 10)->get(function (): void {
+            $this->post(route('admin.angel.check'))->assertSessionHas('error', fn (string $text): bool => str_contains($text, 'already running'));
+            $this->artisan('angel:history')->expectsOutputToContain('holds the lock')->assertSuccessful();
+        });
+        $this->actingAs(User::factory()->subscribed('PRO')->create())->post(route('admin.angel.check'))->assertRedirect();
+        Http::assertNothingSent();
     }
 
     public function test_only_live_admins_can_queue_and_read_private_history(): void
@@ -162,7 +229,9 @@ class AngelHistoryTest extends TestCase
         $this->unavailable = true;
         $history->process();
         $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'pending', 'sessions' => 1, 'retries' => 1]);
-        $this->get(route('admin.angel.progress'))->assertSeeText('Automatic retry 1 of 3');
+        $this->get(route('admin.angel.progress'))->assertSeeText('Automatic retry 1 of 3')
+            ->assertSeeText('Recent download issues')->assertSeeText('Last Angel One run');
+        $this->artisan('angel:history')->expectsOutputToContain('waiting for their retry time')->assertSuccessful();
         $this->unavailable = false;
         $this->assertSame(0, $history->process());
         $this->travel(2)->minutes();

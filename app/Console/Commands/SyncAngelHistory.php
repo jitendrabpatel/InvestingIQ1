@@ -21,7 +21,8 @@ class SyncAngelHistory extends Command
 
             return self::FAILURE;
         }
-        $this->info('Processed '.$history->process().' price history windows.');
+        $history->process();
+        $this->info($history->outcome());
 
         return self::SUCCESS;
     }

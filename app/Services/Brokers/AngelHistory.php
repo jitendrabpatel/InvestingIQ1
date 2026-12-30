@@ -18,6 +18,12 @@ class AngelHistory
 {
     public const TABLE = 'angel_price_histories';
 
+    private const LOCK = 'angel-history:process';
+
+    private const LAST_RUN = 'angel-history:last-run';
+
+    private string $outcome = '';
+
     /** @var list<string> */
     public const SHARE_SERIES = ['EQ', 'BE', 'BZ', 'SM', 'ST'];
 
@@ -26,6 +32,61 @@ class AngelHistory
     public function provider(): AngelOneProvider
     {
         return $this->brokers->provider('angelone');
+    }
+
+    /** @return array{ok: bool, message: string} */
+    public function checkConnection(): array
+    {
+        $provider = $this->provider()->forConnectionCheck();
+        if (! $this->enabled() || ! $provider->supportsDirectLogin()) {
+            return ['ok' => false, 'message' => 'Complete the active admin credentials on the live server first.'];
+        }
+
+        $result = Cache::lock(self::LOCK, 45)->get(function () use ($provider): array {
+            $stage = 'login';
+            try {
+                $token = $provider->directLogin()->accessToken;
+                $stage = 'NSE symbol lookup';
+                $instrument = $provider->instrumentToken($token, 'SBIN', 'EQ');
+                $stage = 'historical prices';
+                $end = $this->lastCompletedDate();
+                $from = $end->subDays(14)->toDateString();
+                $to = $end->toDateString();
+                $rows = $provider->dailyHistory($token, $instrument, $from, $to);
+                $bars = $this->candles->parse($rows, $from, $to);
+            } catch (BrokerException $exception) {
+                $hint = match (true) {
+                    $exception->getCode() === 429 => 'Rate limit reached. Wait a minute before testing again.',
+                    $exception->getCode() >= 500 || $exception->getCode() === 408 => 'The server could not reach Angel One reliably. Check outbound connectivity and try later.',
+                    $stage === 'login' => 'Check the active API key, client ID, MPIN, TOTP setup secret, server clock and registered public IP.',
+                    $exception instanceof BrokerAuthException => 'Login succeeded but market data access was refused. Verify the custom admin API key and its permissions.',
+                    $stage === 'NSE symbol lookup' => 'Login succeeded but the NSE search did not return a unique SBIN-EQ match.',
+                    default => 'Login and symbol lookup succeeded. Check historical data access for this API key.',
+                };
+
+                return ['ok' => false, 'message' => 'Angel One check failed at '.$stage.'. '.$hint];
+            }
+
+            if (! $bars) {
+                return ['ok' => false, 'message' => 'Login and symbol lookup succeeded, but no recent SBIN candles were returned.'];
+            }
+
+            return ['ok' => true, 'message' => 'Angel One login and history verified. Received '.count($bars).' SBIN candles through '.max(array_keys($bars)).'. No prices saved or downloads started.'];
+        });
+
+        return $result === false
+            ? ['ok' => false, 'message' => 'An Angel One download or check is already running. Try again after the batch finishes.']
+            : $result;
+    }
+
+    public function outcome(): string
+    {
+        return $this->outcome;
+    }
+
+    public function lastRun(): ?string
+    {
+        return Cache::get(self::LAST_RUN);
     }
 
     public function lastCompletedDate(): CarbonImmutable
@@ -190,13 +251,18 @@ class AngelHistory
             return 0;
         }
 
-        return (int) Cache::lock('angel-history:process', 240)->get(function () use ($limit): int {
+        $this->outcome = '';
+        $result = Cache::lock(self::LOCK, 240)->get(function () use ($limit): int {
             $this->queueUpdates();
             $pending = DB::table(self::TABLE)->where('status', 'pending')
                 ->where(function (Builder $query): void {
                     $query->whereNull('retry_at')->orWhere('retry_at', '<=', now());
                 });
             if (! $pending->exists()) {
+                $this->outcome = DB::table(self::TABLE)->where('status', 'pending')->exists()
+                    ? 'Pending stocks are waiting for their retry time.'
+                    : 'No stocks are pending. Check failed or paused stocks.';
+
                 return 0;
             }
             $started = microtime(true);
@@ -204,6 +270,7 @@ class AngelHistory
             try {
                 $session = $provider->directLogin();
             } catch (BrokerException) {
+                $this->outcome = 'Angel One login failed. Test saved credentials in Broker apps before retrying.';
                 $pending->update(['status' => 'failed', 'error' => 'Angel One login failed. Check admin credentials and connectivity before retrying.', 'updated_at' => now()]);
 
                 return 0;
@@ -226,12 +293,14 @@ class AngelHistory
                     $values = $downloaded['values'];
                     $incoming = $downloaded['incoming'];
                 } catch (BrokerAuthException) {
+                    $this->outcome = 'Market data access refused. Test the selected API key in Broker apps.';
                     $pending->update(['status' => 'failed', 'error' => 'Market data access refused. Check the key and session in Broker apps.', 'updated_at' => now()]);
                     break;
                 } catch (BrokerException $e) {
                     $transient = in_array($e->getCode(), [408, 429], true) || $e->getCode() >= 500;
                     if ($transient && $row->retries < 3) {
                         $delay = [1, 3, 10][$row->retries];
+                        $this->outcome = $row->symbol.' encountered a temporary connection or rate limit issue. Automatic retry scheduled.';
                         $current->update([
                             'retries' => $row->retries + 1, 'retry_at' => now()->addMinutes($delay),
                             'error' => 'Temporary connection or rate limit issue. Automatic retry '.($row->retries + 1).' of 3 scheduled.',
@@ -239,6 +308,7 @@ class AngelHistory
                         ]);
                         break;
                     }
+                    $this->outcome = $row->symbol.' failed. See Download progress for the reason.';
                     $values = ['status' => 'failed', 'error' => $e->getMessage()];
                 }
                 $updated = $current->update($values + ['updated_at' => now()]);
@@ -250,6 +320,17 @@ class AngelHistory
 
             return $processed;
         });
+
+        if ($result === false) {
+            $this->outcome = 'Another Angel One worker or connection check holds the lock.';
+
+            return 0;
+        }
+
+        $this->outcome = trim('Processed '.$result.' price history windows. '.$this->outcome);
+        Cache::put(self::LAST_RUN, now('Asia/Kolkata')->format('d M H:i:s').' IST · '.$this->outcome, now()->addDay());
+
+        return $result;
     }
 
     /**

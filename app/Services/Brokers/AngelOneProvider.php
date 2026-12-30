@@ -35,6 +35,8 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
 
     private readonly bool $usingEnvironment;
 
+    private bool $checking = false;
+
     /** @param array<string, mixed> $config */
     public function __construct(array $config)
     {
@@ -48,6 +50,15 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
         }
 
         parent::__construct($config);
+    }
+
+    /** Limit the four requests in the admin check without changing scheduled downloads. */
+    public function forConnectionCheck(): self
+    {
+        $probe = clone $this;
+        $probe->checking = true;
+
+        return $probe;
     }
 
     public function credentialSource(): string
@@ -264,6 +275,10 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
 
     private function headers(PendingRequest $request, string $apiKey): PendingRequest
     {
+        if ($this->checking) {
+            $request->connectTimeout(3)->timeout(5);
+        }
+
         return $request->withoutRedirecting()->withHeaders([
             'X-UserType' => 'USER',
             'X-SourceID' => 'WEB',

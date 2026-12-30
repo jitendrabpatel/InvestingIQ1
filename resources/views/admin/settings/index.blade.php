@@ -35,7 +35,14 @@
     @if($active === 'brokers')
         <div class="glass-card space-y-2 rounded-xl p-4 text-sm">
             <p class="font-bold">Angel One admin login and price history · {{ $angelSource }}</p>
-            <p>Auto uses ANGEL_API_KEY, ANGEL_CLIENT_ID, ANGEL_MPIN and ANGEL_TOTP_SECRET from .env together when all four are set. Otherwise it uses the custom admin fields. Publisher login stays separate.</p>
+            <p>To use credentials entered here, select <strong>Custom admin credentials below</strong> and save Broker apps. Auto prefers the complete ANGEL_* set in the live server’s .env file. The publisher key is separate.</p>
+            @if($canCheckAngel)
+                <form method="POST" action="{{ route('admin.angel.check') }}" class="flex flex-wrap items-center gap-3">
+                    @csrf
+                    <button class="rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white" data-loading-label="Checking…">Test saved Angel One settings</button>
+                    <span>Checks SBIN history without saving prices. Save changes before testing.</span>
+                </form>
+            @endif
             <a class="inline-block py-2 font-semibold text-indigo-600 underline dark:text-indigo-300" href="{{ route('admin.angel.index') }}">Manage price downloads →</a>
         </div>
     @endif
