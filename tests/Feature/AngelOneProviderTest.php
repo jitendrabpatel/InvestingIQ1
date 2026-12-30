@@ -105,7 +105,7 @@ class AngelOneProviderTest extends TestCase
 
     private function enableDirectLogin(): void
     {
-        config(['brokers.providers.angelone.direct' => [
+        config(['brokers.providers.angelone.admin_source' => 'custom', 'brokers.providers.angelone.direct' => [
             'api_key' => 'direct-key', 'client_code' => 'A1234', 'pin' => '9999', 'totp_secret' => 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         ]]);
         app(FeatureAccess::class)->save('broker_sync', true, ['pro' => true]);
@@ -171,7 +171,7 @@ class AngelOneProviderTest extends TestCase
 
     public function test_direct_login_is_unavailable_until_every_credential_is_set(): void
     {
-        config(['brokers.providers.angelone.direct' => ['api_key' => 'k', 'client_code' => 'A1', 'pin' => '', 'totp_secret' => 'GEZDGNBVGY3TQOJQ']]);
+        config(['brokers.providers.angelone.admin_source' => 'custom', 'brokers.providers.angelone.direct' => ['api_key' => 'k', 'client_code' => 'A1', 'pin' => '', 'totp_secret' => 'GEZDGNBVGY3TQOJQ']]);
         app(FeatureAccess::class)->save('broker_sync', true, ['pro' => true]);
 
         $this->assertFalse($this->provider()->supportsDirectLogin());

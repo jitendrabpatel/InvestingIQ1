@@ -1,0 +1,9 @@
+
+smartapi-python
+python-dotenv
+pyotp
+pandas
+logzero
+websocket-client
+pycryptodome
+requests

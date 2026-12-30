@@ -32,6 +32,14 @@
         <a href="{{ route('admin.payments.index') }}" class="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Razorpay ↗</a>
     </nav>
 
+    @if($active === 'brokers')
+        <div class="glass-card space-y-2 rounded-xl p-4 text-sm">
+            <p class="font-bold">Angel One admin login and price history · {{ $angelSource }}</p>
+            <p>Auto uses ANGEL_API_KEY, ANGEL_CLIENT_ID, ANGEL_MPIN and ANGEL_TOTP_SECRET from .env together when all four are set. Otherwise it uses the custom admin fields. Publisher login stays separate.</p>
+            <a class="inline-block py-2 font-semibold text-indigo-600 underline dark:text-indigo-300" href="{{ route('admin.angel.index') }}">Manage price downloads →</a>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('admin.settings.update', $active) }}" class="glass-card space-y-5 rounded-2xl p-5">
         @csrf
         @method('PUT')

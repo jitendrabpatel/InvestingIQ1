@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AdminSupportController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AngelHistoryController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\ArchiveImportController;
@@ -202,6 +203,10 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
     Route::get('/system', [AdminSystemController::class, 'index'])->name('admin.system.index');
     Route::post('/system/warm-mutual-funds', [AdminSystemController::class, 'warmMutualFunds'])->middleware('throttle:6,1')->name('admin.system.warm-mutual-funds');
+    Route::get('/imports/angel/history', [AngelHistoryController::class, 'index'])->name('admin.angel.index');
+    Route::get('/imports/angel/progress', [AngelHistoryController::class, 'progress'])->middleware('throttle:60,1,angel-progress')->name('admin.angel.progress');
+    Route::post('/imports/angel/history', [AngelHistoryController::class, 'store'])->middleware('throttle:10,1,angel-start')->name('admin.angel.start');
+    Route::post('/imports/angel/{stock}/{action}', [AngelHistoryController::class, 'control'])->whereIn('action', ['pause', 'resume', 'daily', 'manual'])->middleware('throttle:60,1,angel-control')->name('admin.angel.control');
     // Data Imports. Each group has its own throttle counter, so polling cannot use up the upload's allowance.
     Route::get('/imports', [DataImportController::class, 'index'])->name('admin.imports.index');
     Route::get('/imports/export/{dataset}', DataExportController::class)->middleware('throttle:60,1,data-export')->name('admin.imports.export');

@@ -86,7 +86,9 @@ class SystemSettings
             $state[$fieldKey] = [
                 'value' => $isSecret ? null : $this->display($current, $field),
                 'source' => $row !== null ? 'database' : (filled($current) ? 'env' : 'none'),
-                'secret_hint' => $isSecret && filled($current) ? '••••'.substr((string) $current, -4) : null,
+                'secret_hint' => $isSecret && filled($current)
+                    ? (str_starts_with($fieldKey, 'angelone_') || strlen((string) $current) <= 4 ? '••••' : '••••'.substr((string) $current, -4))
+                    : null,
                 'updated' => $row !== null ? trim(($row->updated_at?->timezone('Asia/Kolkata')->format('d M Y, h:i A') ?? '').' '.($row->editor ? 'by '.$row->editor->name : '')) : null,
             ];
         }

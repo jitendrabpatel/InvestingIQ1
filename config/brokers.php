@@ -56,6 +56,13 @@ return [
             'label' => 'Angel One (SmartAPI)',
             'class' => AngelOneProvider::class,
             'api_key' => env('ANGELONE_API_KEY'),
+            'admin_source' => env('ANGEL_ADMIN_SOURCE', 'auto'),
+            'admin_env' => [
+                'api_key' => env('ANGEL_API_KEY'),
+                'client_code' => env('ANGEL_CLIENT_ID'),
+                'pin' => env('ANGEL_MPIN'),
+                'totp_secret' => env('ANGEL_TOTP_SECRET'),
+            ],
             // Publisher Login and the API host; override if Angel One moves them.
             'login_url' => env('ANGELONE_LOGIN_URL', 'https://smartapi.angelone.in/publisher-login'),
             'api_url' => env('ANGELONE_API_URL', 'https://apiconnect.angelone.in'),

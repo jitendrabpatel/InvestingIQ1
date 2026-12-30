@@ -26,6 +26,15 @@ class StockChart
             ->get(['bar_date', 'open', 'high', 'low', 'close', 'volume'])
             ->reverse();
 
+        return $this->aggregate($sessions, $interval);
+    }
+
+    /**
+     * @param  iterable<object>  $sessions  Chronologically ordered sessions from one source only.
+     * @return list<array{time: string, end: string, open: float, high: float, low: float, close: float, volume: ?int, ema20: ?float, ema200: ?float}>
+     */
+    public function aggregate(iterable $sessions, string $interval): array
+    {
         $periods = [];
         foreach ($sessions as $session) {
             $date = $session->bar_date;

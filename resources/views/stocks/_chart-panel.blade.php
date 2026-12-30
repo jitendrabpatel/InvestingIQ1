@@ -52,7 +52,10 @@
         <p>
             <span data-coverage></span>
             @if(auth()->user()?->isAdmin())
-                <a class="underline font-semibold" href="{{ route('admin.imports.index', ['dataset' => 'ohlcv']) }}#import-panel">Import price history</a>
+                <a class="underline font-semibold" href="{{ route('admin.angel.index') }}">Angel One history</a>
+                @unless($private ?? false)
+                    · <a class="underline font-semibold" href="{{ route('admin.imports.index', ['dataset' => 'ohlcv']) }}#import-panel">Import price history</a>
+                @endunless
             @endif
         </p>
         <p>TradingView Lightweight Charts™ Copyright (с) 2025 <a href="https://www.tradingview.com/" target="_blank" rel="noopener" class="underline">TradingView, Inc.</a> · <a data-license href="https://github.com/tradingview/lightweight-charts/blob/v5.4.0/LICENSE" class="underline" target="_blank" rel="noopener">License</a></p>

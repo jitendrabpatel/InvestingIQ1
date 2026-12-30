@@ -11,6 +11,11 @@
     </div>
     </header>
 
+    <a class="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4" href="{{ route('admin.angel.index') }}">
+        <span><strong class="block">Angel One history</strong><span class="text-sm text-slate-600 dark:text-slate-300">Private stock charts, scheduled updates and calculated 52-week highs</span></span>
+        <span class="font-semibold text-indigo-600 dark:text-indigo-300">Manage downloads →</span>
+    </a>
+
     {{-- Upload --}}
     <section id="import-panel" class="glass-card space-y-4 rounded-2xl p-5" aria-labelledby="import-upload"
              data-begin-url="{{ route('admin.imports.begin') }}" data-list-url="{{ route('admin.imports.list') }}" data-csrf="{{ csrf_token() }}">

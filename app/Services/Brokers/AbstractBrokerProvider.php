@@ -49,7 +49,7 @@ abstract class AbstractBrokerProvider implements BrokerProvider
         try {
             $response = $request();
         } catch (ConnectionException) {
-            throw new BrokerException("Could not reach {$this->label()}. Please try again in a moment.");
+            throw new BrokerException("Could not reach {$this->label()}. Please try again in a moment.", 503);
         }
 
         if ($response->successful()) {
@@ -63,8 +63,8 @@ abstract class AbstractBrokerProvider implements BrokerProvider
     {
         return match (true) {
             $response->status() === 401 || $response->status() === 403 => new BrokerAuthException("{$this->label()} no longer accepts this login. Please connect again."),
-            $response->status() === 429 => new BrokerException("{$this->label()} is rate limiting requests. Please wait a minute and try again."),
-            $response->serverError() => new BrokerException("{$this->label()} is temporarily unavailable. Please try again later."),
+            $response->status() === 429 => new BrokerException("{$this->label()} is rate limiting requests. Please wait a minute and try again.", 429),
+            $response->serverError() || $response->status() === 408 => new BrokerException("{$this->label()} is temporarily unavailable. Please try again later.", $response->status()),
             default => new BrokerException("{$this->label()} rejected the request."),
         };
     }

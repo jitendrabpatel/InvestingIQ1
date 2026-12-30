@@ -33,6 +33,28 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
     /** Symbol suffixes that mark ordinary company shares (not ETFs, bonds or mutual funds). */
     private const SHARE_SERIES = ['EQ', 'BE', 'BZ', 'SM', 'ST'];
 
+    private readonly bool $usingEnvironment;
+
+    /** @param array<string, mixed> $config */
+    public function __construct(array $config)
+    {
+        $source = $config['admin_source'] ?? 'auto';
+        $credentials = $config['admin_env'] ?? [];
+        $this->usingEnvironment = $source === 'environment' || ($source === 'auto'
+            && filled($credentials['api_key'] ?? null) && filled($credentials['client_code'] ?? null)
+            && filled($credentials['pin'] ?? null) && filled($credentials['totp_secret'] ?? null));
+        if ($this->usingEnvironment) {
+            $config['direct'] = $credentials;
+        }
+
+        parent::__construct($config);
+    }
+
+    public function credentialSource(): string
+    {
+        return $this->usingEnvironment ? 'ANGEL_* from .env' : 'Custom admin settings (ANGELONE_*)';
+    }
+
     public function key(): string
     {
         return 'angelone';
@@ -54,14 +76,14 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
     public function directLogin(): BrokerSession
     {
         if (! $this->supportsDirectLogin()) {
-            throw new BrokerException('The Angel One administrator login is not set up in .env.');
+            throw new BrokerException('Configure the administrator login in Broker apps.');
         }
         $direct = (array) $this->config['direct'];
 
         try {
             $totp = Totp::now((string) $direct['totp_secret']);
         } catch (InvalidArgumentException) {
-            throw new BrokerException('The Angel One TOTP secret in .env is not valid.');
+            throw new BrokerException('The active Angel One TOTP secret is not valid.');
         }
 
         $response = $this->send(fn (): Response => $this->headers($this->http(), (string) $direct['api_key'])
@@ -75,7 +97,7 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
             $reason = (string) ($response->json('message') ?: 'login refused');
             $code = (string) $response->json('errorcode');
 
-            throw new BrokerException("Angel One refused the administrator login: {$reason}".($code !== '' ? " ({$code})" : '').'. Check ANGELONE_CLIENT_CODE, ANGELONE_PIN and ANGELONE_TOTP_SECRET in .env.');
+            throw new BrokerException("Angel One refused the administrator login: {$reason}".($code !== '' ? " ({$code})" : '').'. Check the active Angel One credentials in Broker apps.');
         }
 
         $jwt = (string) $response->json('data.jwtToken');
@@ -126,6 +148,55 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
             email: $profile->json('data.email') ?: null,
             expiresAt: $this->expiryOf($token),
         );
+    }
+
+    public function instrumentToken(string $accessToken, string $symbol, string $series): string
+    {
+        $response = $this->send(fn (): Response => $this->authorised($accessToken)
+            ->post($this->apiUrl().'/rest/secure/angelbroking/order/v1/searchScrip', [
+                'exchange' => 'NSE', 'searchscrip' => $symbol,
+            ]));
+
+        $matches = [];
+        foreach ($this->marketData($response) as $item) {
+            if (($item['exchange'] ?? '') === 'NSE' && ($item['tradingsymbol'] ?? '') === $symbol.'-'.$series
+                && ctype_digit((string) ($item['symboltoken'] ?? ''))) {
+                $matches[] = (string) $item['symboltoken'];
+            }
+        }
+        if (count($matches) !== 1) {
+            throw new BrokerException('No unique NSE match. Check the stock symbol and series.');
+        }
+
+        return $matches[0];
+    }
+
+    /** @return list<array<int, mixed>> */
+    public function dailyHistory(string $accessToken, string $instrument, string $from, string $to): array
+    {
+        $response = $this->send(fn (): Response => $this->authorised($accessToken)
+            ->post($this->apiUrl().'/rest/secure/angelbroking/historical/v1/getCandleData', [
+                'exchange' => 'NSE', 'symboltoken' => $instrument, 'interval' => 'ONE_DAY',
+                'fromdate' => $from.' 09:15', 'todate' => $to.' 15:30',
+            ]));
+
+        return $this->marketData($response);
+    }
+
+    /** @return list<array<array-key, mixed>> */
+    private function marketData(Response $response): array
+    {
+        $data = $response->json('data');
+        if ($response->json('status') !== true || ! is_array($data) || ! array_is_list($data)) {
+            if (str_contains(strtolower($response->body()), 'invalid api key')) {
+                throw new BrokerAuthException('Angel One rejected the market data key. Check the admin credential source.');
+            }
+            $this->assertOk($response);
+
+            throw new BrokerException('Angel One returned no usable market data. Check access and retry.');
+        }
+
+        return $data;
     }
 
     public function holdings(string $accessToken): array
@@ -193,7 +264,7 @@ class AngelOneProvider extends AbstractBrokerProvider implements DirectLoginProv
 
     private function headers(PendingRequest $request, string $apiKey): PendingRequest
     {
-        return $request->withHeaders([
+        return $request->withoutRedirecting()->withHeaders([
             'X-UserType' => 'USER',
             'X-SourceID' => 'WEB',
             'X-ClientLocalIP' => (string) ($this->config['client_local_ip'] ?? '127.0.0.1'),

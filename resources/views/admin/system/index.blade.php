@@ -39,7 +39,7 @@
                 @if($scheduler['cron_running'])
                     All set. The server cron runs the schedule every minute.
                 @elseif($scheduler['web_fallback'])
-                    No server cron found, so tasks run after visitors' page loads (at most once a minute, visitors do not wait). Tasks are late when nobody visits, e.g. at night. For exact timing add this cron job in your hosting panel, every minute:
+                    Angel One history waits for server cron. Other tasks run after visitors' page loads (at most once a minute, visitors do not wait). Tasks are late when nobody visits, e.g. at night. For exact timing add this cron job in your hosting panel, every minute:
                     <code class="mt-1 block break-all rounded bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-800 dark:bg-slate-800 dark:text-slate-200">cd {{ base_path() }} &amp;&amp; php artisan schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code>
                 @else
                     Nothing is running scheduled tasks. Add the cron job below in your hosting panel, or set SCHEDULER_WEB_FALLBACK=true in .env:

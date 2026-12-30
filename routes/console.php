@@ -85,6 +85,14 @@ Schedule::command('imports:tick')
     ->everyFiveMinutes()
     ->withoutOverlapping(10);
 
+// Broker history runs only under CLI cron, never in the web scheduler fallback.
+Schedule::command('angel:history')
+    ->environments('production')
+    ->everyMinute()
+    ->skip(fn (): bool => BackgroundTasks::$runningFromWeb)
+    ->withoutOverlapping(5)
+    ->runInBackground();
+
 // Funds disclose a month's portfolio by the 10th of the next; the second run picks up the late ones.
 Schedule::command('mutual-funds:sync-holdings')
     ->twiceMonthly(12, 18, '02:00')

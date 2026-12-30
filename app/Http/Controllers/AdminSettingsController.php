@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Brokers\AngelHistory;
 use App\Services\Settings\SystemSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,13 +20,14 @@ class AdminSettingsController extends Controller
 {
     public function __construct(private readonly SystemSettings $settings) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, AngelHistory $history): View
     {
         $groups = $this->settings->groups();
         $active = array_key_exists((string) $request->query('group'), $groups) ? (string) $request->query('group') : array_key_first($groups);
 
         return view('admin.settings.index', [
             'groups' => $groups,
+            'angelSource' => $active === 'brokers' ? $history->provider()->credentialSource() : null,
             'active' => $active,
             'group' => $groups[$active],
             'state' => $this->settings->formState($active),
