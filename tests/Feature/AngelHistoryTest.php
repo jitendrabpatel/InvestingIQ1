@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Daily52wHigh;
 use App\Models\Stock;
 use App\Models\User;
 use App\Services\BackgroundTasks;
 use App\Services\Brokers\AngelCandles;
 use App\Services\Brokers\AngelHistory;
+use App\Services\Imports\FiftyTwoWeekHighDataset;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -74,12 +76,16 @@ class AngelHistoryTest extends TestCase
         $this->get(route('admin.angel.index'))->assertOk()->assertSeeText('Downloads are disabled');
         $this->post(route('admin.angel.start'), ['symbols' => 'SAMPLE', 'years' => 3])->assertForbidden();
         $this->get(route('admin.angel.progress'))->assertForbidden();
+        $this->get(route('admin.angel.export-52wh'))->assertForbidden();
+        $this->post(route('admin.angel.sync-ohlcv'))->assertForbidden();
         $this->artisan('angel:history')->assertFailed();
         config(['app.env' => 'production']);
         $this->actingAs(User::factory()->subscribed('PRO')->create());
         $this->get(route('admin.angel.index'))->assertRedirect();
         $this->post(route('admin.angel.start'), ['symbols' => 'SAMPLE', 'years' => 3])->assertRedirect();
         $this->get(route('admin.angel.progress'))->assertRedirect();
+        $this->get(route('admin.angel.export-52wh'))->assertRedirect();
+        $this->post(route('admin.angel.sync-ohlcv'))->assertRedirect();
         $this->post(route('admin.angel.control', [$this->stock->id, 'resume']))->assertRedirect();
         $this->getJson(route('stocks.chart', ['stock' => 'SAMPLE', 'source' => 'angel']))->assertForbidden();
         $this->assertDatabaseEmpty(AngelHistory::TABLE);
@@ -118,9 +124,10 @@ class AngelHistoryTest extends TestCase
         $url = route('stocks.chart', ['stock' => 'SAMPLE', 'source' => 'angel']);
         $this->get($url)->assertOk()->assertSeeText('Admin only')->assertSee($url);
         $this->getJson($url)->assertOk()->assertJsonCount(2, 'candles')->assertJsonPath('candles.1.volume', 999);
-        $this->getJson(route('stocks.chart', 'SAMPLE'))->assertJsonCount(0, 'candles');
+        $this->getJson(route('stocks.chart', 'SAMPLE'))->assertOk()->assertJsonCount(2, 'candles')->assertJsonPath('candles.1.volume', 999);
         $this->assertDatabaseEmpty('daily_52w_highs');
-        $this->assertDatabaseEmpty('ohlcv_bars');
+        $this->assertDatabaseCount('ohlcv_bars', 2);
+        $this->assertDatabaseHas('ohlcv_bars', ['stock_id' => $this->stock->id, 'bar_date' => '2026-12-29', 'source' => 'ANGEL', 'close' => 105]);
         $this->travel(1)->day();
         $this->assertSame(1, $history->process());
         $this->assertDatabaseHas(AngelHistory::TABLE, ['sessions' => 3, 'last_date' => '2026-12-30']);
@@ -213,5 +220,262 @@ class AngelHistoryTest extends TestCase
         $this->assertSame('2021-01-01', $results[0]['date']);
         $this->assertSame('2020-12-31', $results[0]['previous_date']);
         $this->assertSame(110, $results[0]['previous']);
+        $this->assertSame(1, $results[0]['consecutive_days']);
+        $this->assertSame(1, $results[0]['total_appearances_30d']);
+        $this->assertTrue($results[0]['is_new']);
+    }
+
+    public function test_queueing_from_52w_high_list_allows_more_than_50_stocks_and_defaults_to_two_years(): void
+    {
+        $now = now();
+        $stocks = [];
+        for ($i = 1; $i <= 60; $i++) {
+            $stocks[] = [
+                'symbol' => sprintf('HIGH%02d', $i),
+                'company_name' => "High Co {$i}",
+                'series' => 'EQ',
+                'asset_class' => 'EQUITY',
+                'listing_date' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        $stocks[] = [
+            'symbol' => 'OLDHIGH',
+            'company_name' => 'Old High',
+            'series' => 'EQ',
+            'asset_class' => 'EQUITY',
+            'listing_date' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        $stocks[] = [
+            'symbol' => 'FUTURECO',
+            'company_name' => 'Future Co',
+            'series' => 'EQ',
+            'asset_class' => 'EQUITY',
+            'listing_date' => '2027-01-15',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        $stocks[] = [
+            'symbol' => 'ETFONE',
+            'company_name' => 'ETF One',
+            'series' => 'MF',
+            'asset_class' => 'ETF',
+            'listing_date' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        DB::table('stocks')->insert($stocks);
+
+        $idsBySymbol = Stock::query()->pluck('id', 'symbol');
+        $highRows = [];
+        for ($i = 1; $i <= 60; $i++) {
+            $highRows[] = [
+                'stock_id' => $idsBySymbol[sprintf('HIGH%02d', $i)],
+                'trade_date' => '2026-10-15',
+                'consecutive_days' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        // Duplicate appearance on another date in the same year should only queue once.
+        $highRows[] = [
+            'stock_id' => $idsBySymbol['HIGH01'],
+            'trade_date' => '2026-12-20',
+            'consecutive_days' => 2,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        $highRows[] = [
+            'stock_id' => $idsBySymbol['OLDHIGH'],
+            'trade_date' => '2025-12-01',
+            'consecutive_days' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        $highRows[] = [
+            'stock_id' => $idsBySymbol['FUTURECO'],
+            'trade_date' => '2026-12-20',
+            'consecutive_days' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        $highRows[] = [
+            'stock_id' => $idsBySymbol['ETFONE'],
+            'trade_date' => '2026-12-20',
+            'consecutive_days' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        Daily52wHigh::query()->insert($highRows);
+
+        $this->get(route('admin.angel.index'))
+            ->assertOk()
+            ->assertSeeText('61 unique stocks')
+            ->assertSee('value="2" selected', false);
+
+        $this->post(route('admin.angel.start'), [
+            'source' => '52wh',
+            'from_date' => '2025-12-29',
+            'to_date' => '2026-12-29',
+            'years' => 2,
+        ])->assertRedirect(route('admin.angel.index').'#angel-progress')
+            ->assertSessionHas('success', '60 stocks queued for the next scheduler run. 1 skipped (no completed sessions or ineligible series).');
+
+        $this->assertDatabaseCount(AngelHistory::TABLE, 60);
+        $this->assertDatabaseHas(AngelHistory::TABLE, [
+            'symbol' => 'HIGH01',
+            'from_date' => '2024-12-29',
+            'to_date' => '2026-12-29',
+        ]);
+        $this->assertDatabaseMissing(AngelHistory::TABLE, ['symbol' => 'OLDHIGH']);
+        $this->assertDatabaseMissing(AngelHistory::TABLE, ['symbol' => 'FUTURECO']);
+        $this->assertDatabaseMissing(AngelHistory::TABLE, ['symbol' => 'ETFONE']);
+
+        // Manual mode also accepts >50 symbols.
+        $manualSymbols = collect(range(1, 55))->map(fn (int $i): string => sprintf('HIGH%02d', $i))->implode(', ');
+        $this->post(route('admin.angel.start'), [
+            'source' => 'manual',
+            'symbols' => $manualSymbols,
+            'years' => 2,
+        ])->assertRedirect(route('admin.angel.index').'#angel-progress')
+            ->assertSessionHas('success', '55 stocks queued for the next scheduler run.');
+    }
+
+    public function test_sync_ohlcv_preserves_official_nse_rows_and_backfills_missing_dates(): void
+    {
+        DB::table('ohlcv_bars')->insert([
+            'stock_id' => $this->stock->id,
+            'bar_date' => '2026-12-29',
+            'open' => 990,
+            'high' => 1010,
+            'low' => 980,
+            'close' => 999,
+            'volume' => 5000,
+            'source' => 'NSE',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table(AngelHistory::TABLE)->insert([
+            'stock_id' => $this->stock->id,
+            'symbol' => 'SAMPLE',
+            'series' => 'EQ',
+            'status' => 'ready',
+            'requested_at' => now(),
+            'auto_update' => false,
+            'from_date' => '2026-12-28',
+            'to_date' => '2026-12-29',
+            'next_end' => '2026-12-29',
+            'first_date' => '2026-12-28',
+            'last_date' => '2026-12-29',
+            'sessions' => 2,
+            'bars' => json_encode([
+                '2026-12-28' => ['open' => 100, 'high' => 104, 'low' => 99, 'close' => 101, 'volume' => 1200],
+                '2026-12-29' => ['open' => 101, 'high' => 108, 'low' => 100, 'close' => 105, 'volume' => 1500],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->post(route('admin.angel.sync-ohlcv'))
+            ->assertRedirect(route('admin.angel.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('ohlcv_bars', [
+            'stock_id' => $this->stock->id,
+            'bar_date' => '2026-12-29',
+            'source' => 'NSE',
+            'close' => 999,
+        ]);
+        $this->assertDatabaseHas('ohlcv_bars', [
+            'stock_id' => $this->stock->id,
+            'bar_date' => '2026-12-28',
+            'source' => 'ANGEL',
+            'close' => 101,
+        ]);
+    }
+
+    public function test_export_52w_highs_matches_dataset_format_and_calculates_streaks(): void
+    {
+        $bars = [];
+        $start = CarbonImmutable::parse('2025-01-01');
+        // 365 days of baseline bars (high = 100, close = 95) followed by two consecutive breakouts.
+        for ($i = 0; $i <= 367; $i++) {
+            $date = $start->addDays($i)->toDateString();
+            $bars[$date] = match ($i) {
+                365 => ['open' => 100, 'high' => 110, 'low' => 99, 'close' => 105, 'volume' => 1000],
+                366 => ['open' => 105, 'high' => 120, 'low' => 104, 'close' => 115.5, 'volume' => 2000],
+                367 => ['open' => 115, 'high' => 118, 'low' => 110, 'close' => 112, 'volume' => 900],
+                default => ['open' => 95, 'high' => 100, 'low' => 90, 'close' => 95, 'volume' => 500],
+            };
+        }
+
+        DB::table(AngelHistory::TABLE)->insert([
+            'stock_id' => $this->stock->id,
+            'symbol' => 'SAMPLE',
+            'series' => 'EQ',
+            'status' => 'ready',
+            'requested_at' => now(),
+            'auto_update' => false,
+            'from_date' => '2025-01-01',
+            'to_date' => '2026-01-03',
+            'next_end' => '2026-01-03',
+            'first_date' => '2025-01-01',
+            'last_date' => '2026-01-03',
+            'sessions' => count($bars),
+            'bars' => json_encode($bars, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('admin.angel.index', ['stock' => $this->stock->id]))
+            ->assertOk()
+            ->assertSeeText('Download CSV')
+            ->assertSeeText('Streak')
+            ->assertSeeText('2026-01-02')
+            ->assertSeeText('2026-01-01');
+
+        $response = $this->get(route('admin.angel.export-52wh', [
+            'stock' => $this->stock->id,
+            'from' => '2026-01-01',
+            'to' => '2026-01-03',
+        ]))->assertOk();
+
+        $csv = $response->streamedContent();
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $csv);
+        rewind($stream);
+        $header = fgetcsv($stream, 0, ',', '"', '');
+        $rows = [];
+        while (($line = fgetcsv($stream, 0, ',', '"', '')) !== false) {
+            $rows[] = array_combine($header, $line);
+        }
+        fclose($stream);
+
+        $this->assertSame((new FiftyTwoWeekHighDataset)->columns(), $header);
+        $this->assertCount(2, $rows);
+
+        // Returned newest first: 2026-01-02 (streak 2) then 2026-01-01 (streak 1, new).
+        $this->assertSame('1', $rows[0]['recovery_format_version']);
+        $this->assertSame('SAMPLE', $rows[0]['symbol']);
+        $this->assertSame('2026-01-02', $rows[0]['trade_date']);
+        $this->assertSame('115.5', $rows[0]['ltp']);
+        $this->assertSame('120', $rows[0]['high_price']);
+        $this->assertSame('105', $rows[0]['prev_close']);
+        $this->assertSame('10.5', $rows[0]['change_val']);
+        $this->assertSame('10', $rows[0]['p_change']);
+        $this->assertSame('110', $rows[0]['prev_52w_high']);
+        $this->assertSame('2026-01-01', $rows[0]['prev_52w_date']);
+        $this->assertSame('2', $rows[0]['consecutive_days']);
+        $this->assertSame('2', $rows[0]['total_appearances_30d']);
+        $this->assertSame('0', $rows[0]['is_new']);
+
+        $this->assertSame('2026-01-01', $rows[1]['trade_date']);
+        $this->assertSame('1', $rows[1]['consecutive_days']);
+        $this->assertSame('1', $rows[1]['total_appearances_30d']);
+        $this->assertSame('1', $rows[1]['is_new']);
     }
 }

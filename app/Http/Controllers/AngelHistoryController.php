@@ -6,12 +6,15 @@ use App\Models\Stock;
 use App\Services\BackgroundTasks;
 use App\Services\Brokers\AngelCandles;
 use App\Services\Brokers\AngelHistory;
+use App\Services\Imports\DatasetRegistry;
+use App\Services\Imports\FiftyTwoWeekHighDataset;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AngelHistoryController extends Controller
 {
@@ -21,6 +24,10 @@ class AngelHistoryController extends Controller
     {
         $enabled = $this->history->enabled();
         $provider = $this->history->provider();
+        $lastCompleted = $this->history->lastCompletedDate();
+        $defaultTo = $lastCompleted->toDateString();
+        $defaultFrom = $lastCompleted->subYearNoOverflow()->toDateString();
+        $stats = $this->history->fiftyTwoWeekHighStats($defaultFrom, $defaultTo);
         $selected = null;
         $highs = [];
         if ($enabled && $request->filled('stock')) {
@@ -34,6 +41,9 @@ class AngelHistoryController extends Controller
             'source' => $provider->credentialSource(),
             'selected' => $selected,
             'highs' => $highs,
+            'defaultFrom' => $defaultFrom,
+            'defaultTo' => $defaultTo,
+            'stats' => $stats,
         ] + ($enabled ? $this->status() : []));
     }
 
@@ -43,20 +53,40 @@ class AngelHistoryController extends Controller
         if (! $this->history->provider()->supportsDirectLogin()) {
             return back()->with('error', 'Configure the Angel One administrator login first.');
         }
+
+        $source = $request->input('source', 'manual');
         $request->validate([
-            'symbols' => ['required', 'string', 'max:1600'],
-            'years' => ['required', 'integer', 'in:1,3,5,10,15,20'],
+            'source' => ['sometimes', 'in:52wh,manual'],
+            'years' => ['required', 'integer', 'in:1,2,3,5,10,15,20'],
             'daily' => ['sometimes', 'boolean'],
         ]);
-        $symbols = array_values(array_unique(preg_split('/[\s,]+/', strtoupper($request->string('symbols')->trim()), flags: PREG_SPLIT_NO_EMPTY)));
-        if (count($symbols) > 50) {
-            return back()->withInput()->withErrors(['symbols' => 'Choose up to 50 stocks per request.']);
+
+        if ($source === '52wh') {
+            $validated = $request->validate([
+                'from_date' => ['required', 'date_format:Y-m-d'],
+                'to_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+            ]);
+            $symbols = $this->history->fiftyTwoWeekHighSymbols($validated['from_date'], $validated['to_date']);
+            if ($symbols === []) {
+                return back()->withInput()->withErrors([
+                    'from_date' => 'No NSE equity stocks were found in the 52-week high list for that date range.',
+                ]);
+            }
+            $result = $this->history->request($symbols, $request->integer('years'), $request->boolean('daily'), skipUnavailable: true);
+        } else {
+            $request->validate([
+                'symbols' => ['required', 'string', 'max:50000'],
+            ]);
+            $symbols = array_values(array_unique(preg_split('/[\s,]+/', strtoupper($request->string('symbols')->trim()), flags: PREG_SPLIT_NO_EMPTY)));
+            $result = $this->history->request($symbols, $request->integer('years'), $request->boolean('daily'));
         }
 
-        $this->history->request($symbols, $request->integer('years'), $request->boolean('daily'));
+        $message = $result['queued'].' '.str('stock')->plural($result['queued']).' queued for the next scheduler run.';
+        if ($result['skipped'] > 0) {
+            $message .= ' '.$result['skipped'].' skipped (no completed sessions or ineligible series).';
+        }
 
-        return to_route('admin.angel.index')->withFragment('angel-progress')
-            ->with('success', count($symbols).' '.str('stock')->plural(count($symbols)).' queued for the next scheduler run.');
+        return to_route('admin.angel.index')->withFragment('angel-progress')->with('success', $message);
     }
 
     public function control(Stock $stock, string $action): RedirectResponse
@@ -70,6 +100,107 @@ class AngelHistoryController extends Controller
         };
 
         return back()->withFragment('angel-stock-'.$stock->id);
+    }
+
+    public function syncOhlcv(): RedirectResponse
+    {
+        abort_unless($this->history->enabled(), 403);
+        $result = $this->history->syncAllSavedOhlcv();
+
+        return to_route('admin.angel.index')->with(
+            'success',
+            'Synced '.number_format($result['bars']).' '.str('bar')->plural($result['bars'])
+            .' across '.number_format($result['stocks']).' '.str('stock')->plural($result['stocks'])
+            .' into TradingView charts (official NSE rows preserved).'
+        );
+    }
+
+    public function export52wHighs(Request $request, AngelCandles $candles): StreamedResponse
+    {
+        abort_unless($this->history->enabled(), 403);
+        $validated = $request->validate([
+            'stock' => ['nullable', 'integer', 'exists:stocks,id'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+
+        $stockId = isset($validated['stock']) ? (int) $validated['stock'] : null;
+        $from = $validated['from'] ?? null;
+        $to = $validated['to'] ?? null;
+
+        $prefix = 'angel-52w-highs';
+        if ($stockId !== null) {
+            $symbol = (string) Stock::query()->whereKey($stockId)->value('symbol');
+            $prefix .= '-'.strtolower(preg_replace('/[^A-Za-z0-9_-]+/', '-', $symbol) ?? 'stock');
+        }
+        $period = $from !== null || $to !== null ? ($from ?? 'start').'_to_'.($to ?? 'latest') : 'all';
+        $filename = "{$prefix}-{$period}.csv";
+
+        $columns = (new FiftyTwoWeekHighDataset)->columns();
+
+        return response()->streamDownload(function () use ($candles, $columns, $stockId, $from, $to): void {
+            set_time_limit(0);
+            $output = fopen('php://output', 'wb');
+            fputcsv($output, $columns, ',', '"', '', "\r\n");
+
+            $query = DB::table(AngelHistory::TABLE.' as a')
+                ->join('stocks as s', function ($join): void {
+                    $join->on('s.id', '=', 'a.stock_id')
+                        ->on('s.symbol', '=', 'a.symbol')
+                        ->on('s.series', '=', 'a.series');
+                })
+                ->where('a.sessions', '>', 0)
+                ->select(['a.stock_id', 's.symbol', 's.company_name', 's.series', 'a.bars'])
+                ->orderBy('a.stock_id');
+
+            if ($stockId !== null) {
+                $query->where('a.stock_id', $stockId);
+            }
+
+            $query->chunkById(50, function ($rows) use ($output, $candles, $columns, $from, $to): void {
+                foreach ($rows as $row) {
+                    $bars = json_decode($row->bars ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+                    if (! is_array($bars) || $bars === []) {
+                        continue;
+                    }
+                    foreach ($candles->highs($bars) as $high) {
+                        if ($from !== null && $high['date'] < $from) {
+                            continue;
+                        }
+                        if ($to !== null && $high['date'] > $to) {
+                            continue;
+                        }
+                        $values = [
+                            'recovery_format_version' => 1,
+                            'symbol' => $row->symbol,
+                            'company_name' => $row->company_name,
+                            'series' => $row->series,
+                            'trade_date' => $high['date'],
+                            'ltp' => $high['ltp'],
+                            'high_price' => $high['high_price'],
+                            'prev_close' => $high['prev_close'],
+                            'change_val' => $high['change_val'],
+                            'p_change' => $high['p_change'],
+                            'prev_52w_high' => $high['prev_52w_high'],
+                            'prev_52w_date' => $high['prev_52w_date'],
+                            'consecutive_days' => $high['consecutive_days'],
+                            'total_appearances_30d' => $high['total_appearances_30d'],
+                            'is_new' => $high['is_new'] ? 1 : 0,
+                        ];
+                        $line = array_map(
+                            static fn (string $column): mixed => DatasetRegistry::spreadsheetSafe($values[$column] ?? null),
+                            $columns
+                        );
+                        fputcsv($output, $line, ',', '"', '', "\r\n");
+                    }
+                }
+            }, 'a.stock_id', 'stock_id');
+
+            fclose($output);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function progress(): Response

@@ -45,9 +45,27 @@ class AngelCandles
     /**
      * A strict breakout above the preceding 364 calendar days of reported highs.
      * Keep the most recent previous high on ties. Reject short or sparse windows.
+     * Also computes 52-week-high list fields (change, % change, streak, 30-session
+     * appearances and is_new) matching the daily_52w_highs format.
      *
      * @param  array<string, Bar>  $bars
-     * @return list<array{date: string, high: float, close: float, previous: float, previous_date: string}>
+     * @return list<array{
+     *     date: string,
+     *     high: float|int,
+     *     close: float|int,
+     *     previous: float|int,
+     *     previous_date: string,
+     *     ltp: float,
+     *     high_price: float,
+     *     prev_close: ?float,
+     *     change_val: ?float,
+     *     p_change: ?float,
+     *     prev_52w_high: float,
+     *     prev_52w_date: string,
+     *     consecutive_days: int,
+     *     total_appearances_30d: int,
+     *     is_new: bool,
+     * }>
      */
     public function highs(array $bars): array
     {
@@ -55,6 +73,9 @@ class AngelCandles
         $dates = array_keys($bars);
         $left = 0;
         $peaks = [];
+        $recentHighIndices = [];
+        $lastHighIndex = null;
+        $consecutive = 0;
         $utc = new DateTimeZone('UTC');
         foreach ($dates as $i => $date) {
             $start = (new DateTimeImmutable($date, $utc))->modify('-52 weeks')->format('Y-m-d');
@@ -64,12 +85,37 @@ class AngelCandles
             while ($peaks && $peaks[0] < $left) {
                 array_shift($peaks);
             }
+            while ($recentHighIndices && $recentHighIndices[0] < $i - 29) {
+                array_shift($recentHighIndices);
+            }
             $bar = $bars[$date];
             if ($dates[0] <= $start && $i - $left >= 200 && $bar['high'] > $bars[$dates[$peaks[0]]]['high']) {
                 $previous = $dates[$peaks[0]];
+                $prevHigh = $bars[$previous]['high'];
+                $prevClose = $i > 0 ? (float) $bars[$dates[$i - 1]]['close'] : null;
+                $close = (float) $bar['close'];
+                $changeVal = $prevClose !== null ? round($close - $prevClose, 2) : null;
+                $pChange = ($prevClose !== null && $prevClose > 0) ? round(($close - $prevClose) / $prevClose * 100, 2) : null;
+                $consecutive = $lastHighIndex === $i - 1 ? $consecutive + 1 : 1;
+                $lastHighIndex = $i;
+                $recentHighIndices[] = $i;
+
                 $highs[] = [
-                    'date' => $date, 'high' => $bar['high'], 'close' => $bar['close'],
-                    'previous' => $bars[$previous]['high'], 'previous_date' => $previous,
+                    'date' => $date,
+                    'high' => $bar['high'],
+                    'close' => $bar['close'],
+                    'previous' => $prevHigh,
+                    'previous_date' => $previous,
+                    'ltp' => round($close, 2),
+                    'high_price' => round((float) $bar['high'], 2),
+                    'prev_close' => $prevClose !== null ? round($prevClose, 2) : null,
+                    'change_val' => $changeVal,
+                    'p_change' => $pChange,
+                    'prev_52w_high' => round((float) $prevHigh, 2),
+                    'prev_52w_date' => $previous,
+                    'consecutive_days' => $consecutive,
+                    'total_appearances_30d' => count($recentHighIndices),
+                    'is_new' => $consecutive === 1,
                 ];
             }
             while ($peaks && $bars[$dates[end($peaks)]]['high'] <= $bar['high']) {

@@ -18,6 +18,9 @@ class AngelHistory
 {
     public const TABLE = 'angel_price_histories';
 
+    /** @var list<string> */
+    public const SHARE_SERIES = ['EQ', 'BE', 'BZ', 'SM', 'ST'];
+
     public function __construct(private readonly BrokerManager $brokers, private readonly AngelCandles $candles) {}
 
     public function provider(): AngelOneProvider
@@ -37,30 +40,132 @@ class AngelHistory
         return config('app.env') === 'production' && Schema::hasTable(self::TABLE);
     }
 
-    /** @param list<string> $symbols */
-    public function request(array $symbols, int $years, bool $auto): void
+    /**
+     * Distinct NSE equity symbols recorded in daily_52w_highs within the date range.
+     *
+     * @return list<string>
+     */
+    public function fiftyTwoWeekHighSymbols(string $fromDate, string $toDate): array
     {
-        $stocks = Stock::query()->whereIn('symbol', $symbols)->whereIn('series', ['EQ', 'BE', 'BZ', 'SM', 'ST'])
-            ->get(['id', 'symbol', 'series', 'listing_date'])->keyBy('symbol');
-        $missing = array_diff($symbols, $stocks->keys()->all());
-        if ($missing || ! $symbols) {
-            throw ValidationException::withMessages(['symbols' => 'Enter valid NSE stock symbols. Unavailable symbols include '.implode(', ', $missing)]);
+        return DB::table('daily_52w_highs as h')
+            ->join('stocks as s', 's.id', '=', 'h.stock_id')
+            ->whereDate('h.trade_date', '>=', $fromDate)
+            ->whereDate('h.trade_date', '<=', $toDate)
+            ->whereIn('s.series', self::SHARE_SERIES)
+            ->distinct()
+            ->orderBy('s.symbol')
+            ->pluck('s.symbol')
+            ->map(static fn (mixed $symbol): string => strtoupper((string) $symbol))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Summary counts for the 52-week high list selector on the admin page.
+     *
+     * @return array{unique_symbols: int, earliest_date: ?string, latest_date: ?string}
+     */
+    public function fiftyTwoWeekHighStats(string $fromDate, string $toDate): array
+    {
+        if (! Schema::hasTable('daily_52w_highs')) {
+            return ['unique_symbols' => 0, 'earliest_date' => null, 'latest_date' => null];
         }
+
+        $range = DB::table('daily_52w_highs')
+            ->selectRaw('MIN(trade_date) as earliest_date, MAX(trade_date) as latest_date')
+            ->first();
+
+        $unique = DB::table('daily_52w_highs as h')
+            ->join('stocks as s', 's.id', '=', 'h.stock_id')
+            ->whereDate('h.trade_date', '>=', $fromDate)
+            ->whereDate('h.trade_date', '<=', $toDate)
+            ->whereIn('s.series', self::SHARE_SERIES)
+            ->distinct()
+            ->count('s.symbol');
+
+        return [
+            'unique_symbols' => $unique,
+            'earliest_date' => $range?->earliest_date !== null ? substr((string) $range->earliest_date, 0, 10) : null,
+            'latest_date' => $range?->latest_date !== null ? substr((string) $range->latest_date, 0, 10) : null,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $symbols
+     * @return array{queued: int, skipped: int}
+     */
+    public function request(array $symbols, int $years, bool $auto, bool $skipUnavailable = false): array
+    {
+        $symbols = array_values(array_unique(array_filter(array_map('strtoupper', $symbols))));
+        if ($symbols === []) {
+            throw ValidationException::withMessages(['symbols' => 'Enter at least one valid NSE stock symbol.']);
+        }
+
+        $stocks = collect();
+        foreach (array_chunk($symbols, 500) as $chunk) {
+            $batch = Stock::query()
+                ->whereIn('symbol', $chunk)
+                ->whereIn('series', self::SHARE_SERIES)
+                ->get(['id', 'symbol', 'series', 'listing_date']);
+            $stocks = $stocks->concat($batch);
+        }
+        $stocks = $stocks->keyBy('symbol');
+
+        $missing = array_values(array_diff($symbols, $stocks->keys()->all()));
+        if (! $skipUnavailable && $missing !== []) {
+            $sample = implode(', ', array_slice($missing, 0, 20));
+            $suffix = count($missing) > 20 ? ' and '.(count($missing) - 20).' more' : '';
+            throw ValidationException::withMessages(['symbols' => 'Enter valid NSE stock symbols. Unavailable symbols include '.$sample.$suffix]);
+        }
+
         $end = $this->lastCompletedDate();
+        $endDate = $end->toDateString();
         $start = $end->subYearsNoOverflow($years)->toDateString();
+        $now = now();
         $rows = [];
+        $skipped = count($missing);
+
         foreach ($stocks as $stock) {
             $from = max($start, (string) $stock->getRawOriginal('listing_date'));
-            if ($from > $end->toDateString()) {
-                throw ValidationException::withMessages(['symbols' => $stock->symbol.' has no completed sessions yet.']);
+            if ($from > $endDate) {
+                if (! $skipUnavailable) {
+                    throw ValidationException::withMessages(['symbols' => $stock->symbol.' has no completed sessions yet.']);
+                }
+                $skipped++;
+
+                continue;
             }
             $rows[] = [
-                'stock_id' => $stock->id, 'symbol' => $stock->symbol, 'series' => $stock->series,
-                'from_date' => $from, 'to_date' => $end->toDateString(), 'next_end' => $end->toDateString(), 'status' => 'pending',
-                'auto_update' => $auto, 'error' => null, 'retries' => 0, 'retry_at' => null, 'requested_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+                'stock_id' => $stock->id,
+                'symbol' => $stock->symbol,
+                'series' => $stock->series,
+                'from_date' => $from,
+                'to_date' => $endDate,
+                'next_end' => $endDate,
+                'status' => 'pending',
+                'auto_update' => $auto,
+                'error' => null,
+                'retries' => 0,
+                'retry_at' => null,
+                'requested_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
         }
-        DB::table(self::TABLE)->upsert($rows, ['stock_id'], ['from_date', 'to_date', 'next_end', 'status', 'auto_update', 'error', 'retries', 'retry_at', 'requested_at', 'updated_at']);
+
+        if ($rows === []) {
+            throw ValidationException::withMessages(['symbols' => 'No eligible NSE equity stocks with completed sessions were found to queue.']);
+        }
+
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table(self::TABLE)->upsert(
+                $chunk,
+                ['stock_id'],
+                ['from_date', 'to_date', 'next_end', 'status', 'auto_update', 'error', 'retries', 'retry_at', 'requested_at', 'updated_at']
+            );
+        }
+
+        return ['queued' => count($rows), 'skipped' => $skipped];
     }
 
     private function queueUpdates(): void
@@ -115,8 +220,11 @@ class AngelHistory
                 }
                 $current = (clone $pending)->where('stock_id', $row->stock_id)->where('next_end', $row->next_end)
                     ->where('from_date', $row->from_date)->where('to_date', $row->to_date);
+                $incoming = [];
                 try {
-                    $values = $this->download($provider, $session->accessToken, $row);
+                    $downloaded = $this->download($provider, $session->accessToken, $row);
+                    $values = $downloaded['values'];
+                    $incoming = $downloaded['incoming'];
                 } catch (BrokerAuthException) {
                     $pending->update(['status' => 'failed', 'error' => 'Market data access refused. Check the key and session in Broker apps.', 'updated_at' => now()]);
                     break;
@@ -133,7 +241,10 @@ class AngelHistory
                     }
                     $values = ['status' => 'failed', 'error' => $e->getMessage()];
                 }
-                $current->update($values + ['updated_at' => now()]);
+                $updated = $current->update($values + ['updated_at' => now()]);
+                if ($updated > 0 && $incoming !== []) {
+                    $this->syncOhlcvBars((int) $row->stock_id, $incoming);
+                }
                 $processed++;
             }
 
@@ -145,7 +256,7 @@ class AngelHistory
      * Work backwards so recent candles are immediately useful. Each step commits its
      * candles and cursor in the same update. A retry resumes at the failed window.
      *
-     * @return array<string, mixed>
+     * @return array{values: array<string, mixed>, incoming: array<string, array{open: float, high: float, low: float, close: float, volume: int}>}
      */
     private function download(AngelOneProvider $provider, string $token, stdClass $row): array
     {
@@ -173,11 +284,110 @@ class AngelHistory
         $complete = $from === $row->from_date;
 
         return [
-            'instrument' => $instrument, 'bars' => json_encode($bars, JSON_THROW_ON_ERROR),
-            'sessions' => count($bars), 'first_date' => array_key_first($bars), 'last_date' => array_key_last($bars),
-            'next_end' => $complete ? $row->next_end : CarbonImmutable::parse($from)->subDay()->toDateString(),
-            'status' => $complete ? 'ready' : 'pending', 'error' => null, 'retries' => 0, 'retry_at' => null,
+            'values' => [
+                'instrument' => $instrument,
+                'bars' => json_encode($bars, JSON_THROW_ON_ERROR),
+                'sessions' => count($bars),
+                'first_date' => array_key_first($bars),
+                'last_date' => array_key_last($bars),
+                'next_end' => $complete ? $row->next_end : CarbonImmutable::parse($from)->subDay()->toDateString(),
+                'status' => $complete ? 'ready' : 'pending',
+                'error' => null,
+                'retries' => 0,
+                'retry_at' => null,
+            ],
+            'incoming' => $incoming,
         ];
+    }
+
+    /**
+     * Write Angel One daily bars into ohlcv_bars so subscriber TradingView charts
+     * can display them, without overwriting existing official NSE rows.
+     *
+     * @param  array<string, array{open: float, high: float, low: float, close: float, volume: int}>  $bars
+     */
+    public function syncOhlcvBars(int $stockId, array $bars): int
+    {
+        if ($bars === []) {
+            return 0;
+        }
+
+        $written = 0;
+        $now = now();
+        foreach (array_chunk($bars, 500, true) as $chunk) {
+            $dates = array_keys($chunk);
+            $nseDates = DB::table('ohlcv_bars')
+                ->where('stock_id', $stockId)
+                ->whereIn('bar_date', $dates)
+                ->where('source', 'NSE')
+                ->pluck('bar_date')
+                ->map(static fn (mixed $date): string => substr((string) $date, 0, 10))
+                ->flip()
+                ->all();
+
+            $rows = [];
+            foreach ($chunk as $date => $bar) {
+                if (isset($nseDates[$date])) {
+                    continue;
+                }
+                $rows[] = [
+                    'stock_id' => $stockId,
+                    'bar_date' => $date,
+                    'open' => $bar['open'],
+                    'high' => $bar['high'],
+                    'low' => $bar['low'],
+                    'close' => $bar['close'],
+                    'volume' => $bar['volume'],
+                    'source' => 'ANGEL',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            if ($rows !== []) {
+                DB::table('ohlcv_bars')->upsert(
+                    $rows,
+                    ['stock_id', 'bar_date'],
+                    ['open', 'high', 'low', 'close', 'volume', 'source', 'updated_at']
+                );
+                $written += count($rows);
+            }
+        }
+
+        return $written;
+    }
+
+    /**
+     * Backfill all saved Angel One candles into ohlcv_bars (preserving official NSE rows).
+     *
+     * @return array{stocks: int, bars: int}
+     */
+    public function syncAllSavedOhlcv(): array
+    {
+        $stocks = 0;
+        $barsWritten = 0;
+
+        DB::table(self::TABLE.' as a')
+            ->join('stocks as s', function ($join): void {
+                $join->on('s.id', '=', 'a.stock_id')
+                    ->on('s.symbol', '=', 'a.symbol')
+                    ->on('s.series', '=', 'a.series');
+            })
+            ->where('a.sessions', '>', 0)
+            ->orderBy('a.stock_id')
+            ->select(['a.stock_id', 'a.bars'])
+            ->chunkById(50, function ($rows) use (&$stocks, &$barsWritten): void {
+                foreach ($rows as $row) {
+                    $bars = json_decode($row->bars ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+                    if (! is_array($bars) || $bars === []) {
+                        continue;
+                    }
+                    $barsWritten += $this->syncOhlcvBars((int) $row->stock_id, $bars);
+                    $stocks++;
+                }
+            }, 'a.stock_id', 'stock_id');
+
+        return ['stocks' => $stocks, 'bars' => $barsWritten];
     }
 
     /** @return array<string, array{open: float, high: float, low: float, close: float, volume: int}> */
