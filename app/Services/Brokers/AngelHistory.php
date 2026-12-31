@@ -27,7 +27,11 @@ class AngelHistory
     /** @var list<string> */
     public const SHARE_SERIES = ['EQ', 'BE', 'BZ', 'SM', 'ST'];
 
-    public function __construct(private readonly BrokerManager $brokers, private readonly AngelCandles $candles) {}
+    public function __construct(
+        private readonly BrokerManager $brokers,
+        private readonly AngelCandles $candles,
+        private readonly AngelDownloadManager $manager,
+    ) {}
 
     public function provider(): AngelOneProvider
     {
@@ -37,7 +41,7 @@ class AngelHistory
     /** @return array{ok: bool, message: string} */
     public function checkConnection(): array
     {
-        $provider = $this->provider()->forConnectionCheck();
+        $provider = $this->provider()->forShortRequests();
         if (! $this->enabled() || ! $provider->supportsDirectLogin()) {
             return ['ok' => false, 'message' => 'Complete the active admin credentials on the live server first.'];
         }
@@ -245,14 +249,20 @@ class AngelHistory
     /**
      * One login per batch. A failed login stops the batch until an administrator retries.
      */
-    public function process(int $limit = 10): int
+    public function process(int $limit = 10, string $source = 'cli'): int
     {
-        if (! app()->runningInConsole() || BackgroundTasks::$runningFromWeb || ! $this->enabled()) {
+        $web = in_array($source, ['browser', 'external'], true);
+        if ((! $web && ! app()->runningInConsole()) || BackgroundTasks::$runningFromWeb || ! $this->enabled()) {
             return 0;
         }
 
         $this->outcome = '';
-        $result = Cache::lock(self::LOCK, 240)->get(function () use ($limit): int {
+        $result = Cache::lock(self::LOCK, 240)->get(function () use ($limit, $web, $source): ?int {
+            if (! $this->manager->allows($source)) {
+                $this->outcome = 'Use Start in the download manager to resume.';
+
+                return null;
+            }
             $this->queueUpdates();
             $pending = DB::table(self::TABLE)->where('status', 'pending')
                 ->where(function (Builder $query): void {
@@ -263,27 +273,42 @@ class AngelHistory
                     ? 'Pending stocks are waiting for their retry time.'
                     : 'No stocks are pending. Check failed or paused stocks.';
 
-                return 0;
+                return null;
+            }
+            // One shared login cadence even with several tabs and an external scheduler.
+            if ($this->manager->mode() === 'running' && ! Cache::add('angel-history:batch', true, 50)) {
+                $this->outcome = 'Waiting for the next batch.';
+
+                return null;
             }
             $started = microtime(true);
-            $provider = $this->provider();
+            $provider = $web ? $this->provider()->forShortRequests() : $this->provider();
             try {
                 $session = $provider->directLogin();
-            } catch (BrokerException) {
+            } catch (BrokerException $exception) {
+                if ($exception->getCode() >= 500 || in_array($exception->getCode(), [408, 429], true)) {
+                    $this->outcome = 'Angel One is temporarily unavailable. Retrying on the next run.';
+
+                    return 0;
+                }
+                $this->manager->stop(blocked: true);
                 $this->outcome = 'Angel One login failed. Test saved credentials in Broker apps before retrying.';
-                $pending->update(['status' => 'failed', 'error' => 'Angel One login failed. Check admin credentials and connectivity before retrying.', 'updated_at' => now()]);
 
                 return 0;
             }
 
             $processed = 0;
-            while ($processed < $limit && ($processed === 0 || microtime(true) - $started < 30)) {
+            $saved = 0;
+            while ($processed < $limit && ($processed === 0 || microtime(true) - $started < ($web ? 8 : 30))) {
                 $row = (clone $pending)->orderBy('updated_at')->orderBy('stock_id')->first();
                 if (! $row) {
                     break;
                 }
                 if ($processed > 0 && ! app()->runningUnitTests()) {
                     usleep(1100000);
+                }
+                if (! $this->manager->allows($source)) {
+                    break;
                 }
                 $current = (clone $pending)->where('stock_id', $row->stock_id)->where('next_end', $row->next_end)
                     ->where('from_date', $row->from_date)->where('to_date', $row->to_date);
@@ -293,30 +318,43 @@ class AngelHistory
                     $values = $downloaded['values'];
                     $incoming = $downloaded['incoming'];
                 } catch (BrokerAuthException) {
+                    $this->manager->stop(blocked: true);
                     $this->outcome = 'Market data access refused. Test the selected API key in Broker apps.';
-                    $pending->update(['status' => 'failed', 'error' => 'Market data access refused. Check the key and session in Broker apps.', 'updated_at' => now()]);
                     break;
                 } catch (BrokerException $e) {
                     $transient = in_array($e->getCode(), [408, 429], true) || $e->getCode() >= 500;
-                    if ($transient && $row->retries < 3) {
+                    if (($transient || $this->manager->mode() === 'running') && $row->retries < 3) {
                         $delay = [1, 3, 10][$row->retries];
-                        $this->outcome = $row->symbol.' encountered a temporary connection or rate limit issue. Automatic retry scheduled.';
+                        $this->outcome = $row->symbol.' could not be downloaded. Automatic retry scheduled.';
                         $current->update([
                             'retries' => $row->retries + 1, 'retry_at' => now()->addMinutes($delay),
-                            'error' => 'Temporary connection or rate limit issue. Automatic retry '.($row->retries + 1).' of 3 scheduled.',
+                            'error' => mb_substr($e->getMessage(), 0, 170).' Automatic retry '.($row->retries + 1).' of 3 scheduled.',
                             'updated_at' => now(),
                         ]);
-                        break;
+                        if ($transient) {
+                            break;
+                        }
+                        $processed++;
+
+                        continue;
                     }
-                    $this->outcome = $row->symbol.' failed. See Download progress for the reason.';
+                    $this->outcome = $row->symbol.' failed. Check the Failed filter in the download manager.';
                     $values = ['status' => 'failed', 'error' => $e->getMessage()];
                 }
-                $updated = $current->update($values + ['updated_at' => now()]);
-                if ($updated > 0 && $incoming !== []) {
-                    $this->syncOhlcvBars((int) $row->stock_id, $incoming);
-                }
+                $saved += DB::transaction(function () use ($current, $values, $row, $incoming): int {
+                    $updated = $current->update($values + ['updated_at' => now()]);
+                    if ($updated > 0 && $incoming !== []) {
+                        $this->syncOhlcvBars((int) $row->stock_id, $incoming);
+
+                        return 1;
+                    }
+
+                    return 0;
+                });
                 $processed++;
             }
+
+            $this->manager->record($saved);
 
             return $processed;
         });
@@ -327,8 +365,11 @@ class AngelHistory
             return 0;
         }
 
+        if ($result === null) {
+            return 0;
+        }
         $this->outcome = trim('Processed '.$result.' price history windows. '.$this->outcome);
-        Cache::put(self::LAST_RUN, now('Asia/Kolkata')->format('d M H:i:s').' IST · '.$this->outcome, now()->addDay());
+        Cache::put(self::LAST_RUN, now('Asia/Kolkata')->format('d M H:i:s').' IST · '.ucfirst($source).' · '.$this->outcome, now()->addDay());
 
         return $result;
     }

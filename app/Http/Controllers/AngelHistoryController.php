@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Stock;
 use App\Services\BackgroundTasks;
 use App\Services\Brokers\AngelCandles;
+use App\Services\Brokers\AngelDownloadManager;
 use App\Services\Brokers\AngelHistory;
 use App\Services\Imports\DatasetRegistry;
 use App\Services\Imports\FiftyTwoWeekHighDataset;
@@ -18,7 +19,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AngelHistoryController extends Controller
 {
-    public function __construct(private readonly AngelHistory $history, private readonly BackgroundTasks $tasks) {}
+    public function __construct(
+        private readonly AngelHistory $history,
+        private readonly BackgroundTasks $tasks,
+        private readonly AngelDownloadManager $manager,
+    ) {}
 
     public function index(Request $request, AngelCandles $candles): View
     {
@@ -38,6 +43,7 @@ class AngelHistoryController extends Controller
         return view('admin.imports.angel-history', [
             'enabled' => $enabled,
             'configured' => $provider->supportsDirectLogin(),
+            'hasToken' => $enabled && $this->manager->hasToken(),
             'source' => $provider->credentialSource(),
             'selected' => $selected,
             'highs' => $highs,
@@ -90,7 +96,11 @@ class AngelHistoryController extends Controller
             $result = $this->history->request($symbols, $request->integer('years'), $request->boolean('daily'));
         }
 
-        $message = $result['queued'].' '.str('stock')->plural($result['queued']).' queued for the next scheduler run.';
+        $message = $result['queued'].' '.str('stock')->plural($result['queued']).match ($this->manager->mode()) {
+            'scheduled' => ' queued for the next scheduler run.',
+            'running' => ' queued for the next batch.',
+            default => ' queued. Press Start downloads to resume.',
+        };
         if ($result['skipped'] > 0) {
             $message .= ' '.$result['skipped'].' skipped (no completed sessions or ineligible series).';
         }
@@ -223,9 +233,13 @@ class AngelHistoryController extends Controller
     private function status(): array
     {
         $counts = DB::table(AngelHistory::TABLE)->groupBy('status')->selectRaw('status, count(*) as total')->pluck('total', 'status');
-        $items = DB::table(AngelHistory::TABLE)->orderByDesc('requested_at')->orderBy('symbol')
-            ->paginate(50, ['stock_id', 'symbol', 'status', 'from_date', 'to_date', 'next_end', 'first_date', 'last_date', 'sessions', 'auto_update', 'error'])
-            ->withPath(route('admin.angel.index'));
+        $filter = request()->query('filter');
+        $filter = in_array($filter, ['ready', 'pending', 'paused', 'failed'], true) ? $filter : 'all';
+        $items = DB::table(AngelHistory::TABLE)
+            ->when($filter !== 'all', fn ($query) => $query->where('status', $filter))
+            ->orderByDesc('requested_at')->orderBy('symbol')
+            ->paginate(50, ['stock_id', 'symbol', 'status', 'from_date', 'to_date', 'next_end', 'first_date', 'last_date', 'sessions', 'auto_update', 'error', 'retry_at'])
+            ->withPath(route('admin.angel.index'))->appends(['filter' => $filter])->fragment('angel-progress');
         foreach ($items as $row) {
             $end = CarbonImmutable::parse($row->to_date);
             $total = $end->diffInDays($row->from_date, true) + 1;
@@ -235,6 +249,8 @@ class AngelHistoryController extends Controller
 
         return [
             'items' => $items,
+            'manager' => $this->manager->stats(),
+            'filter' => $filter,
             'counts' => $counts,
             'cron' => $this->tasks->cronIsRunning(),
             'heartbeat' => $this->tasks->lastCronHeartbeat()?->timezone('Asia/Kolkata')->format('d M H:i:s'),

@@ -7,6 +7,7 @@ use App\Models\Stock;
 use App\Models\User;
 use App\Services\BackgroundTasks;
 use App\Services\Brokers\AngelCandles;
+use App\Services\Brokers\AngelDownloadManager;
 use App\Services\Brokers\AngelHistory;
 use App\Services\Imports\FiftyTwoWeekHighDataset;
 use Carbon\CarbonImmutable;
@@ -28,6 +29,8 @@ class AngelHistoryTest extends TestCase
     private bool $unavailable = false;
 
     private bool $denied = false;
+
+    private bool $stopWhileDownloading = false;
 
     protected function setUp(): void
     {
@@ -61,6 +64,9 @@ class AngelHistoryTest extends TestCase
             ]]),
             'broker.test/*getCandleData' => function (Request $request) {
                 $date = substr($request['todate'], 0, 10);
+                if ($this->stopWhileDownloading) {
+                    app(AngelDownloadManager::class)->stop();
+                }
                 if ($this->denied) {
                     return Http::response(['status' => false, 'message' => 'Invalid API key: private failure detail']);
                 }
@@ -271,8 +277,135 @@ class AngelHistoryTest extends TestCase
         $this->travel(1)->day();
         $history->process();
         Http::assertSentCount(1);
+        $this->assertSame('blocked', app(AngelDownloadManager::class)->mode());
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'pending', 'sessions' => 0]);
         $this->get(route('admin.angel.progress'))->assertSeeText('Angel One login failed')
-            ->assertSeeText('Retry')->assertDontSee('private failure detail');
+            ->assertSeeText('Start downloads')->assertDontSee('private failure detail');
+    }
+
+    public function test_manager_shares_one_batch_across_tabs_and_resumes_saved_windows_after_stop(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 20, false);
+        $tick = route('admin.angel.tick');
+        $this->postJson($tick)->assertOk()->assertJsonPath('processed', 0);
+        $this->post(route('admin.angel.manager', 'start'))->assertRedirect();
+        Http::assertNothingSent();
+        $this->get(route('admin.angel.index'))->assertOk()->assertSeeText('Download manager')->assertSeeText('Generate token');
+        $this->assertSame(1, $history->process(1, 'browser'));
+        $this->postJson($tick)->assertOk()->assertJsonPath('processed', 0);
+        $this->assertSame(0, $history->process());
+        $this->travel(1)->minute();
+        $this->postJson($tick)->assertOk()->assertJsonPath('processed', 5);
+        $stats = app(AngelDownloadManager::class)->stats();
+        $this->assertEquals(5, $stats['speed']);
+        $this->assertSame(4, $stats['remaining']);
+        $this->assertSame(1, $stats['minutes']);
+        $this->post(route('admin.angel.manager', 'stop'))->assertRedirect();
+        $this->travel(2)->minutes();
+        $this->assertSame(0, $history->process());
+        $this->postJson($tick)->assertOk()->assertJson(['processed' => 0, 'mode' => 'stopped']);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'pending', 'sessions' => 6]);
+        $this->post(route('admin.angel.manager', 'start'))->assertRedirect();
+        $this->postJson($tick)->assertOk()->assertJsonPath('processed', 4);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'ready', 'sessions' => 10]);
+        $this->assertDatabaseCount('ohlcv_bars', 10);
+        $this->get(route('admin.angel.progress', ['filter' => 'ready']))->assertSeeText('SAMPLE');
+        $this->get(route('admin.angel.progress', ['filter' => 'failed']))->assertDontSee('id="angel-stock-'.$this->stock->id.'"', false);
+    }
+
+    public function test_stopping_in_flight_saves_the_current_window_and_skips_the_rest_of_the_batch(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 5, false);
+        $this->post(route('admin.angel.manager', 'start'))->assertRedirect();
+        $this->stopWhileDownloading = true;
+        $this->postJson(route('admin.angel.tick'))->assertExactJson(['mode' => 'stopped', 'processed' => 1]);
+        $this->assertDatabaseCount('ohlcv_bars', 1);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['sessions' => 1, 'status' => 'pending']);
+        $this->travel(1)->minute();
+        $this->assertSame(0, $history->process());
+        $this->stopWhileDownloading = false;
+        $this->post(route('admin.angel.manager', 'start'))->assertRedirect();
+        $this->assertSame(2, $history->process());
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['sessions' => 3, 'status' => 'ready']);
+        $this->assertDatabaseCount('ohlcv_bars', 3);
+    }
+
+    public function test_manager_retries_failures_with_backoff_and_allows_manual_retry_after_exhaustion(): void
+    {
+        $this->fakeBroker();
+        $this->invalidBar = true;
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 1, false);
+        $history->process();
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'failed']);
+        $this->post(route('admin.angel.manager', 'start'))->assertRedirect();
+        foreach ([1, 3, 10] as $index => $minutes) {
+            $history->process();
+            $this->assertDatabaseHas(AngelHistory::TABLE, [
+                'status' => 'pending', 'retries' => $index + 1, 'retry_at' => now()->addMinutes($minutes),
+            ]);
+            $this->travel($minutes * 60 - 1)->seconds();
+            $this->assertSame(0, $history->process());
+            $this->travel(1)->second();
+        }
+        $history->process();
+        $this->get(route('admin.angel.progress', ['filter' => 'failed']))->assertSeeText('SAMPLE');
+        $this->get(route('admin.angel.progress', ['filter' => 'ready']))->assertDontSee('id="angel-stock-'.$this->stock->id.'"', false);
+        $this->travel(20)->minutes();
+        $this->assertSame(0, $history->process());
+        $this->invalidBar = false;
+        $this->post(route('admin.angel.manager', 'retry'))->assertRedirect();
+        $history->process();
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'ready', 'sessions' => 1, 'retries' => 0]);
+    }
+
+    public function test_external_scheduler_uses_a_revocable_token_without_an_admin_session_and_respects_stop(): void
+    {
+        $this->fakeBroker();
+        app(AngelHistory::class)->request(['SAMPLE'], 1, false);
+        $url = route('angel.external');
+        $issue = route('admin.angel.token', 'issue');
+        $old = $this->postJson($issue)->assertOk()->json('token');
+        $token = $this->postJson($issue)->assertOk()->json('token');
+        $this->assertSame(64, strlen($token));
+        $this->assertDatabaseMissing('app_settings', ['value' => $token]);
+        $this->get(route('admin.angel.index'))->assertDontSee($token);
+        $this->postJson($url)->assertForbidden();
+        $this->postJson($url.'?token='.$token)->assertForbidden();
+        $this->postJson($url, [], ['Authorization' => 'Bearer '.$old])->assertForbidden();
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $this->post(route('admin.angel.manager', 'stop'))->assertRedirect();
+        $this->postJson($url, [], $headers)->assertOk()->assertJsonPath('processed', 0);
+        Http::assertNothingSent();
+        $this->post(route('admin.angel.manager', 'start'))->assertRedirect();
+        $this->app['auth']->forgetGuards();
+        $this->postJson($url, [], $headers)->assertOk()->assertExactJson(['processed' => 1, 'mode' => 'running']);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'ready']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->get(route('admin.angel.progress'))->assertSeeText('Last external scheduler call');
+        $this->postJson(route('admin.angel.token', 'revoke'))->assertOk()->assertJsonPath('token', null);
+        $this->postJson($url, [], $headers)->assertForbidden();
+    }
+
+    public function test_manager_controls_are_production_admin_only(): void
+    {
+        $this->fakeBroker();
+        $actions = [route('admin.angel.manager', 'start'), route('admin.angel.tick'), route('admin.angel.token', 'issue')];
+        config(['app.env' => 'local']);
+        foreach ($actions as $url) {
+            $this->post($url)->assertForbidden();
+        }
+        config(['app.env' => 'production']);
+        $this->actingAs(User::factory()->subscribed('PRO')->create());
+        foreach ($actions as $url) {
+            $this->post($url)->assertRedirect();
+        }
+        $this->assertFalse(app(AngelDownloadManager::class)->hasToken());
+        Http::assertNothingSent();
     }
 
     public function test_highs_require_a_full_lookback_ignore_ties_and_drop_old_peaks(): void

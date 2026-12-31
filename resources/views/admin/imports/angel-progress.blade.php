@@ -1,13 +1,6 @@
-<section data-angel-status data-pending="{{ $counts->get('pending') ? 'yes' : 'no' }}" class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-bold">Download progress</h2>
-        <p class="text-sm" role="status">{{ $counts->get('ready', 0) }} ready · {{ $counts->get('pending', 0) }} queued or running · {{ $counts->get('paused', 0) }} paused · {{ $counts->get('failed', 0) }} failed</p>
-    </div>
-    <div class="space-y-1 text-sm text-slate-600 dark:text-slate-300">
-        <p>Scheduler heartbeat · {{ $heartbeat ? $heartbeat.' IST' : 'None recorded' }}</p>
-        <p>Last Angel One run · {{ $lastRun ?? 'No recent run recorded' }}</p>
-    </div>
-    @if($issues->isNotEmpty())
+<section data-angel-status data-running="{{ $manager['mode'] === 'running' ? 'yes' : 'no' }}" data-pending="{{ $counts->get('pending') ? 'yes' : 'no' }}" class="space-y-3">
+    @include('admin.imports.angel-manager')
+    @if($filter === 'all' && $issues->isNotEmpty())
         <div class="space-y-1 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-800 dark:text-rose-200">
             <strong>Recent download issues</strong>
             @foreach($issues as $issue)
@@ -15,15 +8,6 @@
             @endforeach
         </div>
     @endif
-    @unless($cron)
-        <div class="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
-            No recent scheduler heartbeat. Check the existing cron job or set up this command every minute on the live server.
-            <code class="mt-2 block break-all">cd {{ base_path() }} &amp;&amp; php artisan schedule:run</code>
-            <p class="mt-2">A successful connection test does not start the scheduler.</p>
-        </div>
-    @else
-        <p class="text-sm text-slate-600 dark:text-slate-300">You can close this page. The server saves each batch. Percentages show the date range processed, including non-trading days.</p>
-    @endunless
     @forelse($items as $item)
         <article id="angel-stock-{{ $item->stock_id }}" class="glass-card scroll-mt-24 space-y-3 rounded-2xl p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -35,6 +19,9 @@
                 <span>Requested {{ $item->from_date }} – {{ $item->to_date }}</span>
                 @if($item->sessions)<span>Saved {{ $item->first_date }} – {{ $item->last_date }}</span>@endif
             </div>
+            @if($item->status === 'pending' && $item->retry_at)
+                <p class="text-sm font-semibold">Next retry from {{ \Carbon\CarbonImmutable::parse($item->retry_at)->timezone('Asia/Kolkata')->format('d M H:i:s') }} IST</p>
+            @endif
             @if($item->error)<p class="text-sm text-rose-700 dark:text-rose-300">{{ $item->error }}</p>@endif
             <div class="flex flex-wrap items-center gap-3 text-sm font-semibold">
                 @if($item->sessions)
@@ -55,7 +42,7 @@
             </div>
         </article>
     @empty
-        <div class="rounded-xl border border-dashed border-slate-300 p-5 text-sm">No downloads yet. Queue a stock above to start.</div>
+        <div class="rounded-xl border border-dashed border-slate-300 p-5 text-sm">{{ $counts->sum() ? 'No stocks on this page. Choose another filter or go to the first page.' : 'No downloads yet. Queue a stock above to start.' }}</div>
     @endforelse
     {{ $items->links() }}
 </section>

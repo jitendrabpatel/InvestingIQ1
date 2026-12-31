@@ -9,7 +9,10 @@
 <div class="mx-auto max-w-5xl space-y-5">
     <header class="space-y-2">
         <a href="{{ route('admin.imports.index') }}" class="text-sm font-bold text-indigo-600 dark:text-indigo-300">← Data imports</a>
-        <h1 class="text-2xl font-black">Angel One history</h1>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-2xl font-black">Angel One history</h1>
+            @if($enabled)<a class="py-2 font-bold text-indigo-600 underline dark:text-indigo-300" href="#angel-progress">Download manager ↓</a>@endif
+        </div>
         <p class="text-sm text-slate-600 dark:text-slate-300">Download daily NSE candles from Angel One for TradingView charts (<code>ohlcv_bars</code>, keeping official NSE rows intact) and export calculated 52-week highs in the exact Data Imports CSV format.</p>
     </header>
     <section class="glass-card space-y-4 rounded-2xl p-4 sm:p-6">
@@ -115,10 +118,11 @@
             </div>
         </section>
 
-        <div id="angel-progress" class="scroll-mt-24" data-url="{{ route('admin.angel.progress', ['page' => $items->currentPage()]) }}">
+        @include('admin.imports.angel-scheduler')
+        <p id="angel-poll-error" class="text-sm text-amber-700 dark:text-amber-300" role="status"></p>
+        <div id="angel-progress" class="scroll-mt-24" data-tick="{{ route('admin.angel.tick') }}" data-url="{{ route('admin.angel.progress', ['page' => $items->currentPage(), 'filter' => $filter]) }}">
             @include('admin.imports.angel-progress')
         </div>
-        <p id="angel-poll-error" class="text-sm text-amber-700 dark:text-amber-300" role="status"></p>
     @endif
 
     @if($selected)
@@ -202,7 +206,73 @@
 
     const panel = document.getElementById('angel-progress');
     if (!panel) return;
+    const csrf = document.querySelector('meta[name="csrf-token"]').content;
+    async function post(url) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
+        try {
+            const response = await fetch(url, {
+                method: 'POST', headers: {'Accept': 'application/json', 'X-CSRF-TOKEN': csrf},
+                signal: controller.signal, redirect: 'error', cache: 'no-store',
+            });
+            if (!response.ok) throw new Error();
+            return await response.json();
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    const scheduler = document.getElementById('angel-scheduler');
+    const [issue, revoke] = scheduler.querySelectorAll('[data-token-action]');
+    const result = scheduler.querySelector('[data-token-result]');
+    const feedback = scheduler.querySelector('[data-token-message]');
+    let hasToken = !revoke.disabled;
+    for (const button of [issue, revoke]) {
+        button.addEventListener('click', async () => {
+            if (hasToken && !confirm('Invalidate the current scheduler token?')) return;
+            issue.disabled = revoke.disabled = true;
+            result.hidden = true;
+            result.querySelector('input').value = '';
+            feedback.textContent = '';
+            try {
+                const {token} = await post(button.dataset.tokenAction);
+                hasToken = Boolean(token);
+                scheduler.querySelector('[data-token-state]').textContent = hasToken ? 'Token active' : 'Set up';
+                issue.textContent = hasToken ? 'Replace token' : 'Generate token';
+                if (hasToken) {
+                    result.hidden = false;
+                    result.querySelector('input').value = 'Bearer ' + token;
+                    result.querySelector('input').select();
+                } else {
+                    feedback.textContent = 'Token revoked.';
+                }
+            } catch {
+                feedback.textContent = 'Could not confirm the change. Reload before trying again.';
+            } finally {
+                issue.disabled = false;
+                revoke.disabled = !hasToken;
+            }
+        });
+    }
+
     const message = document.getElementById('angel-poll-error');
+    let nextBatch = 0;
+    let processing = false;
+    async function runBatch() {
+        if (document.hidden || processing || Date.now() < nextBatch || !panel.querySelector('[data-running="yes"]')) return;
+        processing = true;
+        nextBatch = Date.now() + (panel.querySelector('[data-pending="yes"]') ? 15000 : 60000);
+        try {
+            const data = await post(panel.dataset.tick);
+            if (data.processed) nextBatch = Date.now() + 50000;
+            message.textContent = '';
+        } catch {
+            message.textContent = 'Could not confirm this batch. Retrying automatically. Reload if your session expired.';
+        } finally {
+            processing = false;
+        }
+    }
+
     async function refresh() {
         if (!document.hidden && !panel.contains(document.activeElement)) {
             const timeout = new AbortController();
@@ -213,15 +283,18 @@
                 const html = await response.text();
                 if (!html.includes('data-angel-status')) throw new Error();
                 if (!panel.contains(document.activeElement)) panel.innerHTML = html;
-                message.textContent = '';
+                if (!panel.querySelector('[data-running="yes"]')) message.textContent = '';
             } catch {
                 message.textContent = 'Progress unavailable. Retrying automatically. Reload if your session expired.';
             } finally {
                 clearTimeout(timer);
             }
         }
-        setTimeout(refresh, panel.querySelector('[data-pending="yes"]') ? 5000 : 60000);
+        runBatch();
+        setTimeout(refresh, panel.querySelector('[data-pending="yes"]') ? 10000 : 30000);
     }
+    document.addEventListener('visibilitychange', runBatch);
+    runBatch();
     setTimeout(refresh, 5000);
 })();
 </script>

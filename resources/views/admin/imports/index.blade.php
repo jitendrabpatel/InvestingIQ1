@@ -12,7 +12,7 @@
     </header>
 
     <a class="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4" href="{{ route('admin.angel.index') }}">
-        <span><strong class="block">Angel One history</strong><span class="text-sm text-slate-600 dark:text-slate-300">Bulk 52-week high list downloads, TradingView chart sync, scheduled updates and 52W high CSV export</span></span>
+        <span><strong class="block">Angel One history</strong><span class="text-sm text-slate-600 dark:text-slate-300">Start or stop batches, track progress, retry failed stocks and set up unattended downloads</span></span>
         <span class="font-semibold text-indigo-600 dark:text-indigo-300">Manage downloads →</span>
     </a>
 

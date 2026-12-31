@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AdminSupportController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AngelDownloadController;
 use App\Http\Controllers\AngelHistoryController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\ArchiveController;
@@ -185,6 +186,10 @@ Route::middleware('auth')->group(function () {
     });
 });
 
+// No session cookies. This endpoint accepts only the dedicated scheduler bearer token.
+Route::post('/api/angel-history/tick', [AngelDownloadController::class, 'external'])
+    ->withoutMiddleware('web')->middleware('throttle:12,1,angel-external')->name('angel.external');
+
 // Admin Subscription Analytics & User Management Panel (Admin Only)
 Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('admin.dashboard');
@@ -203,6 +208,11 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
     Route::get('/system', [AdminSystemController::class, 'index'])->name('admin.system.index');
     Route::post('/system/warm-mutual-funds', [AdminSystemController::class, 'warmMutualFunds'])->middleware('throttle:6,1')->name('admin.system.warm-mutual-funds');
+    Route::post('/imports/angel/manager/{action}', [AngelDownloadController::class, 'control'])
+        ->whereIn('action', ['start', 'stop', 'retry'])->middleware('throttle:30,1,angel-manager')->name('admin.angel.manager');
+    Route::post('/imports/angel/tick', [AngelDownloadController::class, 'tick'])->middleware('throttle:20,1,angel-tick')->name('admin.angel.tick');
+    Route::post('/imports/angel/token/{action}', [AngelDownloadController::class, 'token'])
+        ->whereIn('action', ['issue', 'revoke'])->middleware('throttle:6,1,angel-token')->name('admin.angel.token');
     Route::get('/imports/angel/history', [AngelHistoryController::class, 'index'])->name('admin.angel.index');
     Route::get('/imports/angel/progress', [AngelHistoryController::class, 'progress'])->middleware('throttle:60,1,angel-progress')->name('admin.angel.progress');
     Route::get('/imports/angel/export-52wh', [AngelHistoryController::class, 'export52wHighs'])->middleware('throttle:30,1,angel-export')->name('admin.angel.export-52wh');
