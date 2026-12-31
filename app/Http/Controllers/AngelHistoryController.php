@@ -43,6 +43,7 @@ class AngelHistoryController extends Controller
         return view('admin.imports.angel-history', [
             'enabled' => $enabled,
             'configured' => $provider->supportsDirectLogin(),
+            'coverage' => $enabled ? $this->history->momentumCoverage() : null,
             'hasToken' => $enabled && $this->manager->hasToken(),
             'source' => $provider->credentialSource(),
             'selected' => $selected,
@@ -71,10 +72,20 @@ class AngelHistoryController extends Controller
 
         $source = $request->input('source', 'manual');
         $request->validate([
-            'source' => ['sometimes', 'in:52wh,manual'],
-            'years' => ['required', 'integer', 'in:1,2,3,5,10,15,20'],
+            'source' => ['sometimes', 'in:52wh,manual,momentum'],
+            'years' => ['exclude_if:source,momentum', 'required', 'integer', 'in:1,2,3,5,10,15,20'],
             'daily' => ['sometimes', 'boolean'],
         ]);
+
+        if ($source === 'momentum') {
+            $queued = $this->history->queueMomentum($request->boolean('daily'));
+            $message = $queued.' '.str('stock')->plural($queued).' queued for momentum scans. Existing downloads and paused stocks retain their progress.';
+            if ($this->manager->mode() !== 'running') {
+                $message .= ' Press Start downloads to run batches here.';
+            }
+
+            return to_route('admin.angel.index')->withFragment('angel-progress')->with('success', $message);
+        }
 
         if ($source === '52wh') {
             $validated = $request->validate([

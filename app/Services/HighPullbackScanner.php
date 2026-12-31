@@ -17,10 +17,10 @@ class HighPullbackScanner
     public const SORTS = ['drop' => 'Largest drop', 'nearest' => 'Closest to high', 'date' => 'Newest high', 'symbol' => 'Symbol A–Z'];
 
     /** @return list<string> */
-    public function closeDates(): array
+    public function closeDates(?string $asOf = null): array
     {
         return DB::table('ohlcv_bars')->where('close', '>', 0)
-            ->where('bar_date', '<', now('Asia/Kolkata')->addDay()->toDateString())
+            ->where('bar_date', '<', ($asOf ? CarbonImmutable::parse($asOf) : now('Asia/Kolkata'))->addDay()->toDateString())
             ->distinct()->orderByDesc('bar_date')->pluck('bar_date')
             ->map(static fn (string $date): string => substr($date, 0, 10))->unique()->values()->all();
     }

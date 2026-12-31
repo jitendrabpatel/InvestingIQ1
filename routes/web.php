@@ -30,6 +30,7 @@ use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstrumentSuggestionController;
 use App\Http\Controllers\InvestmentScannerController;
+use App\Http\Controllers\MomentumController;
 use App\Http\Controllers\MutualFundController;
 use App\Http\Controllers\MutualFundSyncController;
 use App\Http\Controllers\OtpLoginController;
@@ -298,6 +299,8 @@ Route::post('/payment/webhook', [PaymentController::class, 'webhook'])->middlewa
 Route::middleware('auth')->group(function () {
     Route::middleware('feature:momentum_dashboard')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/consistent-gainers', MomentumController::class)->name('momentum.gainers');
+        Route::get('/dashboard/consistent-losers', MomentumController::class)->name('momentum.losers');
     });
 
     Route::get('/volume-gainers', [VolumeGainersController::class, 'index'])->middleware('feature:volume_gainers')->name('volume-gainers.index');

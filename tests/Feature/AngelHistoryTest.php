@@ -11,11 +11,13 @@ use App\Services\Brokers\AngelDownloadManager;
 use App\Services\Brokers\AngelHistory;
 use App\Services\Imports\FiftyTwoWeekHighDataset;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Console\QueuedCommand;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class AngelHistoryTest extends TestCase
@@ -52,7 +54,8 @@ class AngelHistoryTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
     }
 
-    private function fakeBroker(): void
+    /** @param list<array{string,int,int,int,int,int}> $candles */
+    private function fakeBroker(array $candles = []): void
     {
         Http::fake([
             'broker.test/*loginByPassword' => Http::response(['status' => true, 'data' => ['jwtToken' => 'session']]),
@@ -62,7 +65,10 @@ class AngelHistoryTest extends TestCase
                 ['exchange' => 'NSE', 'tradingsymbol' => 'SAMPLE-BE', 'symboltoken' => '2'],
                 ['exchange' => 'NSE', 'tradingsymbol' => 'SAMPLE-EQ', 'symboltoken' => '3'],
             ]]),
-            'broker.test/*getCandleData' => function (Request $request) {
+            'broker.test/*getCandleData' => function (Request $request) use ($candles) {
+                if ($candles) {
+                    return Http::response(['status' => true, 'data' => $candles]);
+                }
                 $date = substr($request['todate'], 0, 10);
                 if ($this->stopWhileDownloading) {
                     app(AngelDownloadManager::class)->stop();
@@ -425,6 +431,145 @@ class AngelHistoryTest extends TestCase
         $this->assertSame(1, $results[0]['consecutive_days']);
         $this->assertSame(1, $results[0]['total_appearances_30d']);
         $this->assertTrue($results[0]['is_new']);
+    }
+
+    public function test_market_download_uses_the_saved_admin_provider_and_includes_a_gainer_on_neither_signal_list(): void
+    {
+        $this->fakeBroker([
+            ['2026-12-21', 100, 101, 99, 100, 100],
+            ['2026-12-22', 100, 102, 99, 101, 101],
+            ['2026-12-23', 101, 103, 100, 102, 102],
+            ['2026-12-24', 102, 122, 101, 120, 103],
+            ['2026-12-28', 103, 105, 102, 104, 104],
+            ['2026-12-29', 104, 106, 103, 105, 105],
+        ]);
+        DB::table('ohlcv_bars')->insert([
+            'stock_id' => $this->stock->id, 'bar_date' => '2026-12-24', 'close' => 103, 'volume' => 110, 'source' => 'NSE',
+        ]);
+        $this->get(route('admin.angel.index'))->assertOk()->assertSeeText('Queue market history');
+        $this->post(route('admin.angel.start'), ['source' => 'momentum', 'daily' => 1])->assertRedirect();
+        Http::assertNothingSent();
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'auto_update' => 1, 'from_date' => '2024-12-29']);
+        $this->artisan('angel:history')->assertSuccessful();
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'getCandleData')
+            && $request['interval'] === 'ONE_DAY' && $request['symboltoken'] === '3'
+            && $request->hasHeader('X-PrivateKey', 'example-active-key'));
+        $this->assertDatabaseEmpty('daily_52w_highs');
+        $this->assertDatabaseEmpty('daily_volume_gainers');
+        $this->assertDatabaseCount('ohlcv_bars', 6);
+        $this->assertDatabaseHas('ohlcv_bars', ['bar_date' => '2026-12-24', 'close' => 103, 'source' => 'NSE']);
+        $page = $this->get(route('momentum.gainers', ['period' => 5]))->assertOk()->assertSeeText('SAMPLE');
+        $this->assertSame(1, $page->viewData('scan')['withAngel']);
+        $this->assertSame(5, $page->viewData('results')->sole()['angelBars']);
+        $this->assertSame(5, $page->viewData('results')->sole()['streak']);
+    }
+
+    public function test_market_queue_preserves_checkpoints_pauses_and_excludes_inactive_and_future_listings(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 5, false);
+        $history->process(1);
+        $cursor = DB::table(AngelHistory::TABLE)->value('next_end');
+        Stock::create(['symbol' => 'PAUSED', 'series' => 'EQ']);
+        $history->request(['PAUSED'], 1, false);
+        DB::table(AngelHistory::TABLE)->where('symbol', 'PAUSED')->update(['status' => 'paused']);
+        Stock::create(['symbol' => 'UNLISTED', 'series' => 'EQ', 'listing_date' => '2027-01-01']);
+        Stock::create(['symbol' => 'INACTIVE', 'series' => 'BE', 'is_active' => false]);
+        Stock::create(['symbol' => 'INDEXETF', 'series' => 'EQ']);
+        Stock::create(['symbol' => 'SMALL', 'series' => 'SM', 'listing_date' => '2026-11-02']);
+        $this->assertSame(1, $history->queueMomentum(true));
+        $this->assertSame(0, $history->queueMomentum(true));
+        $this->assertDatabaseCount(AngelHistory::TABLE, 3);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'sessions' => 1, 'next_end' => $cursor, 'auto_update' => true]);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'PAUSED', 'status' => 'paused', 'auto_update' => false]);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SMALL', 'from_date' => '2026-11-02']);
+    }
+
+    public function test_daily_market_coverage_adds_new_directory_entries_but_respects_manual_opt_out_and_stop(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->queueMomentum(true);
+        $this->post(route('admin.angel.control', [$this->stock->id, 'manual']))->assertRedirect();
+        Stock::create(['symbol' => 'NEWISSUE', 'series' => 'BZ']);
+        $this->post(route('admin.angel.manager', 'stop'));
+        $history->process();
+        $this->assertDatabaseMissing(AngelHistory::TABLE, ['symbol' => 'NEWISSUE']);
+        $this->post(route('admin.angel.manager', 'start'));
+        $history->process(1);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'NEWISSUE', 'auto_update' => true]);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'auto_update' => false]);
+        $history->queueMomentum(false);
+        Stock::create(['symbol' => 'LATER', 'series' => 'EQ']);
+        $this->travel(2)->hours();
+        $history->process(1);
+        $this->assertDatabaseMissing(AngelHistory::TABLE, ['symbol' => 'LATER']);
+    }
+
+    public function test_directory_refresh_queues_the_existing_exchange_sync_only_on_the_live_portal(): void
+    {
+        Queue::fake();
+        $url = route('admin.fund-flows.refresh-ipos');
+        config(['app.env' => 'local']);
+        $this->post($url, ['from' => 'angel-history'])->assertForbidden();
+        Queue::assertNothingPushed();
+        config(['app.env' => 'production']);
+        $this->post($url, ['from' => 'angel-history'])->assertRedirect(route('admin.angel.index').'#momentum-coverage');
+        Queue::assertPushed(QueuedCommand::class);
+        Http::assertNothingSent();
+    }
+
+    public function test_market_coverage_batches_the_whole_directory_and_extends_shorter_completed_requests_once(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 1, false);
+        $history->process(1);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'status' => 'ready']);
+        foreach (array_chunk(range(1, 405), 100) as $numbers) {
+            DB::table('stocks')->insert(array_map(fn (int $id): array => [
+                'symbol' => 'SHARE'.$id, 'series' => 'EQ', 'asset_class' => 'EQUITY', 'is_active' => true,
+            ], $numbers));
+        }
+        $this->assertSame(405, $history->momentumCoverage()['untracked']);
+        $this->assertSame(406, $history->queueMomentum(true));
+        $this->assertSame(0, $history->queueMomentum(true));
+        $this->assertSame(0, $history->momentumCoverage()['untracked']);
+        $this->assertDatabaseCount(AngelHistory::TABLE, 406);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'from_date' => '2024-12-29', 'sessions' => 1]);
+    }
+
+    public function test_market_queue_extends_a_pending_year_and_refreshes_only_the_tail_of_complete_history(): void
+    {
+        $this->fakeBroker([
+            ['2024-12-30', 100, 103, 99, 101, 105],
+            ['2026-12-29', 110, 113, 109, 111, 100],
+        ]);
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 1, false);
+        $this->assertSame(0, $history->queueMomentum(true));
+        $this->assertDatabaseHas(AngelHistory::TABLE, [
+            'symbol' => 'SAMPLE', 'status' => 'pending', 'from_date' => '2024-12-29', 'next_end' => '2026-12-29',
+        ]);
+        $history->process(1);
+        $this->assertSame(0, $history->queueMomentum(true));
+        $this->travel(1)->day();
+        $this->assertSame(1, $history->queueMomentum(true));
+        $this->assertDatabaseHas(AngelHistory::TABLE, [
+            'symbol' => 'SAMPLE', 'status' => 'pending', 'from_date' => '2026-12-29', 'next_end' => '2026-12-30', 'sessions' => 2,
+        ]);
+    }
+
+    public function test_market_queue_is_production_admin_only(): void
+    {
+        config(['app.env' => 'local']);
+        $this->post(route('admin.angel.start'), ['source' => 'momentum'])->assertForbidden();
+        config(['app.env' => 'production']);
+        $this->actingAs(User::factory()->subscribed('PRO')->create());
+        $this->post(route('admin.angel.start'), ['source' => 'momentum'])->assertRedirect();
+        $this->assertDatabaseEmpty(AngelHistory::TABLE);
+        Http::assertNothingSent();
     }
 
     public function test_queueing_from_52w_high_list_allows_more_than_50_stocks_and_defaults_to_two_years(): void

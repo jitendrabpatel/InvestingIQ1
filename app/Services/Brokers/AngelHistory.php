@@ -4,9 +4,11 @@ namespace App\Services\Brokers;
 
 use App\Exceptions\BrokerAuthException;
 use App\Exceptions\BrokerException;
+use App\Models\AppSetting;
 use App\Models\Stock;
 use App\Services\BackgroundTasks;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +19,8 @@ use stdClass;
 class AngelHistory
 {
     public const TABLE = 'angel_price_histories';
+
+    private const DISCOVER = 'angel_momentum_new_listings';
 
     private const LOCK = 'angel-history:process';
 
@@ -186,12 +190,11 @@ class AngelHistory
         $end = $this->lastCompletedDate();
         $endDate = $end->toDateString();
         $start = $end->subYearsNoOverflow($years)->toDateString();
-        $now = now();
         $rows = [];
         $skipped = count($missing);
 
         foreach ($stocks as $stock) {
-            $from = max($start, (string) $stock->getRawOriginal('listing_date'));
+            $from = max($start, substr((string) $stock->getRawOriginal('listing_date'), 0, 10));
             if ($from > $endDate) {
                 if (! $skipUnavailable) {
                     throw ValidationException::withMessages(['symbols' => $stock->symbol.' has no completed sessions yet.']);
@@ -200,22 +203,7 @@ class AngelHistory
 
                 continue;
             }
-            $rows[] = [
-                'stock_id' => $stock->id,
-                'symbol' => $stock->symbol,
-                'series' => $stock->series,
-                'from_date' => $from,
-                'to_date' => $endDate,
-                'next_end' => $endDate,
-                'status' => 'pending',
-                'auto_update' => $auto,
-                'error' => null,
-                'retries' => 0,
-                'retry_at' => null,
-                'requested_at' => $now,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
+            $rows[] = $this->pendingRow($stock, $from, $endDate, $auto);
         }
 
         if ($rows === []) {
@@ -233,8 +221,119 @@ class AngelHistory
         return ['queued' => count($rows), 'skipped' => $skipped];
     }
 
+    /** @return array<string,mixed> */
+    private function pendingRow(Stock $stock, string $from, string $to, bool $auto): array
+    {
+        $now = now();
+
+        return [
+            'stock_id' => $stock->id,
+            'symbol' => $stock->symbol,
+            'series' => $stock->series,
+            'from_date' => $from,
+            'to_date' => $to,
+            'next_end' => $to,
+            'status' => 'pending',
+            'auto_update' => $auto,
+            'error' => null,
+            'retries' => 0,
+            'retry_at' => null,
+            'requested_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+
+    /** @return EloquentBuilder<Stock> */
+    private function momentumListings(string $through): EloquentBuilder
+    {
+        return Stock::query()->leftJoin(self::TABLE.' as h', 'h.stock_id', '=', 'stocks.id')
+            ->where('stocks.is_active', true)->where('stocks.asset_class', 'EQUITY')
+            ->whereIn('stocks.series', self::SHARE_SERIES)
+            ->whereNotIn('stocks.id', Stock::query()->marketCategory('ETF')->select('id'))
+            ->where(function (EloquentBuilder $query) use ($through): void {
+                $query->whereNull('stocks.listing_date')->orWhere('stocks.listing_date', '<', CarbonImmutable::parse($through)->addDay()->toDateString());
+            });
+    }
+
+    /** @return array{eligible:int,untracked:int,discover:bool} */
+    public function momentumCoverage(): array
+    {
+        $counts = $this->momentumListings($this->lastCompletedDate()->toDateString())
+            ->selectRaw('count(*) as eligible, count(*) - count(h.stock_id) as untracked')->first();
+
+        return [
+            'eligible' => (int) $counts->eligible,
+            'untracked' => (int) $counts->untracked,
+            'discover' => (bool) AppSetting::get(self::DISCOVER, false),
+        ];
+    }
+
+    /**
+     * Keep the full directory independent of the daily high and volume screens.
+     * Only an explicit admin action can change the schedule of an existing stock.
+     */
+    public function queueMomentum(bool $daily, bool $newOnly = false): int
+    {
+        $end = $this->lastCompletedDate();
+        $to = $end->toDateString();
+        $start = $end->subYearsNoOverflow(2)->toDateString();
+        $listings = $this->momentumListings($to)
+            ->when($newOnly, fn (EloquentBuilder $query) => $query->whereNull('h.stock_id'))
+            ->select(['stocks.id', 'stocks.symbol', 'stocks.series', 'stocks.listing_date',
+                'h.status', 'h.from_date', 'h.to_date', 'h.first_date', 'h.last_date', 'h.auto_update']);
+        $queued = 0;
+        foreach ($listings->lazyById(400, 'stocks.id', 'id')->chunk(400) as $group) {
+            $new = $refresh = $extend = $enable = [];
+            foreach ($group as $stock) {
+                $from = max($start, substr((string) $stock->getRawOriginal('listing_date'), 0, 10));
+                if ($stock->status === null) {
+                    $new[] = $this->pendingRow($stock, $from, $to, $daily);
+
+                    continue;
+                }
+                if ($daily && ! $stock->auto_update && in_array($stock->status, ['pending', 'ready'], true)) {
+                    $enable[] = $stock->id;
+                }
+                $needsHistory = $stock->from_date > $from && ($stock->first_date === null || $stock->first_date > $from);
+                if ($stock->status === 'pending' && $needsHistory) {
+                    $extend[$from][] = $stock->id;
+                }
+                if ($stock->status === 'ready' && ($needsHistory || $stock->to_date < $to)) {
+                    $since = $needsHistory ? $from : max($from, (string) $stock->last_date);
+                    $refresh[$since][] = $stock->id;
+                }
+            }
+            foreach (array_chunk($new, 100) as $rows) {
+                $queued += DB::table(self::TABLE)->insertOrIgnore($rows);
+            }
+            if ($enable) {
+                DB::table(self::TABLE)->whereIn('stock_id', $enable)->whereIn('status', ['ready', 'pending'])
+                    ->update(['auto_update' => true]);
+            }
+            foreach ($extend as $from => $ids) {
+                DB::table(self::TABLE)->whereIn('stock_id', $ids)->where('status', 'pending')
+                    ->where('from_date', '>', $from)->update(['from_date' => $from]);
+            }
+            foreach ($refresh as $from => $ids) {
+                $queued += DB::table(self::TABLE)->whereIn('stock_id', $ids)->where('status', 'ready')
+                    ->update(['from_date' => $from, 'to_date' => $to, 'next_end' => $to,
+                        'status' => 'pending', 'requested_at' => now(), 'updated_at' => now()]);
+            }
+        }
+        if (! $newOnly) {
+            AppSetting::set(self::DISCOVER, (int) $daily);
+        }
+
+        return $queued;
+    }
+
     private function queueUpdates(): void
     {
+        if (AppSetting::get(self::DISCOVER, false) && Cache::add('angel-history:discover', true, 3600)) {
+            $this->queueMomentum(daily: true, newOnly: true);
+        }
+
         $end = $this->lastCompletedDate();
         if ($end->isWeekend()) {
             return;

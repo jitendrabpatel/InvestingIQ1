@@ -14,6 +14,22 @@ return [
         'section' => 'Market',
     ],
     [
+        'label' => 'Consistent Gainers',
+        'route' => 'momentum.gainers',
+        'feature' => 'momentum_dashboard',
+        'active' => ['momentum.gainers'],
+        'icon' => 'trend',
+        'section' => 'Market',
+    ],
+    [
+        'label' => 'Consistent Losers',
+        'route' => 'momentum.losers',
+        'feature' => 'momentum_dashboard',
+        'active' => ['momentum.losers'],
+        'icon' => 'bars',
+        'section' => 'Market',
+    ],
+    [
         'label' => 'Volume Gainers',
         'route' => 'volume-gainers.index',
         'feature' => 'volume_gainers',

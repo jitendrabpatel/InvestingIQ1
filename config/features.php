@@ -25,7 +25,7 @@ return [
         ],
         'momentum_dashboard' => [
             'label' => 'Momentum Dashboard',
-            'description' => 'Daily 52-week-high list and momentum overview.',
+            'description' => 'Daily 52-week highs, consistent gainers and consistent losers.',
             'group' => 'Market tools',
             'default' => 'starter',
         ],

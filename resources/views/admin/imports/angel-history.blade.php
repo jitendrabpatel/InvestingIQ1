@@ -33,10 +33,37 @@
         @if(!$enabled)
             <p class="rounded-xl bg-amber-500/10 p-3 text-sm">{{ config('app.env') === 'production' ? 'Run the database migrations on this server to enable history.' : 'Downloads are disabled outside production. Open Data imports on the live portal.' }}</p>
         @else
+            <section id="momentum-coverage" class="scroll-mt-24 space-y-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm dark:border-indigo-800 dark:bg-indigo-950/40">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-base font-bold">Consistent Gainers &amp; Losers</h3>
+                    <span class="font-semibold tabular-nums">{{ number_format($coverage['eligible']) }} eligible · {{ number_format($coverage['untracked']) }} untracked</span>
+                </div>
+                <p>Get up to two years of daily prices for active Main Board and SME shares, including stocks that never appeared on the 52-week high or volume lists. Official NSE prices take priority.</p>
+                <form method="POST" action="{{ route('admin.fund-flows.refresh-ipos') }}" class="flex flex-wrap items-center gap-2">
+                    @csrf
+                    <input type="hidden" name="from" value="angel-history">
+                    <span>Missing a listing?</span>
+                    <button class="min-h-11 font-semibold text-indigo-700 underline dark:text-indigo-300" data-loading-label="Queueing refresh…">Refresh NSE directory</button>
+                </form>
+                <form method="POST" action="{{ route('admin.angel.start') }}" class="space-y-3">
+                    @csrf
+                    <input type="hidden" name="source" value="momentum">
+                    <label class="flex items-center gap-3 font-semibold">
+                        <input type="checkbox" name="daily" value="1" checked class="size-5 shrink-0 accent-indigo-600">
+                        Update daily and include new listings as they enter the directory
+                    </label>
+                    <p class="text-slate-600 dark:text-slate-300">New listing checks are {{ $coverage['discover'] ? 'on' : 'off' }}. Uncheck and submit to stop adding new listings. Manage daily updates for existing stocks individually.</p>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button @disabled(!$configured) class="min-h-11 rounded-xl bg-indigo-600 px-4 py-2 font-bold text-white disabled:opacity-50" data-loading-label="Queueing stocks…">Queue market history</button>
+                        <span>Then choose <strong>Start downloads</strong> in the manager.</span>
+                    </div>
+                    <p>Existing batches keep their place. Resume paused stocks or retry failed ones separately.</p>
+                </form>
+            </section>
             <form method="POST" action="{{ route('admin.angel.start') }}" class="space-y-4" id="angel-queue-form">
                 @csrf
                 <fieldset class="space-y-2">
-                    <legend class="text-sm font-semibold">Stock selection</legend>
+                    <legend class="text-sm font-semibold">Download a specific list</legend>
                     <div class="flex flex-wrap gap-3">
                         <label data-source-option="52wh" class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700">
                             <input type="radio" name="source" value="52wh" @checked($selectedSource === '52wh') class="size-4 accent-indigo-600">

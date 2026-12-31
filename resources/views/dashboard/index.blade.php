@@ -17,6 +17,8 @@
         ]);
     @endphp
 
+    @include('dashboard._momentum-tabs', ['scanQuery' => array_filter(['as_of' => request('date'), 'search' => request('search')])])
+
     <!-- Top Controls: Date Switcher & Search -->
     <x-ui.filter-drawer id="dashboard-filter-drawer" label="Filter 52-week highs" title="52-Week High Stocks" class="glass-panel rounded-2xl"
         :context="date('d M Y', strtotime($selectedDate)).' · '.$categories[$category].($sector ? ' · '.$sector : '')"

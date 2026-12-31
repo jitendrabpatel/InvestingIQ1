@@ -159,9 +159,18 @@ class FundFlowSignalController extends Controller
     /**
      * Admin: download the exchange's listing dates again and rebuild the IPO view's data in the background.
      */
-    public function refreshIpos(): RedirectResponse
+    public function refreshIpos(Request $request): RedirectResponse
     {
+        $fromHistory = $request->input('from') === 'angel-history';
+        if ($fromHistory) {
+            abort_unless(config('app.env') === 'production', 403);
+        }
         Artisan::queue('ipos:sync');
+
+        if ($fromHistory) {
+            return to_route('admin.angel.index')->withFragment('momentum-coverage')
+                ->with('success', 'NSE directory refresh queued. Reload in a minute or two to check the eligible count before queuing prices.');
+        }
 
         return redirect()->route('mutual-funds.signals', ['view' => 'ipos'])
             ->with('success', 'The IPO list is being refreshed. Reload this page in a minute or two.');
