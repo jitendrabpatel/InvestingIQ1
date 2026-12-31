@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use JsonException;
 use stdClass;
 
 class AngelHistory
@@ -611,12 +612,42 @@ class AngelHistory
         return ['stocks' => $stocks, 'bars' => $barsWritten];
     }
 
+    /**
+     * Older downloads can predate automatic sync. Fill gaps without modifying
+     * shared prices or making broker requests when someone views a chart.
+     *
+     * @param  array<string,object>  $sessions
+     * @return iterable<string,array{open: float, high: float, low: float, close: float, volume: int}>
+     */
+    public function missingChartBars(Stock $stock, array $sessions, string $through): iterable
+    {
+        try {
+            $bars = $this->bars($stock);
+        } catch (JsonException) {
+            return;
+        }
+
+        foreach ($bars as $date => $bar) {
+            if (isset($sessions[$date]) || ! is_string($date) || $date > $through || ! is_array($bar)) {
+                continue;
+            }
+            $row = [$date, $bar['open'] ?? null, $bar['high'] ?? null, $bar['low'] ?? null, $bar['close'] ?? null, $bar['volume'] ?? null];
+            try {
+                yield from $this->candles->parse([$row], $date, $date);
+            } catch (BrokerException) {
+                continue;
+            }
+        }
+    }
+
     /** @return array<string, array{open: float, high: float, low: float, close: float, volume: int}> */
     public function bars(Stock $stock): array
     {
         $json = DB::table(self::TABLE)->where('stock_id', $stock->id)
             ->where('symbol', $stock->symbol)->where('series', $stock->series)->value('bars');
 
-        return json_decode($json ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        $bars = json_decode($json ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+
+        return is_array($bars) ? $bars : [];
     }
 }

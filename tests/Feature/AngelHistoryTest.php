@@ -166,7 +166,8 @@ class AngelHistoryTest extends TestCase
         $this->get(route('admin.angel.export-52wh'))->assertRedirect();
         $this->post(route('admin.angel.sync-ohlcv'))->assertRedirect();
         $this->post(route('admin.angel.control', [$this->stock->id, 'resume']))->assertRedirect();
-        $this->getJson(route('stocks.chart', ['stock' => 'SAMPLE', 'source' => 'angel']))->assertForbidden();
+        $this->getJson(route('stocks.chart', ['stock' => 'SAMPLE', 'source' => 'angel']))
+            ->assertOk()->assertJsonPath('candles', [])->assertJsonMissingPath('bars');
         $this->assertDatabaseEmpty(AngelHistory::TABLE);
         Http::assertNothingSent();
     }
@@ -201,7 +202,10 @@ class AngelHistoryTest extends TestCase
         $this->assertSame(0, $history->process());
         $this->get(route('admin.angel.index', ['stock' => $this->stock->id]))->assertOk()->assertSeeText('No qualifying highs');
         $url = route('stocks.chart', ['stock' => 'SAMPLE', 'source' => 'angel']);
-        $this->get($url)->assertOk()->assertSeeText('Admin only')->assertSee($url);
+        $this->get($url)->assertRedirect(route('stocks.chart', 'SAMPLE'));
+        $this->get(route('admin.angel.progress'))->assertOk()
+            ->assertSee(route('stocks.chart', 'SAMPLE'))->assertSeeText('View chart')
+            ->assertDontSeeText('Angel chart')->assertDontSeeText('Live chart')->assertDontSee('source=angel');
         $this->getJson($url)->assertOk()->assertJsonCount(2, 'candles')->assertJsonPath('candles.1.volume', 999);
         $this->getJson(route('stocks.chart', 'SAMPLE'))->assertOk()->assertJsonCount(2, 'candles')->assertJsonPath('candles.1.volume', 999);
         $this->assertDatabaseEmpty('daily_52w_highs');
@@ -727,6 +731,11 @@ class AngelHistoryTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $url = route('stocks.chart', 'SAMPLE');
+        $beforeSync = $this->getJson($url)->assertOk()->assertJsonCount(2, 'candles')
+            ->assertJsonPath('candles.0.close', 101)->assertJsonPath('candles.1.close', 999)
+            ->assertJsonPath('candles.1.volume', 5000)->json();
+        $this->assertDatabaseCount('ohlcv_bars', 1);
         $this->post(route('admin.angel.sync-ohlcv'))
             ->assertRedirect(route('admin.angel.index'))
             ->assertSessionHas('success');
@@ -743,6 +752,49 @@ class AngelHistoryTest extends TestCase
             'source' => 'ANGEL',
             'close' => 101,
         ]);
+        $this->getJson($url)->assertExactJson($beforeSync);
+    }
+
+    public function test_both_plans_and_admin_share_one_chart_with_valid_missing_sessions_and_no_broker_requests(): void
+    {
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 2, false);
+        $bar = ['open' => 100, 'high' => 110, 'low' => 98, 'close' => 105, 'volume' => 150];
+        DB::table(AngelHistory::TABLE)->where('stock_id', $this->stock->id)->update([
+            'bars' => json_encode([
+                '2026-12-30' => $bar,
+                '2026-12-29' => $bar,
+                '2026-12-28' => $bar,
+                '2026-12-24' => ['high' => 90] + $bar,
+            ], JSON_THROW_ON_ERROR),
+            'sessions' => 4,
+        ]);
+        DB::table('ohlcv_bars')->insert([
+            'stock_id' => $this->stock->id, 'bar_date' => '2026-12-29', 'source' => 'NSE',
+            'open' => 106, 'high' => 113, 'low' => 105, 'close' => 112, 'volume' => 210,
+        ]);
+        $url = route('stocks.chart', 'SAMPLE');
+        $daily = $this->getJson($url)->assertOk()->assertJsonCount(2, 'candles')
+            ->assertJsonPath('candles.0.time', '2026-12-28')->assertJsonPath('candles.1.close', 112)->json();
+        foreach (['PRO', 'ELITE'] as $plan) {
+            $this->actingAs(User::factory()->subscribed($plan)->create());
+            $this->get($url.'?source=angel')->assertRedirect($url);
+            $this->get($url)->assertOk()->assertDontSeeText('Angel One history')
+                ->assertDontSeeText('Import price history')->assertDontSee('source=angel');
+            $this->getJson($url)->assertExactJson($daily);
+            $this->getJson($url.'?source=angel')->assertExactJson($daily);
+            foreach (['week', 'month'] as $interval) {
+                $this->getJson($url.'?interval='.$interval)->assertOk()->assertJsonCount(1, 'candles')
+                    ->assertJsonPath('candles.0.open', 100)->assertJsonPath('candles.0.close', 112)
+                    ->assertJsonPath('candles.0.volume', 360);
+            }
+        }
+        DB::table(AngelHistory::TABLE)->update(['series' => 'BE']);
+        $this->getJson($url)->assertJsonCount(1, 'candles')->assertJsonPath('candles.0.close', 112);
+        DB::table(AngelHistory::TABLE)->update(['series' => 'EQ', 'bars' => '{broken']);
+        $this->getJson($url)->assertJsonCount(1, 'candles')->assertJsonPath('candles.0.close', 112);
+        $this->assertDatabaseCount('ohlcv_bars', 1);
+        Http::assertNothingSent();
     }
 
     public function test_export_52w_highs_matches_dataset_format_and_calculates_streaks(): void

@@ -3,35 +3,31 @@
 namespace App\Http\Controllers;
 
 use App\Models\Stock;
-use App\Services\Brokers\AngelHistory;
 use App\Services\StockChart;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class StockChartController extends Controller
 {
-    public function __invoke(Request $request, Stock $stock, StockChart $chart, AngelHistory $history): View|JsonResponse
+    public function __invoke(Request $request, Stock $stock, StockChart $chart): View|JsonResponse|RedirectResponse
     {
-        $private = $request->query('source') === 'angel';
-        if ($private) {
-            abort_unless($request->user()->isAdmin() && $history->enabled(), 403);
-        }
         if (! $request->expectsJson()) {
-            return view('stocks.chart', ['stock' => $stock, 'private' => $private]);
+            if ($request->query('source') === 'angel') {
+                return to_route('stocks.chart', $stock->symbol);
+            }
+
+            return view('stocks.chart', ['stock' => $stock]);
         }
 
         $interval = $request->validate(['interval' => ['sometimes', 'in:day,week,month']])['interval'] ?? 'day';
-
-        $candles = $private
-            ? $chart->aggregate(collect($history->bars($stock))->map(fn (array $bar, string $date): object => (object) ['bar_date' => $date, ...$bar]), $interval)
-            : $chart->candles($stock, $interval);
 
         return response()->json([
             'symbol' => $stock->symbol,
             'company' => $stock->company_name,
             'interval' => $interval,
-            'candles' => $candles,
+            'candles' => $chart->candles($stock, $interval),
         ])->header('Cache-Control', 'private, no-store');
     }
 }

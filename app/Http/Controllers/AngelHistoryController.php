@@ -141,7 +141,7 @@ class AngelHistoryController extends Controller
             'success',
             'Synced '.number_format($result['bars']).' '.str('bar')->plural($result['bars'])
             .' across '.number_format($result['stocks']).' '.str('stock')->plural($result['stocks'])
-            .' into TradingView charts (official NSE rows preserved).'
+            .' into the shared price history. Official NSE prices were preserved.'
         );
     }
 

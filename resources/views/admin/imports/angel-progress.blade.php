@@ -25,8 +25,7 @@
             @if($item->error)<p class="text-sm text-rose-700 dark:text-rose-300">{{ $item->error }}</p>@endif
             <div class="flex flex-wrap items-center gap-3 text-sm font-semibold">
                 @if($item->sessions)
-                    <a class="rounded-xl bg-indigo-600 px-4 py-3 text-white" href="{{ route('stocks.chart', ['stock' => $item->symbol, 'source' => 'angel']) }}">Angel chart</a>
-                    <a class="py-3 text-indigo-600 underline dark:text-indigo-300" href="{{ route('stocks.chart', ['stock' => $item->symbol]) }}">Live chart</a>
+                    <a class="rounded-xl bg-indigo-600 px-4 py-3 text-white" href="{{ route('stocks.chart', $item->symbol) }}" aria-label="View chart for {{ $item->symbol }}">View chart</a>
                     <a class="py-3 text-indigo-600 underline dark:text-indigo-300" href="{{ route('admin.angel.index', ['stock' => $item->stock_id, 'page' => $items->currentPage()]) }}#highs">52-week highs</a>
                 @endif
                 @if($item->status !== 'ready')

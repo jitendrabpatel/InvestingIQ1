@@ -13,7 +13,7 @@
             <h1 class="text-2xl font-black">Angel One history</h1>
             @if($enabled)<a class="py-2 font-bold text-indigo-600 underline dark:text-indigo-300" href="#angel-progress">Download manager ↓</a>@endif
         </div>
-        <p class="text-sm text-slate-600 dark:text-slate-300">Download daily NSE candles from Angel One for TradingView charts (<code>ohlcv_bars</code>, keeping official NSE rows intact) and export calculated 52-week highs in the exact Data Imports CSV format.</p>
+        <p class="text-sm text-slate-600 dark:text-slate-300">Admins and subscribers see the same end-of-day chart. It uses complete NSE candles first and fills missing dates from saved Angel One prices automatically.</p>
     </header>
     <section class="glass-card space-y-4 rounded-2xl p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -115,7 +115,7 @@
                     <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="daily" value="1" @checked(old('daily')) class="size-5 accent-indigo-600"> Update after 6 pm IST on weekdays</label>
                     <button @disabled(!$configured) class="min-h-11 rounded-xl bg-indigo-600 px-5 py-2 font-bold text-white hover:bg-indigo-700 disabled:opacity-50">Queue download</button>
                 </div>
-                <p class="text-sm text-slate-600 dark:text-slate-300">Prices arrive newest first, subject to listing date and broker coverage, and sync into TradingView charts (<code>ohlcv_bars</code>) without overwriting official NSE rows. Choose <strong>2 years</strong> (recommended) to get a full 364-day lookback for calculating 52-week highs across the last 1 year in a single Angel One API call per stock.</p>
+                <p class="text-sm text-slate-600 dark:text-slate-300">Prices arrive newest first, subject to listing date and broker coverage. Choose <strong>2 years</strong> (recommended) to get a full 364-day lookback for calculating 52-week highs across the last 1 year in a single Angel One API call per stock.</p>
             </form>
         @endif
     </section>
@@ -124,7 +124,7 @@
         <section class="glass-card space-y-4 rounded-2xl p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="font-bold">52-week high list CSV export &amp; chart sync</h2>
+                    <h2 class="font-bold">52-week high export &amp; price history maintenance</h2>
                     <p class="text-sm text-slate-600 dark:text-slate-300">Exports calculated 52-week highs in the exact <code>daily_52w_highs</code> column format used by <a href="{{ route('admin.imports.index', ['dataset' => '52wh']) }}" class="font-semibold text-indigo-600 underline dark:text-indigo-300">Data imports</a>.</p>
                 </div>
             </div>
@@ -138,9 +138,10 @@
                     </label>
                     <button type="submit" data-no-loading class="min-h-10 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white">Download 52W Highs CSV</button>
                 </form>
-                <form method="POST" action="{{ route('admin.angel.sync-ohlcv') }}">
+                <form method="POST" action="{{ route('admin.angel.sync-ohlcv') }}" class="space-y-2">
+                    <p class="text-sm text-slate-600 dark:text-slate-300">If older downloads are missing from stock scans, copy them to the shared price history. Charts already include them.</p>
                     @csrf
-                    <button type="submit" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">Sync saved candles to TradingView charts</button>
+                    <button type="submit" class="min-h-10 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">Sync older downloads for stock scans</button>
                 </form>
             </div>
         </section>
