@@ -7,6 +7,11 @@
 
     @include('trading_engine._tabs', ['count' => $totalRejected])
 
+    @php($riskUrl = $portfolioRisk ? route('trading-engine.avoid.portfolio', $portfolioRisk['portfolio']->id) : route('trading-engine.avoid'))
+    @if($portfolioChoices->isNotEmpty())
+        @include('trading_engine._portfolio-risk')
+    @endif
+
     @include('trading_engine._market-risk')
 
     <!-- Diagnostic Banner -->
@@ -18,7 +23,7 @@
             </svg>
         </div>
         <div>
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">Risk flags from the screening rules</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Risk flags from the screening rules @if($portfolioRisk) · {{ $portfolioRisk['portfolio']->name }} @endif</h3>
             <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 Stocks from the signal lists that fail one of the screening rules: price stretched far above its averages, thin trading, a low reward-to-risk on the rule-based levels, or very high volatility. These are data filters describing the stock on the date shown, not sell calls or advice.
             </p>
@@ -30,8 +35,8 @@
     <div id="stock-flags" class="glass-panel scroll-mt-24 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
     <x-ui.filter-drawer id="avoid-filters" label="Risk filters"
         :context="$marketCategories[$marketCategory]" :searchable="true"
-        :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'reason' => 'ALL']">
-        <form method="GET" action="{{ route('trading-engine.avoid') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        :defaults="['search' => null, 'market_category' => $portfolioRisk ? 'ALL' : 'MAIN_BOARD', 'reason' => 'ALL']">
+        <form method="GET" action="{{ $riskUrl }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input type="text" name="search" aria-label="Search symbol or company" value="{{ request('search') }}" data-instrument-suggestions="stock" placeholder="Search symbol or company..."
                    class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-rose-500 focus:outline-none shadow-sm">
 
@@ -53,7 +58,7 @@
                 Filter
             </button>
             @if(request('search') || request('reason'))
-                <a href="{{ route('trading-engine.avoid') }}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs rounded-xl transition">
+                <a href="{{ $riskUrl }}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs rounded-xl transition">
                     Clear
                 </a>
             @endif
@@ -108,7 +113,7 @@
                     @empty
                         <tr data-empty-state>
                             <td colspan="{{ $showPlans ? 5 : 3 }}" class="py-12 text-center text-slate-500 dark:text-slate-400">
-                                No stock flags match these filters. Market headlines are shown separately above.
+                                No stock flags match these filters. News is shown separately above.
                             </td>
                         </tr>
                     @endforelse

@@ -70,6 +70,11 @@ class InvestmentEvents
         };
     }
 
+    public function key(int $userId, string $module, int $selection): string
+    {
+        return 'events.scan.'.$userId.'.'.$module.'.'.$selection;
+    }
+
     /** @return array<string, mixed> */
     public function state(string $key): array
     {
@@ -80,7 +85,7 @@ class InvestmentEvents
      * @param  Collection<int, Stock>  $stocks
      * @return array<string, mixed>
      */
-    public function start(string $key, Collection $stocks, InsightRefresher $refresher): array
+    public function start(string $key, Collection $stocks, InsightRefresher $refresher, ?MarketRiskScanner $market = null): array
     {
         $lock = Cache::lock($key.'.lock', 1800);
         if (! $lock->get()) {
@@ -89,16 +94,29 @@ class InvestmentEvents
         $running = ['state' => 'running', 'stage' => 'Starting', 'total' => $stocks->count()];
         Cache::put($key, $running, 1800);
         $ran = false;
-        app()->terminating(function () use ($key, $lock, $stocks, $refresher, $running, &$ran): void {
+        app()->terminating(function () use ($key, $lock, $stocks, $refresher, $market, $running, &$ran): void {
             if ($ran) {
                 return;
             }
             $ran = true;
             try {
                 set_time_limit(0);
+                $marketWarning = null;
+                if ($market !== null) {
+                    Cache::put($key, ['stage' => 'Checking India and global headlines'] + $running, 1800);
+                    try {
+                        $market->refresh();
+                    } catch (Throwable $exception) {
+                        report($exception);
+                        $marketWarning = 'Market refresh interrupted. Company news was checked separately.';
+                    }
+                }
                 $result = $refresher->refreshEvents($stocks, function (string $stage) use ($key, $running): void {
                     Cache::put($key, ['stage' => $stage] + $running, 1800);
                 }, force: true);
+                if ($marketWarning !== null) {
+                    $result['warnings'][] = $marketWarning;
+                }
                 Cache::put($key, [
                     'state' => 'done', 'finished' => now('Asia/Kolkata')->format('j M Y, H:i'),
                     'total' => $stocks->count(), 'warnings' => $result['warnings'], 'sources' => $result['sources'],

@@ -57,7 +57,7 @@ return [
         'label' => 'Breakout Scanner',
         'route' => 'trading-engine.candidates',
         'feature' => 'trading_engine',
-        'active' => ['trading-engine.candidates', 'trading-engine.pullbacks', 'trading-engine.avoid', 'trading-engine.patterns'],
+        'active' => ['trading-engine.candidates', 'trading-engine.pullbacks', 'trading-engine.avoid', 'trading-engine.avoid.portfolio', 'trading-engine.patterns'],
         'icon' => 'target',
         'section' => 'Market',
     ],

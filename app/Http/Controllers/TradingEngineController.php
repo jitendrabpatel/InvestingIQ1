@@ -10,6 +10,7 @@ use App\Services\Compliance;
 use App\Services\HighPullbackScanner;
 use App\Services\Insights\MarketBreadth;
 use App\Services\Insights\MarketRiskScanner;
+use App\Services\Insights\PortfolioRiskReport;
 use App\Services\StockSessionCalendar;
 use App\Services\TimeframeBreakoutScanner;
 use App\Services\TradeCandidateAnalyzer;
@@ -295,12 +296,24 @@ class TradingEngineController extends Controller
     /**
      * Risk Flags: stocks that fail a screening rule, with the reason (shown as data, not as sell calls).
      */
-    public function avoidList(Request $request, Compliance $compliance, MarketRiskScanner $scanner, MarketBreadth $breadth): View
-    {
+    public function avoidList(
+        Request $request,
+        Compliance $compliance,
+        MarketRiskScanner $scanner,
+        MarketBreadth $breadth,
+        PortfolioRiskReport $portfolios,
+        ?int $selection = null,
+    ): View {
         $validated = $this->riskFilters($request);
-        $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
+        $portfolioRisk = $selection === null ? null : $portfolios->forPortfolio($request->user(), $selection);
+        $portfolioChoices = $portfolios->choices($request->user());
+        $marketCategory = $validated['market_category'] ?? ($portfolioRisk ? 'ALL' : Stock::DEFAULT_MARKET_CATEGORY);
         $query = TradeSetup::with('stock.marketIndices')
             ->where('status', 'REJECTED');
+
+        if ($portfolioRisk) {
+            $query->whereIn('stock_id', $portfolioRisk['ids']);
+        }
 
         if ($marketCategory !== 'ALL') {
             $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($marketCategory));
@@ -327,7 +340,7 @@ class TradingEngineController extends Controller
         $marketNews = $scanner->report();
         $marketBreadth = $breadth->latest();
 
-        return view('trading_engine.avoid', compact('marketNews', 'marketBreadth', 'rejected', 'totalRejected', 'marketCategory', 'marketCategories', 'showPlans'));
+        return view('trading_engine.avoid', compact('portfolioRisk', 'portfolioChoices', 'marketNews', 'marketBreadth', 'rejected', 'totalRejected', 'marketCategory', 'marketCategories', 'showPlans'));
     }
 
     public function scanMarketNews(Request $request, MarketRiskScanner $scanner): RedirectResponse

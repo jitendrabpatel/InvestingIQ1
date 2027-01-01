@@ -8,6 +8,7 @@ use App\Models\Watchlist;
 use App\Services\Insights\DailyPortfolioScan;
 use App\Services\Insights\InsightRefresher;
 use App\Services\Insights\InvestmentEvents;
+use App\Services\Insights\MarketRiskScanner;
 use App\Services\Insights\TrackedStocks;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -51,13 +52,14 @@ class InvestmentScannerController extends Controller
         ]);
     }
 
-    public function scan(Request $request, int $selection, InsightRefresher $refresher, DailyPortfolioScan $daily): JsonResponse
+    public function scan(Request $request, int $selection, InsightRefresher $refresher, DailyPortfolioScan $daily, MarketRiskScanner $market): JsonResponse
     {
         $stocks = $this->stocks($request, $this->selections($request)->findOrFail($selection));
         if ($stocks->isEmpty()) {
             return response()->json(['message' => 'Add a stock before scanning.'], 422);
         }
-        $state = $this->events->start($this->key($request, $selection), $stocks, $refresher);
+        $state = $this->events->start($this->key($request, $selection), $stocks, $refresher,
+            $request->routeIs('trading-engine.avoid.portfolio.run') ? $market : null);
         $response = response()->json($state, 202);
         $daily->closeConnection($response);
 
@@ -78,7 +80,7 @@ class InvestmentScannerController extends Controller
 
     private function key(Request $request, int $selection): string
     {
-        return 'events.scan.'.$request->user()->id.'.'.$this->module($request).'.'.$selection;
+        return $this->events->key($request->user()->id, $this->module($request), $selection);
     }
 
     private function selections(Request $request): HasMany

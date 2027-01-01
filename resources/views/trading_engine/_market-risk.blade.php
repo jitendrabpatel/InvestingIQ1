@@ -19,17 +19,21 @@
                 @endif
             </p>
         </div>
-        <form method="POST" action="{{ route('trading-engine.avoid.news') }}" id="market-news-form" class="flex w-full items-center gap-3 sm:w-auto">
-            @csrf
-            @foreach(request()->only(['search', 'reason', 'market_category']) as $field => $value)
-                <input type="hidden" name="{{ $field }}" value="{{ $value }}">
-            @endforeach
-            <a href="#stock-flags" class="shrink-0 py-3 text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">Stock flags ↓</a>
-            <button type="submit" class="inline-flex min-h-11 flex-1 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm sm:px-5 sm:text-base font-bold text-white hover:bg-indigo-500 disabled:opacity-70">
-                <x-ui.icon name="refresh" class="size-5" />
-                <span aria-live="polite">Scan market news</span>
-            </button>
-        </form>
+        @if($portfolioRisk)
+            <a href="#stock-flags" class="py-2 text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">Stock flags ↓</a>
+        @else
+            <form method="POST" action="{{ route('trading-engine.avoid.news') }}" id="market-news-form" class="flex w-full items-center gap-3 sm:w-auto">
+                @csrf
+                @foreach(request()->only(['search', 'reason', 'market_category']) as $field => $value)
+                    <input type="hidden" name="{{ $field }}" value="{{ $value }}">
+                @endforeach
+                <a href="#stock-flags" class="shrink-0 py-3 text-sm font-bold text-indigo-700 hover:underline dark:text-indigo-300">Stock flags ↓</a>
+                <button type="submit" class="inline-flex min-h-11 flex-1 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm sm:px-5 sm:text-base font-bold text-white hover:bg-indigo-500 disabled:opacity-70">
+                    <x-ui.icon name="refresh" class="size-5" />
+                    <span aria-live="polite">Scan market news</span>
+                </button>
+            </form>
+        @endif
     </div>
 
     @if(session('news_reused'))
@@ -113,6 +117,7 @@
         @endif
     </div>
 </section>
+@if(! $portfolioRisk)
 <script>
     const marketNewsForm = document.getElementById('market-news-form');
     marketNewsForm.addEventListener('submit', () => {
@@ -124,3 +129,4 @@
         marketNewsForm.querySelector('button span').textContent = 'Scan market news';
     });
 </script>
+@endif

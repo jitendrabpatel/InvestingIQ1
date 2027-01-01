@@ -346,6 +346,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/pullbacks', [TradingEngineController::class, 'pullbacks'])->name('trading-engine.pullbacks');
         Route::get('/avoid', [TradingEngineController::class, 'avoidList'])->name('trading-engine.avoid');
         Route::post('/avoid/news', [TradingEngineController::class, 'scanMarketNews'])->middleware('throttle:6,1')->name('trading-engine.avoid.news');
+        Route::middleware(['feature:portfolio', 'feature:portfolio_insights'])->group(function () {
+            Route::get('/avoid/portfolio/{selection}', [TradingEngineController::class, 'avoidList'])->whereNumber('selection')->name('trading-engine.avoid.portfolio');
+            Route::post('/avoid/portfolio/{selection}/news', [InvestmentScannerController::class, 'scan'])->whereNumber('selection')->middleware('throttle:6,1')->name('trading-engine.avoid.portfolio.run');
+        });
         Route::get('/patterns', [TradingEngineController::class, 'patterns'])->name('trading-engine.patterns');
     });
 
