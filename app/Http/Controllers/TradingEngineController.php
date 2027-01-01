@@ -8,6 +8,8 @@ use App\Models\TradeSetup;
 use App\Services\ArchiveMarketDataService;
 use App\Services\Compliance;
 use App\Services\HighPullbackScanner;
+use App\Services\StockSessionCalendar;
+use App\Services\TimeframeBreakoutScanner;
 use App\Services\TradeCandidateAnalyzer;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -157,9 +159,36 @@ class TradingEngineController extends Controller
         ]);
     }
 
-    public function pullbacks(Request $request, HighPullbackScanner $scanner): View
+    public function breakouts(Request $request, TimeframeBreakoutScanner $scanner): View
     {
-        $closeDates = $scanner->closeDates();
+        $input = $request->validate([
+            'scan' => ['sometimes', 'in:1'],
+            'frame' => ['sometimes', Rule::in(array_keys(TimeframeBreakoutScanner::WINDOWS))],
+            'market_category' => ['sometimes', Rule::in(array_keys(TimeframeBreakoutScanner::BOARDS))],
+            'search' => ['nullable', 'string', 'max:50'],
+        ]);
+        $board = $input['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
+        $frame = $input['frame'] ?? 'day';
+        $search = $input['search'] ?? '';
+        $scan = isset($input['scan']) ? $scanner->scan($board, $frame, $search) : null;
+        $results = null;
+        if ($scan !== null) {
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $results = new LengthAwarePaginator($scan['rows']->forPage($page, 30)->values(), $scan['rows']->count(), 30, $page,
+                ['path' => $request->url(), 'query' => $request->query()]);
+        }
+
+        return view('trading_engine.breakouts', [
+            'windows' => TimeframeBreakoutScanner::WINDOWS,
+            'boards' => TimeframeBreakoutScanner::BOARDS,
+            'board' => $board, 'frame' => $frame, 'search' => $search,
+            'scan' => $scan, 'results' => $results,
+        ]);
+    }
+
+    public function pullbacks(Request $request, HighPullbackScanner $scanner, StockSessionCalendar $calendar): View
+    {
+        $closeDates = $calendar->closeDates();
         $today = now('Asia/Kolkata')->toDateString();
         $asOfDates = array_unique([$today, ...$closeDates]);
         $validated = $request->validate([

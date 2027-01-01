@@ -13,7 +13,7 @@ class MomentumScanner
     private const MAX_CACHE_BYTES = 900 * 1024;
 
     public function __construct(
-        private readonly HighPullbackScanner $calendar,
+        private readonly StockSessionCalendar $calendar,
         private readonly MomentumMetrics $metrics,
     ) {}
 
@@ -24,7 +24,7 @@ class MomentumScanner
     public function scan(array $filters, bool $gaining): array
     {
         $asOf = $filters['as_of'];
-        [$dates, $gaps] = Cache::remember('momentum:dates:'.$asOf, 120, fn (): array => $this->sessions($asOf));
+        [$dates, $gaps] = Cache::remember('momentum:dates:'.$asOf, 120, fn (): array => $this->calendar->sessions($asOf));
         $period = $filters['period'];
         $n = match ($period) {
             'range' => count(array_filter($dates, fn (string $date): bool => $date >= $filters['from'])),
@@ -95,34 +95,6 @@ class MomentumScanner
             'withAngel' => $universe['withAngel'], 'missingLatest' => $universe['missingLatest'],
             'previous' => $dates[count($dates) - 2],
         ];
-    }
-
-    /**
-     * Cross-check recorded trading days without inventing weekday sessions or
-     * treating intraday snapshots more recent than the last close as final.
-     *
-     * @return array{list<string>,list<string>}
-     */
-    private function sessions(string $asOf): array
-    {
-        $dates = $this->calendar->closeDates($asOf);
-        if (! $dates) {
-            return [[], []];
-        }
-
-        $evidence = [];
-        foreach (['daily_52w_highs', 'daily_volume_gainers'] as $table) {
-            $days = DB::table($table)->whereBetween('trade_date', [end($dates), $dates[0]])
-                ->distinct()->pluck('trade_date');
-            foreach ($days as $day) {
-                $evidence[substr($day, 0, 10)] = true;
-            }
-        }
-        $gaps = array_values(array_diff(array_keys($evidence), $dates));
-        $dates = array_merge($dates, $gaps);
-        rsort($dates);
-
-        return [$dates, $gaps];
     }
 
     /**

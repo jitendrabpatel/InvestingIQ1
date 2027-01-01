@@ -1,6 +1,7 @@
 @php
     $tabs = [
         'candidates' => ($showPlans ?? false) && ! ($isEducation ?? false) ? 'Trade Candidates' : 'Breakout Screener',
+        'breakouts' => 'Timeframe Breakouts',
         'pullbacks' => '52W Pullbacks',
         'avoid' => 'Risk Flags',
         'patterns' => 'Chart Patterns',
@@ -16,7 +17,7 @@
                'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800' => ! $active,
            ])>
             {{ $label }}
-            @if($active)
+            @if($active && isset($count))
                 <span class="rounded-full bg-white/70 px-2 text-xs tabular-nums dark:bg-slate-900">{{ number_format($count) }}</span>
             @endif
         </a>
