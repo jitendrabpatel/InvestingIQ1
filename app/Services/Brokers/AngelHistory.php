@@ -21,6 +21,8 @@ class AngelHistory
 {
     public const TABLE = 'angel_price_histories';
 
+    private const BACKFILL = 'angel_history_backfill';
+
     private const DISCOVER = 'angel_momentum_new_listings';
 
     private const LOCK = 'angel-history:process';
@@ -293,11 +295,11 @@ class AngelHistory
 
                     continue;
                 }
-                if ($daily && ! $stock->auto_update && in_array($stock->status, ['pending', 'ready'], true)) {
+                if ($daily && ! $stock->auto_update && in_array($stock->status, ['pending', 'ready', 'failed'], true)) {
                     $enable[] = $stock->id;
                 }
                 $needsHistory = $stock->from_date > $from && ($stock->first_date === null || $stock->first_date > $from);
-                if ($stock->status === 'pending' && $needsHistory) {
+                if (in_array($stock->status, ['pending', 'failed'], true) && $needsHistory) {
                     $extend[$from][] = $stock->id;
                 }
                 if ($stock->status === 'ready' && ($needsHistory || $stock->to_date < $to)) {
@@ -309,11 +311,11 @@ class AngelHistory
                 $queued += DB::table(self::TABLE)->insertOrIgnore($rows);
             }
             if ($enable) {
-                DB::table(self::TABLE)->whereIn('stock_id', $enable)->whereIn('status', ['ready', 'pending'])
+                DB::table(self::TABLE)->whereIn('stock_id', $enable)->whereIn('status', ['ready', 'pending', 'failed'])
                     ->update(['auto_update' => true]);
             }
             foreach ($extend as $from => $ids) {
-                DB::table(self::TABLE)->whereIn('stock_id', $ids)->where('status', 'pending')
+                DB::table(self::TABLE)->whereIn('stock_id', $ids)->whereIn('status', ['pending', 'failed'])
                     ->where('from_date', '>', $from)->update(['from_date' => $from]);
             }
             foreach ($refresh as $from => $ids) {
@@ -327,6 +329,62 @@ class AngelHistory
         }
 
         return $queued;
+    }
+
+    public function startMarketSync(): int
+    {
+        $queued = $this->queueMomentum(daily: true);
+        if (AppSetting::get(self::BACKFILL) === null) {
+            $last = DB::table(self::TABLE)->where('sessions', '>', 0)->max('stock_id');
+            AppSetting::set(self::BACKFILL, ['cursor' => 0, 'last' => (int) $last, 'checked' => 0]);
+        }
+        $this->manager->start();
+
+        return $queued;
+    }
+
+    /** @return array{marketStarted:bool,checkingSaved:bool,savedChecked:int} */
+    public function syncStatus(): array
+    {
+        $check = AppSetting::get(self::BACKFILL);
+
+        return [
+            'marketStarted' => $check !== null,
+            'savedChecked' => $check['checked'] ?? 0,
+            'checkingSaved' => $check && $check['cursor'] < $check['last'],
+        ];
+    }
+
+    /**
+     * Older downloads may predate the shared price table. Work under the same
+     * lock as downloads and keep this pass bounded even when the queue is empty.
+     */
+    private function backfillSavedPrices(): void
+    {
+        $check = AppSetting::get(self::BACKFILL);
+        if (! $check || $check['cursor'] >= $check['last']) {
+            return;
+        }
+        $stocks = Stock::query()->join(self::TABLE.' as h', 'h.stock_id', '=', 'stocks.id')
+            ->where('h.sessions', '>', 0)->where('h.stock_id', '>', $check['cursor'])
+            ->where('h.stock_id', '<=', $check['last'])->orderBy('h.stock_id')
+            ->limit(12)->get(['stocks.id', 'stocks.symbol', 'stocks.series']);
+        $through = $this->lastCompletedDate()->toDateString();
+        $started = microtime(true);
+        foreach ($stocks as $stock) {
+            $known = DB::table('ohlcv_bars')->where('stock_id', $stock->id)->pluck('bar_date')->flip()->all();
+            $missing = iterator_to_array($this->missingChartBars($stock, $known, $through));
+            $this->syncOhlcvBars($stock->id, $missing, missingOnly: true);
+            $check['cursor'] = $stock->id;
+            $check['checked']++;
+            if (microtime(true) - $started >= 2) {
+                break;
+            }
+        }
+        if ($stocks->isEmpty()) {
+            $check['cursor'] = $check['last'];
+        }
+        AppSetting::set(self::BACKFILL, $check);
     }
 
     private function queueUpdates(): void
@@ -363,6 +421,7 @@ class AngelHistory
 
                 return null;
             }
+            $this->backfillSavedPrices();
             $this->queueUpdates();
             $pending = DB::table(self::TABLE)->where('status', 'pending')
                 ->where(function (Builder $query): void {
@@ -528,7 +587,7 @@ class AngelHistory
      *
      * @param  array<string, array{open: float, high: float, low: float, close: float, volume: int}>  $bars
      */
-    public function syncOhlcvBars(int $stockId, array $bars): int
+    public function syncOhlcvBars(int $stockId, array $bars, bool $missingOnly = false): int
     {
         if ($bars === []) {
             return 0;
@@ -566,7 +625,9 @@ class AngelHistory
                 ];
             }
 
-            if ($rows !== []) {
+            if ($missingOnly && $rows !== []) {
+                $written += DB::table('ohlcv_bars')->insertOrIgnore($rows);
+            } elseif ($rows !== []) {
                 DB::table('ohlcv_bars')->upsert(
                     $rows,
                     ['stock_id', 'bar_date'],
@@ -616,7 +677,7 @@ class AngelHistory
      * Older downloads can predate automatic sync. Fill gaps without modifying
      * shared prices or making broker requests when someone views a chart.
      *
-     * @param  array<string,object>  $sessions
+     * @param  array<string,object|int>  $sessions
      * @return iterable<string,array{open: float, high: float, low: float, close: float, volume: int}>
      */
     public function missingChartBars(Stock $stock, array $sessions, string $through): iterable

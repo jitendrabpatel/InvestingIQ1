@@ -42,8 +42,6 @@ class AngelHistoryController extends Controller
 
         return view('admin.imports.angel-history', [
             'enabled' => $enabled,
-            'configured' => $provider->supportsDirectLogin(),
-            'coverage' => $enabled ? $this->history->momentumCoverage() : null,
             'hasToken' => $enabled && $this->manager->hasToken(),
             'source' => $provider->credentialSource(),
             'selected' => $selected,
@@ -72,10 +70,20 @@ class AngelHistoryController extends Controller
 
         $source = $request->input('source', 'manual');
         $request->validate([
-            'source' => ['sometimes', 'in:52wh,manual,momentum'],
-            'years' => ['exclude_if:source,momentum', 'required', 'integer', 'in:1,2,3,5,10,15,20'],
+            'source' => ['sometimes', 'in:52wh,manual,momentum,market'],
+            'years' => ['exclude_if:source,momentum,market', 'required', 'integer', 'in:1,2,3,5,10,15,20'],
             'daily' => ['sometimes', 'boolean'],
         ]);
+
+        if ($source === 'market') {
+            if (! $this->history->momentumCoverage()['eligible']) {
+                return back()->with('error', 'No eligible shares found. Refresh the NSE directory under Advanced options first.');
+            }
+            $queued = $this->history->startMarketSync();
+
+            return to_route('admin.angel.index')->withFragment('angel-progress')
+                ->with('success', 'Daily updates enabled. '.number_format($queued).' additional stocks queued. Saved progress is kept.');
+        }
 
         if ($source === 'momentum') {
             $queued = $this->history->queueMomentum($request->boolean('daily'));
@@ -250,7 +258,7 @@ class AngelHistoryController extends Controller
             ->when($filter !== 'all', fn ($query) => $query->where('status', $filter))
             ->orderByDesc('requested_at')->orderBy('symbol')
             ->paginate(50, ['stock_id', 'symbol', 'status', 'from_date', 'to_date', 'next_end', 'first_date', 'last_date', 'sessions', 'auto_update', 'error', 'retry_at'])
-            ->withPath(route('admin.angel.index'))->appends(['filter' => $filter])->fragment('angel-progress');
+            ->withPath(route('admin.angel.index'))->appends(['filter' => $filter])->fragment('angel-stocks');
         foreach ($items as $row) {
             $end = CarbonImmutable::parse($row->to_date);
             $total = $end->diffInDays($row->from_date, true) + 1;
@@ -259,6 +267,10 @@ class AngelHistoryController extends Controller
         }
 
         return [
+            'coverage' => $this->history->momentumCoverage(),
+            ...$this->history->syncStatus(),
+            'configured' => $this->history->provider()->supportsDirectLogin(),
+            'latestPrice' => DB::table(AngelHistory::TABLE)->max('last_date'),
             'items' => $items,
             'manager' => $this->manager->stats(),
             'filter' => $filter,

@@ -450,7 +450,7 @@ class AngelHistoryTest extends TestCase
         DB::table('ohlcv_bars')->insert([
             'stock_id' => $this->stock->id, 'bar_date' => '2026-12-24', 'close' => 103, 'volume' => 110, 'source' => 'NSE',
         ]);
-        $this->get(route('admin.angel.index'))->assertOk()->assertSeeText('Queue market history');
+        $this->get(route('admin.angel.index'))->assertOk()->assertSeeText('Download & sync');
         $this->post(route('admin.angel.start'), ['source' => 'momentum', 'daily' => 1])->assertRedirect();
         Http::assertNothingSent();
         $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'auto_update' => 1, 'from_date' => '2024-12-29']);
@@ -563,6 +563,109 @@ class AngelHistoryTest extends TestCase
         $this->assertDatabaseHas(AngelHistory::TABLE, [
             'symbol' => 'SAMPLE', 'status' => 'pending', 'from_date' => '2026-12-29', 'next_end' => '2026-12-30', 'sessions' => 2,
         ]);
+    }
+
+    public function test_one_action_starts_market_downloads_and_keeps_new_prices_available_to_scans_and_charts(): void
+    {
+        $this->fakeBroker();
+        $url = route('admin.angel.start');
+        $this->post($url, ['source' => 'market'])->assertRedirect(route('admin.angel.index').'#angel-progress');
+        $this->assertSame('running', app(AngelDownloadManager::class)->mode());
+        $this->assertTrue(app(AngelHistory::class)->momentumCoverage()['discover']);
+        $this->assertDatabaseHas(AngelHistory::TABLE, [
+            'symbol' => 'SAMPLE', 'from_date' => '2024-12-29', 'status' => 'pending', 'auto_update' => true,
+        ]);
+        Http::assertNothingSent();
+        $this->postJson(route('admin.angel.tick'))->assertOk()->assertJsonPath('processed', 1);
+        $this->assertDatabaseHas('ohlcv_bars', ['stock_id' => $this->stock->id, 'close' => 105]);
+        $this->getJson(route('stocks.chart', 'SAMPLE'))->assertJsonPath('candles.0.close', 105);
+        $this->get(route('admin.angel.progress'))->assertOk()->assertSeeText('Daily updates on')->assertSeeText('Pause');
+        $this->travel(1)->day();
+        $this->postJson(route('admin.angel.tick'))->assertOk()->assertJsonPath('processed', 1);
+        $this->assertDatabaseCount('ohlcv_bars', 2);
+    }
+
+    public function test_market_sync_repairs_older_saved_prices_in_resumable_batches_without_overwriting_nse(): void
+    {
+        $history = app(AngelHistory::class);
+        $symbols = ['SAMPLE'];
+        foreach (range(1, 24) as $number) {
+            $symbols[] = Stock::create(['symbol' => 'OLD'.$number, 'series' => 'EQ'])->symbol;
+        }
+        $history->request($symbols, 2, false);
+        $bar = ['open' => 100, 'high' => 110, 'low' => 98, 'close' => 105, 'volume' => 150];
+        DB::table(AngelHistory::TABLE)->update([
+            'status' => 'ready', 'sessions' => 2, 'first_date' => '2026-12-28', 'last_date' => '2026-12-29',
+            'bars' => json_encode(['2026-12-28' => $bar, '2026-12-29' => $bar], JSON_THROW_ON_ERROR),
+        ]);
+        DB::table('ohlcv_bars')->insert(['stock_id' => $this->stock->id, 'bar_date' => '2026-12-29', 'source' => 'NSE', 'close' => 110]);
+        $this->post(route('admin.angel.start'), ['source' => 'market'])->assertRedirect();
+        $this->assertDatabaseCount('ohlcv_bars', 1);
+        $this->postJson(route('admin.angel.tick'))->assertOk();
+        $partial = DB::table('ohlcv_bars')->count();
+        $this->assertGreaterThan(1, $partial);
+        $this->assertLessThan(50, $partial);
+        $this->get(route('admin.angel.progress'))->assertSeeText('Checking older downloads');
+        $this->post(route('admin.angel.manager', 'stop'));
+        $this->postJson(route('admin.angel.tick'))->assertOk();
+        $this->assertDatabaseCount('ohlcv_bars', $partial);
+        $this->post(route('admin.angel.manager', 'start'));
+        foreach (range(1, 4) as $batch) {
+            $this->postJson(route('admin.angel.tick'))->assertOk();
+        }
+        $this->assertDatabaseCount('ohlcv_bars', 50);
+        $this->assertDatabaseHas('ohlcv_bars', ['stock_id' => $this->stock->id, 'source' => 'NSE', 'close' => 110]);
+        $this->get(route('admin.angel.progress'))->assertDontSeeText('Checking older downloads');
+        Http::assertNothingSent();
+    }
+
+    public function test_market_page_distinguishes_a_completed_partial_queue_from_market_coverage(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 2, false);
+        $history->process(1);
+        Stock::create(['symbol' => 'NEWCO', 'series' => 'EQ']);
+        $this->get(route('admin.angel.index'))->assertOk()->assertSeeText('Current queue')
+            ->assertSeeText('Sync will add 1 more stock')->assertSeeText('Advanced options');
+        $this->post(route('admin.angel.start'), ['source' => 'market'])->assertRedirect();
+        $this->get(route('admin.angel.progress'))->assertSeeText('1 / 2')->assertDontSeeText('Sync will add');
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'status' => 'ready', 'auto_update' => true]);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'NEWCO', 'status' => 'pending', 'auto_update' => true]);
+    }
+
+    public function test_switching_to_market_sync_keeps_pauses_and_enrols_retryable_stocks_in_daily_updates(): void
+    {
+        $this->fakeBroker();
+        Stock::create(['symbol' => 'ONHOLD', 'series' => 'EQ']);
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE', 'ONHOLD'], 1, false);
+        DB::table(AngelHistory::TABLE)->where('symbol', 'SAMPLE')->update(['status' => 'failed', 'retries' => 1]);
+        DB::table(AngelHistory::TABLE)->where('symbol', 'ONHOLD')->update(['status' => 'paused']);
+        $this->post(route('admin.angel.start'), ['source' => 'market'])->assertRedirect();
+        $this->assertDatabaseHas(AngelHistory::TABLE, [
+            'symbol' => 'SAMPLE', 'status' => 'pending', 'from_date' => '2024-12-29', 'auto_update' => true,
+        ]);
+        $this->assertDatabaseHas(AngelHistory::TABLE, [
+            'symbol' => 'ONHOLD', 'status' => 'paused', 'from_date' => '2025-12-29', 'auto_update' => false,
+        ]);
+        $this->postJson(route('admin.angel.tick'))->assertOk()->assertJsonPath('processed', 1);
+        $this->travel(1)->day();
+        $this->postJson(route('admin.angel.tick'))->assertOk()->assertJsonPath('processed', 1);
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['symbol' => 'SAMPLE', 'sessions' => 2]);
+    }
+
+    public function test_market_sync_cannot_start_without_live_admin_access_and_credentials(): void
+    {
+        $url = route('admin.angel.start');
+        config(['app.env' => 'local']);
+        $this->post($url, ['source' => 'market'])->assertForbidden();
+        config(['app.env' => 'production', 'brokers.providers.angelone.admin_env' => [], 'brokers.providers.angelone.direct' => []]);
+        $this->post($url, ['source' => 'market'])->assertSessionHas('error');
+        $this->actingAs(User::factory()->subscribed('PRO')->create())->post($url, ['source' => 'market'])->assertRedirect();
+        $this->assertDatabaseEmpty(AngelHistory::TABLE);
+        $this->assertSame('scheduled', app(AngelDownloadManager::class)->mode());
+        Http::assertNothingSent();
     }
 
     public function test_market_queue_is_production_admin_only(): void

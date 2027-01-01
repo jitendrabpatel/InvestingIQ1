@@ -1,7 +1,7 @@
 <details id="angel-scheduler" class="glass-card scroll-mt-24 rounded-2xl p-4 sm:px-6">
     <summary class="cursor-pointer font-bold">External scheduler <span class="ml-2 text-sm font-medium" data-token-state>{{ $hasToken ? 'Token active' : 'Set up' }}</span></summary>
     <div class="mt-3 space-y-3 text-sm">
-        <p>For unattended downloads, schedule an HTTPS POST every minute with an empty body and a 30-second timeout. Use the URL below and set the Authorization header to <code>Bearer YOUR_TOKEN</code>. Press Start downloads in the manager.</p>
+        <p>For unattended downloads, schedule an HTTPS POST every minute with an empty body and a 30-second timeout. Use the URL below and set the Authorization header to <code>Bearer YOUR_TOKEN</code>. Start the sync on this page first.</p>
         <label class="block font-semibold">Scheduler URL
             <input class="mt-1 block w-full rounded-xl border border-slate-300 bg-transparent p-3 font-mono text-sm dark:border-slate-600" readonly value="{{ secure_url(route('angel.external', [], false)) }}" onclick="this.select()">
         </label>
