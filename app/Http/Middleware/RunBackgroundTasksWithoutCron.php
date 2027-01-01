@@ -25,7 +25,7 @@ class RunBackgroundTasksWithoutCron
 
     public function terminate(Request $request, Response $response): void
     {
-        if (! $request->routeIs('admin.angel.*', 'angel.external')) {
+        if (! $response->isServerError() && ! $request->routeIs('admin.angel.*', 'angel.external')) {
             $this->tasks->runFromWebIfDue();
         }
     }

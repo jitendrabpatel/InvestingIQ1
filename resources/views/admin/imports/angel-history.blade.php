@@ -272,6 +272,7 @@
             if (data.processed) nextBatch = Date.now() + 50000;
             message.textContent = '';
         } catch {
+            nextBatch = Date.now() + 30000;
             message.textContent = 'Could not confirm this batch. Retrying automatically. Reload if your session expired.';
         } finally {
             processing = false;
@@ -301,6 +302,9 @@
                 if (!panel.querySelector('[data-running="yes"]')) message.textContent = '';
             } catch {
                 message.textContent = 'Progress unavailable. Retrying automatically. Reload if your session expired.';
+                nextBatch = Math.max(nextBatch, Date.now() + 30000);
+                setTimeout(refresh, 30000);
+                return;
             } finally {
                 clearTimeout(timer);
             }

@@ -3,6 +3,11 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+// The web connector applies this at runtime, even when Artisan builds the configuration cache.
+$persistentWeb = (bool) env('DB_PERSISTENT', env('APP_ENV') === 'production'
+    && ! env('DB_URL')
+    && in_array(env('DB_HOST', '127.0.0.1'), ['127.0.0.1', 'localhost'], true));
+
 return [
 
     /*
@@ -47,6 +52,7 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
+            'persistent_web' => $persistentWeb,
             'mask_bindings_in_exception_messages' => true,
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
@@ -68,6 +74,7 @@ return [
 
         'mariadb' => [
             'driver' => 'mariadb',
+            'persistent_web' => $persistentWeb,
             'mask_bindings_in_exception_messages' => true,
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),

@@ -286,9 +286,12 @@
     };
 
     let listTimer = null;
+    let listing = false;
     const refresh = async () => {
         clearTimeout(listTimer);
-        let busy = true;
+        if (document.hidden || listing) return;
+        listing = true;
+        let delay = 30000;
         try {
             const response = await fetch(panel.dataset.listUrl, { headers: { Accept: 'application/json' } });
             if (response.ok) {
@@ -312,10 +315,12 @@
                         .find((node) => node.textContent === focused.textContent);
                     control?.focus({ preventScroll: true });
                 }
-                busy = imports.some((item) => ['uploading', 'uploaded', 'validating', 'processing', 'finalizing'].includes(item.status));
+                const busy = imports.some((item) => ['uploading', 'uploaded', 'validating', 'processing', 'finalizing'].includes(item.status));
+                delay = busy ? 3000 : 20000;
             }
         } catch (error) { /* try again */ }
-        listTimer = setTimeout(refresh, busy ? 3000 : 20000);
+        listing = false;
+        listTimer = setTimeout(refresh, delay);
     };
     refresh();
 
@@ -339,14 +344,18 @@
             element('li', '', `${failure.scheme_name} (${failure.scheme_code}), ${failure.attempts} attempts: ${failure.error}`)));
         return running;
     };
+    let checkingSync = false;
     const pollSync = async () => {
         clearTimeout(syncTimer);
-        let running = true;
+        if (document.hidden || checkingSync) return;
+        checkingSync = true;
+        let delay = 30000;
         try {
             const response = await fetch(sync.dataset.statusUrl, { headers: { Accept: 'application/json' } });
-            if (response.ok) { running = renderSync(await response.json()); }
+            if (response.ok) { delay = renderSync(await response.json()) ? 5000 : 60000; }
         } catch (error) { /* try again */ }
-        syncTimer = setTimeout(pollSync, running ? 5000 : 60000);
+        checkingSync = false;
+        syncTimer = setTimeout(pollSync, delay);
     };
     const syncAction = async (url) => {
         const response = await post(url);
@@ -357,6 +366,12 @@
     $('sync-retry').addEventListener('click', () => syncAction(sync.dataset.retryUrl.replace('__RUN__', runId)));
     $('sync-cancel').addEventListener('click', () => syncAction(sync.dataset.cancelUrl.replace('__RUN__', runId)));
     pollSync();
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            refresh();
+            pollSync();
+        }
+    });
 })();
 </script>
 @endpush

@@ -200,12 +200,24 @@
         window.location.reload();
     };
 
+    let polling = false;
+    let retryAfter = 0;
     const poll = async () => {
+        if (document.hidden || polling || Date.now() < retryAfter) return;
+        polling = true;
         try {
             const response = await fetch(statusUrl, { headers: { Accept: 'application/json' } });
+            if (response.status === 503 || response.status === 429) {
+                retryAfter = Date.now() + 30000;
+                return;
+            }
             const state = await response.json();
             if (state.state === 'running') { render(state); } else if (state.state === 'done' || state.state === 'failed') { finish(state); } else { window.clearInterval(timer); button.disabled = false; label.textContent = '↻ Refresh 360°'; progress.classList.add('hidden'); }
-        } catch (error) { /* keep polling: a single failed check should not stop the refresh */ }
+        } catch (error) {
+            retryAfter = Date.now() + 30000;
+        } finally {
+            polling = false;
+        }
     };
 
     button.addEventListener('click', async () => {

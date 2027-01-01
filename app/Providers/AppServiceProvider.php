@@ -11,13 +11,13 @@ use App\Services\Settings\SystemSettings;
 use App\Services\Sms\LogSmsGateway;
 use App\Services\Sms\SmsGateway;
 use App\Services\Sms\TwilioSmsGateway;
-use Illuminate\Database\LostConnectionDetector;
+use App\Support\ResilientMySqlConnector;
+use Illuminate\Database\Connectors\MariaDbConnector;
+use Illuminate\Database\Connectors\MySqlConnector;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
-use PDOException;
-use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,9 +26,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // MySQL 2002 here means the connection failed before a statement could reach the server.
-        LostConnectionDetector::detectUsing(static fn (Throwable $error): bool => $error instanceof PDOException
-            && str_starts_with($error->getMessage(), 'SQLSTATE[HY000] [2002] Operation not permitted'));
+        foreach (['mysql' => MySqlConnector::class, 'mariadb' => MariaDbConnector::class] as $name => $driver) {
+            $this->app->scoped('db.connector.'.$name, fn (): ResilientMySqlConnector => new ResilientMySqlConnector(
+                $this->app->make($driver), ! $this->app->runningInConsole(),
+            ));
+        }
 
         $this->app->singleton(FeatureAccess::class);
         $this->app->singleton(SystemSettings::class);

@@ -7,11 +7,12 @@ use App\Http\Middleware\EnsureResearchClientOnboarded;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\RequireReferralApproval;
 use App\Http\Middleware\RunBackgroundTasksWithoutCron;
-use Illuminate\Database\LostConnectionDetector;
+use App\Support\DatabaseFailure;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -31,11 +32,24 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(function (PDOException $error): ?bool {
+            if (! DatabaseFailure::unavailable($error)) {
+                return null;
+            }
+
+            Log::error('Database unavailable', [
+                'driver_code' => DatabaseFailure::driverCode($error),
+                'operation_not_permitted' => str_contains(($error->getPrevious() ?? $error)->getMessage(), 'Operation not permitted'),
+                'route' => request()->route()?->getName(),
+                'method' => request()->method(),
+                'console' => app()->runningInConsole(),
+            ]);
+
+            return false;
+        });
+
         $exceptions->render(function (PDOException $error, Request $request): ?Response {
-            $cause = $error->getPrevious() ?? $error;
-            $code = (int) ($error->errorInfo[1] ?? $cause->getCode());
-            if (! in_array($code, [1040, 1203, 2002, 2003, 2006, 2013], true)
-                && ! (new LostConnectionDetector)->causedByLostConnection($cause)) {
+            if (! DatabaseFailure::unavailable($error)) {
                 return null;
             }
 
