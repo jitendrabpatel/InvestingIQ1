@@ -7,6 +7,8 @@
 
     @include('trading_engine._tabs', ['count' => $totalRejected])
 
+    @include('trading_engine._market-risk')
+
     <!-- Diagnostic Banner -->
     <div data-phone-fold="About risk flags" class="contents">
     <div class="glass-panel p-5 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-gradient-to-r from-rose-50/80 via-white to-white dark:from-rose-950/20 dark:to-slate-900 flex items-start space-x-4">
@@ -25,7 +27,7 @@
     </div>
 
     <!-- Search & Filter Bar -->
-    <div class="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div id="stock-flags" class="glass-panel scroll-mt-24 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
     <x-ui.filter-drawer id="avoid-filters" label="Risk filters"
         :context="$marketCategories[$marketCategory]" :searchable="true"
         :defaults="['search' => null, 'market_category' => 'MAIN_BOARD', 'reason' => 'ALL']">
@@ -59,7 +61,7 @@
     </x-ui.filter-drawer>
 
         <div class="text-xs text-slate-600 dark:text-slate-400">
-            Total Rejections: <span class="font-bold text-rose-600 dark:text-rose-400">{{ $totalRejected }}</span>
+            Stock flags <span class="font-bold text-rose-600 dark:text-rose-400">{{ $totalRejected }}</span>
         </div>
     </div>
 
@@ -106,7 +108,7 @@
                     @empty
                         <tr data-empty-state>
                             <td colspan="{{ $showPlans ? 5 : 3 }}" class="py-12 text-center text-slate-500 dark:text-slate-400">
-                                No rejected stocks matching criteria.
+                                No stock flags match these filters. Market headlines are shown separately above.
                             </td>
                         </tr>
                     @endforelse

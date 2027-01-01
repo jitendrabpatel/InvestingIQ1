@@ -29,6 +29,12 @@ Schedule::command('insights:fetch-deals')
     ->timezone('Asia/Kolkata')
     ->withoutOverlapping(30);
 
+Schedule::command('insights:market-risk')
+    ->environments('production')
+    ->everyThirtyMinutes()
+    ->skip(fn (): bool => BackgroundTasks::$runningFromWeb)
+    ->withoutOverlapping(5);
+
 // Keep every held stock's 360 report fresh overnight, so the page opens with current readings.
 Schedule::command('insights:refresh')
     ->weekdays()

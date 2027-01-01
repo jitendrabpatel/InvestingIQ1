@@ -176,8 +176,13 @@ class NewsImporter
                 $title = trim(Str::beforeLast($title, ' - '.$publisher));
             }
 
+            $date = trim((string) $item->pubDate);
+            if ($date === '') {
+                continue;
+            }
+
             try {
-                $published = Carbon::parse((string) $item->pubDate);
+                $published = Carbon::parse($date);
             } catch (\Throwable) {
                 continue;
             }
@@ -222,9 +227,9 @@ class NewsImporter
         return '"'.$this->cleanName($stock).'" ('.$sites.') when:7d';
     }
 
-    private function feedUrl(string $query): string
+    public function feedUrl(string $query, string $region = 'IN'): string
     {
-        return self::FEED_URL.'?'.http_build_query(['q' => $query, 'hl' => 'en-IN', 'gl' => 'IN', 'ceid' => 'IN:en']);
+        return self::FEED_URL.'?'.http_build_query(['q' => $query, 'hl' => 'en-'.$region, 'gl' => $region, 'ceid' => $region.':en']);
     }
 
     private function cleanName(Stock $stock): string

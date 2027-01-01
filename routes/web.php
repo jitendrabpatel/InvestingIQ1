@@ -345,6 +345,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/breakouts', [TradingEngineController::class, 'breakouts'])->name('trading-engine.breakouts');
         Route::get('/pullbacks', [TradingEngineController::class, 'pullbacks'])->name('trading-engine.pullbacks');
         Route::get('/avoid', [TradingEngineController::class, 'avoidList'])->name('trading-engine.avoid');
+        Route::post('/avoid/news', [TradingEngineController::class, 'scanMarketNews'])->middleware('throttle:6,1')->name('trading-engine.avoid.news');
         Route::get('/patterns', [TradingEngineController::class, 'patterns'])->name('trading-engine.patterns');
     });
 

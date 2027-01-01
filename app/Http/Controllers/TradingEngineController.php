@@ -8,9 +8,12 @@ use App\Models\TradeSetup;
 use App\Services\ArchiveMarketDataService;
 use App\Services\Compliance;
 use App\Services\HighPullbackScanner;
+use App\Services\Insights\MarketBreadth;
+use App\Services\Insights\MarketRiskScanner;
 use App\Services\StockSessionCalendar;
 use App\Services\TimeframeBreakoutScanner;
 use App\Services\TradeCandidateAnalyzer;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -292,13 +295,9 @@ class TradingEngineController extends Controller
     /**
      * Risk Flags: stocks that fail a screening rule, with the reason (shown as data, not as sell calls).
      */
-    public function avoidList(Request $request, Compliance $compliance): View
+    public function avoidList(Request $request, Compliance $compliance, MarketRiskScanner $scanner, MarketBreadth $breadth): View
     {
-        $validated = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'reason' => ['nullable', 'string', 'max:100'],
-            'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
-        ]);
+        $validated = $this->riskFilters($request);
         $marketCategory = $validated['market_category'] ?? Stock::DEFAULT_MARKET_CATEGORY;
         $query = TradeSetup::with('stock.marketIndices')
             ->where('status', 'REJECTED');
@@ -307,14 +306,14 @@ class TradingEngineController extends Controller
             $query->whereHas('stock', fn ($stockQuery) => $stockQuery->marketCategory($marketCategory));
         }
 
-        if ($search = trim($request->get('search', ''))) {
+        if ($search = trim($validated['search'] ?? '')) {
             $query->whereHas('stock', function ($q) use ($search) {
                 $q->where('symbol', 'LIKE', "%{$search}%")
                     ->orWhere('company_name', 'LIKE', "%{$search}%");
             });
         }
 
-        if ($reason = $request->get('reason')) {
+        if ($reason = $validated['reason'] ?? null) {
             if ($reason !== 'ALL') {
                 $query->where('rejection_reason', 'LIKE', "%{$reason}%");
             }
@@ -325,7 +324,29 @@ class TradingEngineController extends Controller
         $showPlans = $compliance->mayShowRecommendations($request->user());
         $marketCategories = Stock::MARKET_CATEGORIES;
 
-        return view('trading_engine.avoid', compact('rejected', 'totalRejected', 'marketCategory', 'marketCategories', 'showPlans'));
+        $marketNews = $scanner->report();
+        $marketBreadth = $breadth->latest();
+
+        return view('trading_engine.avoid', compact('marketNews', 'marketBreadth', 'rejected', 'totalRejected', 'marketCategory', 'marketCategories', 'showPlans'));
+    }
+
+    public function scanMarketNews(Request $request, MarketRiskScanner $scanner): RedirectResponse
+    {
+        $filters = $this->riskFilters($request);
+        $ran = $scanner->refresh();
+
+        return redirect()->route('trading-engine.avoid', $filters)
+            ->with('news_reused', ! $ran);
+    }
+
+    /** @return array{search?: ?string, reason?: ?string, market_category?: ?string} */
+    private function riskFilters(Request $request): array
+    {
+        return $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'reason' => ['nullable', 'string', 'max:100'],
+            'market_category' => ['nullable', Rule::in(array_keys(Stock::MARKET_CATEGORIES))],
+        ]);
     }
 
     /**
