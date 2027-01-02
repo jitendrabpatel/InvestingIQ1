@@ -5,8 +5,10 @@ use App\Http\Middleware\EnforceSingleDevice;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureResearchClientOnboarded;
 use App\Http\Middleware\ForcePasswordChange;
+use App\Http\Middleware\RecordPortalDiagnostics;
 use App\Http\Middleware\RequireReferralApproval;
 use App\Http\Middleware\RunBackgroundTasksWithoutCron;
+use App\Services\PortalDiagnostics;
 use App\Support\DatabaseFailure;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(RecordPortalDiagnostics::class);
         $middleware->web(append: [EnforceSingleDevice::class, RequireReferralApproval::class, ForcePasswordChange::class, RunBackgroundTasksWithoutCron::class]);
         // Razorpay cannot send a CSRF token; its webhook is authenticated by signature instead.
         $middleware->validateCsrfTokens(except: ['payment/webhook']);
@@ -37,6 +40,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            $console = app()->runningInConsole();
+            $request = $console ? null : request();
+            app(PortalDiagnostics::class)->record('application_exception', [
+                'facility' => $console ? 'console' : ($request?->route()?->getName() ?? 'unmatched'),
+                'method' => $console ? 'CLI' : ($request?->method() ?? 'UNKNOWN'),
+                'exception_type' => class_basename($error),
+                'exception_code' => is_numeric($error->getCode()) ? (int) $error->getCode() : null,
+            ]);
+
             Log::error('Database unavailable', [
                 'driver_code' => DatabaseFailure::driverCode($error),
                 'operation_not_permitted' => str_contains(($error->getPrevious() ?? $error)->getMessage(), 'Operation not permitted'),
@@ -46,6 +58,17 @@ return Application::configure(basePath: dirname(__DIR__))
             ]);
 
             return false;
+        });
+
+        $exceptions->report(function (Throwable $exception): void {
+            $console = app()->runningInConsole();
+            $request = $console ? null : request();
+            app(PortalDiagnostics::class)->record('application_exception', [
+                'facility' => $console ? 'console' : ($request?->route()?->getName() ?? 'unmatched'),
+                'method' => $console ? 'CLI' : ($request?->method() ?? 'UNKNOWN'),
+                'exception_type' => class_basename($exception),
+                'exception_code' => is_numeric($exception->getCode()) ? (int) $exception->getCode() : null,
+            ]);
         });
 
         $exceptions->render(function (PDOException $error, Request $request): ?Response {

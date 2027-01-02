@@ -208,6 +208,8 @@ Route::middleware(['auth', 'check.tier:admin'])->prefix('admin')->group(function
     Route::put('/compliance/holdings', [AdminComplianceController::class, 'updateHoldings'])->name('admin.compliance.holdings');
     Route::get('/compliance/log.csv', [AdminComplianceController::class, 'exportLog'])->name('admin.compliance.export');
     Route::get('/system', [AdminSystemController::class, 'index'])->name('admin.system.index');
+    Route::get('/system/diagnostics/download', [AdminSystemController::class, 'downloadDiagnostics'])
+        ->middleware('throttle:6,1')->name('admin.system.diagnostics.download');
     Route::post('/system/warm-mutual-funds', [AdminSystemController::class, 'warmMutualFunds'])->middleware('throttle:6,1')->name('admin.system.warm-mutual-funds');
     Route::post('/imports/angel/manager/{action}', [AngelDownloadController::class, 'control'])
         ->whereIn('action', ['start', 'stop', 'retry'])->middleware('throttle:30,1,angel-manager')->name('admin.angel.manager');

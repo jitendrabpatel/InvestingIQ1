@@ -1,38 +1,38 @@
 {
-  "_fonts-C9MNnjVw.css": {
-    "file": "assets/fonts-C9MNnjVw.css",
-    "src": "_fonts-C9MNnjVw.css"
+  "_fonts-Dw3MxqqW.css": {
+    "file": "assets/fonts-Dw3MxqqW.css",
+    "src": "_fonts-Dw3MxqqW.css"
   },
   "_instrument-sans-400-normal-D1W7dsQl.woff": {
     "file": "assets/instrument-sans-400-normal-D1W7dsQl.woff",
     "src": "_instrument-sans-400-normal-D1W7dsQl.woff"
   },
-  "_instrument-sans-400-normal-DRC__1Mx.woff2": {
-    "file": "assets/instrument-sans-400-normal-DRC__1Mx.woff2",
-    "src": "_instrument-sans-400-normal-DRC__1Mx.woff2"
-  },
-  "_instrument-sans-500-normal-Dk9ku72i.woff2": {
-    "file": "assets/instrument-sans-500-normal-Dk9ku72i.woff2",
-    "src": "_instrument-sans-500-normal-Dk9ku72i.woff2"
+  "_instrument-sans-400-normal-fF1nkbBN.woff2": {
+    "file": "assets/instrument-sans-400-normal-fF1nkbBN.woff2",
+    "src": "_instrument-sans-400-normal-fF1nkbBN.woff2"
   },
   "_instrument-sans-500-normal-Z6ESRlEs.woff": {
     "file": "assets/instrument-sans-500-normal-Z6ESRlEs.woff",
     "src": "_instrument-sans-500-normal-Z6ESRlEs.woff"
   },
-  "_instrument-sans-600-normal-B7fBEWYG.woff2": {
-    "file": "assets/instrument-sans-600-normal-B7fBEWYG.woff2",
-    "src": "_instrument-sans-600-normal-B7fBEWYG.woff2"
+  "_instrument-sans-500-normal-_R5RcWEg.woff2": {
+    "file": "assets/instrument-sans-500-normal-_R5RcWEg.woff2",
+    "src": "_instrument-sans-500-normal-_R5RcWEg.woff2"
   },
   "_instrument-sans-600-normal-B9e8oLYv.woff": {
     "file": "assets/instrument-sans-600-normal-B9e8oLYv.woff",
     "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
+  },
+  "_instrument-sans-600-normal-CAH52eNe.woff2": {
+    "file": "assets/instrument-sans-600-normal-CAH52eNe.woff2",
+    "src": "_instrument-sans-600-normal-CAH52eNe.woff2"
   },
   "node_modules/lightweight-charts/LICENSE": {
     "file": "assets/LICENSE-CuJaijtx.",
     "src": "node_modules/lightweight-charts/LICENSE"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BmIIv4-4.css",
+    "file": "assets/app-CUIsQEr5.css",
     "name": "app",
     "names": [
       "app.css"

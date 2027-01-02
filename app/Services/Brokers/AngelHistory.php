@@ -7,6 +7,7 @@ use App\Exceptions\BrokerException;
 use App\Models\AppSetting;
 use App\Models\Stock;
 use App\Services\BackgroundTasks;
+use App\Services\PortalDiagnostics;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 use stdClass;
+use Throwable;
 
 class AngelHistory
 {
@@ -38,6 +40,7 @@ class AngelHistory
         private readonly BrokerManager $brokers,
         private readonly AngelCandles $candles,
         private readonly AngelDownloadManager $manager,
+        private readonly PortalDiagnostics $diagnostics,
     ) {}
 
     public function provider(): AngelOneProvider
@@ -53,7 +56,8 @@ class AngelHistory
             return ['ok' => false, 'message' => 'Complete the active admin credentials on the live server first.'];
         }
 
-        $result = Cache::lock(self::LOCK, 45)->get(function () use ($provider): array {
+        $startedAt = hrtime(true);
+        $result = Cache::lock(self::LOCK, 45)->get(function () use ($provider, $startedAt): array {
             $stage = 'login';
             try {
                 $token = $provider->directLogin()->accessToken;
@@ -66,6 +70,13 @@ class AngelHistory
                 $rows = $provider->dailyHistory($token, $instrument, $from, $to);
                 $bars = $this->candles->parse($rows, $from, $to);
             } catch (BrokerException $exception) {
+                $this->diagnostics->record('angel_history.connection_check_failed', [
+                    'facility' => 'admin.angel.check',
+                    'stage' => $stage,
+                    'exception_type' => class_basename($exception),
+                    'exception_code' => is_numeric($exception->getCode()) ? (int) $exception->getCode() : null,
+                    'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+                ]);
                 $hint = match (true) {
                     $exception->getCode() === 429 => 'Rate limit reached. Wait a minute before testing again.',
                     $exception->getCode() >= 500 || $exception->getCode() === 408 => 'The server could not reach Angel One reliably. Check outbound connectivity and try later.',
@@ -85,9 +96,16 @@ class AngelHistory
             return ['ok' => true, 'message' => 'Angel One login and history verified. Received '.count($bars).' SBIN candles through '.max(array_keys($bars)).'. No prices saved or downloads started.'];
         });
 
-        return $result === false
-            ? ['ok' => false, 'message' => 'An Angel One download or check is already running. Try again after the batch finishes.']
-            : $result;
+        if ($result === false) {
+            $this->diagnostics->record('angel_history.connection_check_busy', [
+                'facility' => 'admin.angel.check',
+                'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+            ]);
+
+            return ['ok' => false, 'message' => 'An Angel One download or check is already running. Try again after the batch finishes.'];
+        }
+
+        return $result;
     }
 
     public function outcome(): string
@@ -415,111 +433,159 @@ class AngelHistory
         }
 
         $this->outcome = '';
-        $result = Cache::lock(self::LOCK, 240)->get(function () use ($limit, $web, $source): ?int {
-            if (! $this->manager->allows($source)) {
-                $this->outcome = 'Use Start in the download manager to resume.';
-
-                return null;
-            }
-            $this->backfillSavedPrices();
-            $this->queueUpdates();
-            $pending = DB::table(self::TABLE)->where('status', 'pending')
-                ->where(function (Builder $query): void {
-                    $query->whereNull('retry_at')->orWhere('retry_at', '<=', now());
-                });
-            if (! $pending->exists()) {
-                $this->outcome = DB::table(self::TABLE)->where('status', 'pending')->exists()
-                    ? 'Pending stocks are waiting for their retry time.'
-                    : 'No stocks are pending. Check failed or paused stocks.';
-
-                return null;
-            }
-            // One shared login cadence even with several tabs and an external scheduler.
-            if ($this->manager->mode() === 'running' && ! Cache::add('angel-history:batch', true, 50)) {
-                $this->outcome = 'Waiting for the next batch.';
-
-                return null;
-            }
-            $started = microtime(true);
-            $provider = $web ? $this->provider()->forShortRequests() : $this->provider();
-            try {
-                $session = $provider->directLogin();
-            } catch (BrokerException $exception) {
-                if ($exception->getCode() >= 500 || in_array($exception->getCode(), [408, 429], true)) {
-                    $this->outcome = 'Angel One is temporarily unavailable. Retrying on the next run.';
-
-                    return 0;
-                }
-                $this->manager->stop(blocked: true);
-                $this->outcome = 'Angel One login failed. Test saved credentials in Broker apps before retrying.';
-
-                return 0;
-            }
-
-            $processed = 0;
-            $saved = 0;
-            while ($processed < $limit && ($processed === 0 || microtime(true) - $started < ($web ? 8 : 30))) {
-                $row = (clone $pending)->orderBy('updated_at')->orderBy('stock_id')->first();
-                if (! $row) {
-                    break;
-                }
-                if ($processed > 0 && ! app()->runningUnitTests()) {
-                    usleep(1100000);
-                }
+        $startedAt = hrtime(true);
+        $savedWindows = 0;
+        try {
+            $result = Cache::lock(self::LOCK, 240)->get(function () use ($limit, $web, $source, &$savedWindows): ?int {
                 if (! $this->manager->allows($source)) {
-                    break;
+                    $this->outcome = 'Use Start in the download manager to resume.';
+
+                    return null;
                 }
-                $current = (clone $pending)->where('stock_id', $row->stock_id)->where('next_end', $row->next_end)
-                    ->where('from_date', $row->from_date)->where('to_date', $row->to_date);
-                $incoming = [];
+                $this->backfillSavedPrices();
+                $this->queueUpdates();
+                $pending = DB::table(self::TABLE)->where('status', 'pending')
+                    ->where(function (Builder $query): void {
+                        $query->whereNull('retry_at')->orWhere('retry_at', '<=', now());
+                    });
+                if (! $pending->exists()) {
+                    $this->outcome = DB::table(self::TABLE)->where('status', 'pending')->exists()
+                        ? 'Pending stocks are waiting for their retry time.'
+                        : 'No stocks are pending. Check failed or paused stocks.';
+
+                    return null;
+                }
+                // One shared login cadence even with several tabs and an external scheduler.
+                if ($this->manager->mode() === 'running' && ! Cache::add('angel-history:batch', true, 50)) {
+                    $this->outcome = 'Waiting for the next batch.';
+
+                    return null;
+                }
+                $started = microtime(true);
+                $provider = $web ? $this->provider()->forShortRequests() : $this->provider();
                 try {
-                    $downloaded = $this->download($provider, $session->accessToken, $row);
-                    $values = $downloaded['values'];
-                    $incoming = $downloaded['incoming'];
-                } catch (BrokerAuthException) {
+                    $session = $provider->directLogin();
+                } catch (BrokerException $exception) {
+                    $this->diagnostics->record('angel_history.login_failed', [
+                        'facility' => 'angel_history.process',
+                        'source' => $source,
+                        'stage' => 'login',
+                        'exception_type' => class_basename($exception),
+                        'exception_code' => is_numeric($exception->getCode()) ? (int) $exception->getCode() : null,
+                    ]);
+
+                    if ($exception->getCode() >= 500 || in_array($exception->getCode(), [408, 429], true)) {
+                        $this->outcome = 'Angel One is temporarily unavailable. Retrying on the next run.';
+
+                        return 0;
+                    }
                     $this->manager->stop(blocked: true);
-                    $this->outcome = 'Market data access refused. Test the selected API key in Broker apps.';
-                    break;
-                } catch (BrokerException $e) {
-                    $transient = in_array($e->getCode(), [408, 429], true) || $e->getCode() >= 500;
-                    if (($transient || $this->manager->mode() === 'running') && $row->retries < 3) {
-                        $delay = [1, 3, 10][$row->retries];
-                        $this->outcome = $row->symbol.' could not be downloaded. Automatic retry scheduled.';
-                        $current->update([
-                            'retries' => $row->retries + 1, 'retry_at' => now()->addMinutes($delay),
-                            'error' => mb_substr($e->getMessage(), 0, 170).' Automatic retry '.($row->retries + 1).' of 3 scheduled.',
-                            'updated_at' => now(),
-                        ]);
-                        if ($transient) {
-                            break;
-                        }
-                        $processed++;
-
-                        continue;
-                    }
-                    $this->outcome = $row->symbol.' failed. Check the Failed filter in the download manager.';
-                    $values = ['status' => 'failed', 'error' => $e->getMessage()];
-                }
-                $saved += DB::transaction(function () use ($current, $values, $row, $incoming): int {
-                    $updated = $current->update($values + ['updated_at' => now()]);
-                    if ($updated > 0 && $incoming !== []) {
-                        $this->syncOhlcvBars((int) $row->stock_id, $incoming);
-
-                        return 1;
-                    }
+                    $this->outcome = 'Angel One login failed. Test saved credentials in Broker apps before retrying.';
 
                     return 0;
-                });
-                $processed++;
-            }
+                }
 
-            $this->manager->record($saved);
+                $processed = 0;
+                while ($processed < $limit && ($processed === 0 || microtime(true) - $started < ($web ? 8 : 30))) {
+                    $row = (clone $pending)->orderBy('updated_at')->orderBy('stock_id')->first();
+                    if (! $row) {
+                        break;
+                    }
+                    if ($processed > 0 && ! app()->runningUnitTests()) {
+                        usleep(1100000);
+                    }
+                    if (! $this->manager->allows($source)) {
+                        break;
+                    }
+                    $current = (clone $pending)->where('stock_id', $row->stock_id)->where('next_end', $row->next_end)
+                        ->where('from_date', $row->from_date)->where('to_date', $row->to_date);
+                    $incoming = [];
+                    try {
+                        $downloaded = $this->download($provider, $session->accessToken, $row);
+                        $values = $downloaded['values'];
+                        $incoming = $downloaded['incoming'];
+                    } catch (BrokerAuthException $exception) {
+                        $this->diagnostics->record('angel_history.window_failed', [
+                            'facility' => 'angel_history.process',
+                            'source' => $source,
+                            'stage' => 'history',
+                            'symbol' => $row->symbol,
+                            'exception_type' => class_basename($exception),
+                            'exception_code' => is_numeric($exception->getCode()) ? (int) $exception->getCode() : null,
+                            'retry_count' => $row->retries,
+                            'retry_scheduled' => false,
+                        ]);
+                        $this->manager->stop(blocked: true);
+                        $this->outcome = 'Market data access refused. Test the selected API key in Broker apps.';
+                        break;
+                    } catch (BrokerException $exception) {
+                        $transient = in_array($exception->getCode(), [408, 429], true) || $exception->getCode() >= 500;
+                        $retryScheduled = ($transient || $this->manager->mode() === 'running') && $row->retries < 3;
+                        $this->diagnostics->record('angel_history.window_failed', [
+                            'facility' => 'angel_history.process',
+                            'source' => $source,
+                            'stage' => 'history',
+                            'symbol' => $row->symbol,
+                            'exception_type' => class_basename($exception),
+                            'exception_code' => is_numeric($exception->getCode()) ? (int) $exception->getCode() : null,
+                            'retry_count' => $row->retries + (int) $retryScheduled,
+                            'retry_scheduled' => $retryScheduled,
+                        ]);
 
-            return $processed;
-        });
+                        if ($retryScheduled) {
+                            $delay = [1, 3, 10][$row->retries];
+                            $this->outcome = $row->symbol.' could not be downloaded. Automatic retry scheduled.';
+                            $current->update([
+                                'retries' => $row->retries + 1, 'retry_at' => now()->addMinutes($delay),
+                                'error' => mb_substr($exception->getMessage(), 0, 170).' Automatic retry '.($row->retries + 1).' of 3 scheduled.',
+                                'updated_at' => now(),
+                            ]);
+                            if ($transient) {
+                                break;
+                            }
+                            $processed++;
+
+                            continue;
+                        }
+                        $this->outcome = $row->symbol.' failed. Check the Failed filter in the download manager.';
+                        $values = ['status' => 'failed', 'error' => $exception->getMessage()];
+                    }
+                    $savedWindows += DB::transaction(function () use ($current, $values, $row, $incoming): int {
+                        $updated = $current->update($values + ['updated_at' => now()]);
+                        if ($updated > 0 && $incoming !== []) {
+                            $this->syncOhlcvBars((int) $row->stock_id, $incoming);
+
+                            return 1;
+                        }
+
+                        return 0;
+                    });
+                    $processed++;
+                }
+
+                $this->manager->record($savedWindows);
+
+                return $processed;
+            });
+        } catch (Throwable $exception) {
+            $this->diagnostics->record('angel_history.batch_exception', [
+                'facility' => 'angel_history.process',
+                'source' => $source,
+                'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+                'exception_type' => class_basename($exception),
+                'exception_code' => is_numeric($exception->getCode()) ? (int) $exception->getCode() : null,
+            ]);
+
+            throw $exception;
+        }
 
         if ($result === false) {
             $this->outcome = 'Another Angel One worker or connection check holds the lock.';
+            $this->diagnostics->record('angel_history.batch_locked', [
+                'facility' => 'angel_history.process',
+                'source' => $source,
+                'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+            ]);
 
             return 0;
         }
@@ -529,6 +595,14 @@ class AngelHistory
         }
         $this->outcome = trim('Processed '.$result.' price history windows. '.$this->outcome);
         Cache::put(self::LAST_RUN, now('Asia/Kolkata')->format('d M H:i:s').' IST · '.ucfirst($source).' · '.$this->outcome, now()->addDay());
+        $this->diagnostics->record('angel_history.batch_completed', [
+            'facility' => 'angel_history.process',
+            'source' => $source,
+            'result' => $result > 0 ? 'processed' : 'no_progress',
+            'processed_windows' => $result,
+            'saved_windows' => $savedWindows,
+            'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+        ]);
 
         return $result;
     }

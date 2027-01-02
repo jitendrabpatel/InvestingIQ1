@@ -10,19 +10,25 @@ use App\Services\Brokers\AngelCandles;
 use App\Services\Brokers\AngelDownloadManager;
 use App\Services\Brokers\AngelHistory;
 use App\Services\Imports\FiftyTwoWeekHighDataset;
+use App\Services\PortalDiagnostics;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Console\QueuedCommand;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AngelHistoryTest extends TestCase
 {
     use LazilyRefreshDatabase;
+
+    private string $diagnosticsDirectory;
 
     private Stock $stock;
 
@@ -37,6 +43,12 @@ class AngelHistoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->diagnosticsDirectory = storage_path('framework/testing/angel-history-diagnostics-'.Str::uuid());
+        File::ensureDirectoryExists($this->diagnosticsDirectory);
+        config([
+            'logging.channels.portal_diagnostics.path' => $this->diagnosticsDirectory.DIRECTORY_SEPARATOR.'portal.log',
+        ]);
+        Log::forgetChannel('portal_diagnostics');
         Http::preventStrayRequests();
         $this->travelTo(CarbonImmutable::parse('2026-12-29 19:00:00', 'Asia/Kolkata'));
         config([
@@ -52,6 +64,14 @@ class AngelHistoryTest extends TestCase
         ]);
         $this->stock = Stock::create(['symbol' => 'SAMPLE', 'company_name' => 'Sample', 'series' => 'EQ', 'asset_class' => 'EQUITY']);
         $this->actingAs(User::factory()->create(['role' => 'admin']));
+    }
+
+    protected function tearDown(): void
+    {
+        Log::forgetChannel('portal_diagnostics');
+        File::deleteDirectory($this->diagnosticsDirectory);
+
+        parent::tearDown();
     }
 
     /** @param list<array{string,int,int,int,int,int}> $candles */
@@ -253,6 +273,26 @@ class AngelHistoryTest extends TestCase
         $this->travel(2)->minutes();
         $this->assertSame(2, $history->process());
         $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'ready', 'sessions' => 3, 'retries' => 0, 'retry_at' => null]);
+    }
+
+    public function test_download_failures_are_logged_without_the_provider_response_body(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 1, false);
+        $this->unavailable = true;
+
+        $this->assertSame(0, $history->process());
+
+        $logDate = CarbonImmutable::createFromTimestamp(time(), config('app.timezone'));
+        $report = file_get_contents(app(PortalDiagnostics::class)->logPathFor($logDate));
+
+        $this->assertIsString($report);
+        $this->assertStringContainsString('angel_history.window_failed', $report);
+        $this->assertStringContainsString('"exception_code":503', $report);
+        $this->assertStringContainsString('"retry_scheduled":true', $report);
+        $this->assertStringContainsString('angel_history.batch_completed', $report);
+        $this->assertStringNotContainsString('Unavailable', $report);
     }
 
     public function test_twenty_year_download_resumes_across_runs_and_requeuing_keeps_older_candles(): void

@@ -73,6 +73,16 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'portal_diagnostics' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/portal-diagnostics.log'),
+            'level' => 'info',
+            'max_files' => 2,
+            'permission' => 0600,
+            'locking' => true,
+            'replace_placeholders' => true,
+        ],
+
         'monthly' => [
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),

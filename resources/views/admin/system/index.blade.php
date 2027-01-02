@@ -16,6 +16,10 @@
     <header>
         <h1 class="text-2xl font-black tracking-tight text-slate-900 dark:text-white">System health</h1>
         <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Background work that keeps the data fresh: scheduled tasks, queued jobs (research reports), MF Trends preparation and production settings.</p>
+        <a href="{{ route('admin.system.diagnostics.download') }}" class="mt-3 inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow hover:bg-indigo-500">
+            Download diagnostics (last 2 days)
+        </a>
+        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Includes server errors, rate limits, slow requests and background jobs, and Angel One download activity. Credentials and request contents are excluded.</p>
     </header>
 
     <div class="grid gap-4 lg:grid-cols-3">

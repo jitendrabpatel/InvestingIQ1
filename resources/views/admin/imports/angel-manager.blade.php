@@ -127,6 +127,9 @@
             @endif
             <p>{{ $heartbeat ? 'Laravel scheduler heartbeat · '.$heartbeat.' IST' : 'No recent scheduler heartbeat' }}</p>
             <p>{{ number_format($coverage['untracked']) }} eligible stocks outside the queue · {{ number_format($manager['remaining']) }} download windows remaining</p>
+            <a href="{{ route('admin.system.diagnostics.download') }}" class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-3 font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">
+                Download portal diagnostics (last 2 days)
+            </a>
             @if($filter === 'all' && $issues->isNotEmpty())
                 <strong>Recent download issues</strong>
                 @foreach($issues as $issue)

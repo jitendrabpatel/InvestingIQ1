@@ -6,6 +6,7 @@ use App\Console\Commands\WarmMutualFundCacheCommand;
 use App\Services\Auth\ReferralAccess;
 use App\Services\BackgroundTasks;
 use App\Services\MutualFundTrendService;
+use App\Services\PortalDiagnostics;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Admin > System Health: whether scheduled tasks and queued jobs are running, what is waiting or
@@ -64,6 +67,44 @@ class AdminSystemController extends Controller
         Artisan::queue('mutual-funds:warm-cache');
 
         return back()->with('success', 'MF Trends preparation has been queued. It takes about a minute once the queue picks it up.');
+    }
+
+    public function downloadDiagnostics(PortalDiagnostics $diagnostics): StreamedResponse
+    {
+        $days = (int) config('diagnostics.download_days', 2);
+        $paths = [];
+        for ($daysAgo = $days - 1; $daysAgo >= 0; $daysAgo--) {
+            $path = $diagnostics->logPathFor(now()->subDays($daysAgo));
+            if (is_file($path)) {
+                $paths[] = $path;
+            }
+        }
+
+        return response()->streamDownload(function () use ($days, $paths): void {
+            if ($paths === []) {
+                echo "No diagnostic events were recorded in the last {$days} days.\n";
+
+                return;
+            }
+
+            foreach ($paths as $path) {
+                $file = fopen($path, 'rb');
+                if ($file === false) {
+                    throw new RuntimeException('Unable to read a portal diagnostics log.');
+                }
+
+                try {
+                    while (($line = fgets($file)) !== false) {
+                        echo $line;
+                    }
+                } finally {
+                    fclose($file);
+                }
+            }
+        }, 'investingiq-diagnostics-'.now()->format('Y-m-d').'.log', [
+            'Cache-Control' => 'private, no-store',
+            'Content-Type' => 'text/plain; charset=UTF-8',
+        ]);
     }
 
     public function retryFailedJobs(): RedirectResponse
