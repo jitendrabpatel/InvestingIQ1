@@ -500,6 +500,7 @@ class AngelHistory
                     $current = (clone $pending)->where('stock_id', $row->stock_id)->where('next_end', $row->next_end)
                         ->where('from_date', $row->from_date)->where('to_date', $row->to_date);
                     $incoming = [];
+                    $this->manager->beginWindow((string) $row->symbol, $source);
                     try {
                         $downloaded = $this->download($provider, $session->accessToken, $row);
                         $values = $downloaded['values'];
@@ -549,6 +550,8 @@ class AngelHistory
                         }
                         $this->outcome = $row->symbol.' failed. Check the Failed filter in the download manager.';
                         $values = ['status' => 'failed', 'error' => $exception->getMessage()];
+                    } finally {
+                        $this->manager->endWindow();
                     }
                     $savedWindows += DB::transaction(function () use ($current, $values, $row, $incoming): int {
                         $updated = $current->update($values + ['updated_at' => now()]);

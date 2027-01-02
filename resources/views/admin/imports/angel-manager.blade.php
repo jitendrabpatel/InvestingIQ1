@@ -70,6 +70,12 @@
                 <span class="font-bold tabular-nums">{{ (int) floor(100 * $manager['completed_windows'] / $manager['total_windows']) }}%</span>
             </div>
             <progress class="block h-2.5 w-full accent-indigo-600" value="{{ $manager['completed_windows'] }}" max="{{ $manager['total_windows'] }}" aria-label="History windows completed"></progress>
+            @if($manager['active_window'])
+                <p class="text-sm text-indigo-700 dark:text-indigo-300">
+                    Current history window · {{ $manager['active_window']['symbol'] }} · {{ strtoupper($manager['active_window']['source']) }} ·
+                    {{ max(0, now()->timestamp - $manager['active_window']['started_at']) }}s elapsed
+                </p>
+            @endif
             <div class="flex flex-wrap justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
                 <span>{{ number_format($counts->get('pending', 0)) }} queued · {{ number_format($counts->get('paused', 0)) }} paused · {{ number_format($failed) }} failed</span>
                 @if($latestPrice)

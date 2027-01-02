@@ -16,6 +16,8 @@ class AngelDownloadManager
 
     private const SAMPLES = 'angel-history:speed';
 
+    private const ACTIVE_WINDOW = 'angel-history:active-window';
+
     private const EXTERNAL = 'angel-history:external';
 
     public function mode(): string
@@ -99,6 +101,20 @@ class AngelDownloadManager
         Cache::put(self::SAMPLES, array_slice($samples, -20), now()->addMinutes(10));
     }
 
+    public function beginWindow(string $symbol, string $source): void
+    {
+        Cache::put(self::ACTIVE_WINDOW, [
+            'symbol' => $symbol,
+            'source' => $source,
+            'started_at' => now()->timestamp,
+        ], now()->addSeconds(240));
+    }
+
+    public function endWindow(): void
+    {
+        Cache::forget(self::ACTIVE_WINDOW);
+    }
+
     /** @return list<array{time:int,saved:int}> */
     private function samples(): array
     {
@@ -106,7 +122,7 @@ class AngelDownloadManager
             fn (array $sample): bool => $sample['time'] >= now()->timestamp - 600));
     }
 
-    /** @return array{mode:string, speed:?float, minutes:?int, remaining:int, completed_windows:int, total_windows:int, external:?int, retrying:int} */
+    /** @return array{mode:string, speed:?float, minutes:?int, remaining:int, completed_windows:int, total_windows:int, active_window:?array{symbol:string,source:string,started_at:int}, external:?int, retrying:int} */
     public function stats(): array
     {
         $samples = $this->samples();
@@ -147,6 +163,16 @@ class AngelDownloadManager
             $minutes = (int) ceil(max($remaining / $speed, $wait));
         }
 
+        $activeWindow = Cache::get(self::ACTIVE_WINDOW);
+        if (
+            ! is_array($activeWindow)
+            || ! is_string($activeWindow['symbol'] ?? null)
+            || ! is_string($activeWindow['source'] ?? null)
+            || ! is_int($activeWindow['started_at'] ?? null)
+        ) {
+            $activeWindow = null;
+        }
+
         return [
             'mode' => $this->mode(),
             'speed' => $remaining ? $speed : null,
@@ -154,6 +180,7 @@ class AngelDownloadManager
             'remaining' => $remaining,
             'completed_windows' => $completedWindows,
             'total_windows' => $totalWindows,
+            'active_window' => $activeWindow,
             'external' => Cache::get(self::EXTERNAL),
             'retrying' => $retrying,
         ];

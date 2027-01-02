@@ -40,6 +40,8 @@ class AngelHistoryTest extends TestCase
 
     private bool $stopWhileDownloading = false;
 
+    private bool $inspectLiveProgressDuringRequest = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -90,6 +92,11 @@ class AngelHistoryTest extends TestCase
                     return Http::response(['status' => true, 'data' => $candles]);
                 }
                 $date = substr($request['todate'], 0, 10);
+                if ($this->inspectLiveProgressDuringRequest) {
+                    $this->get(route('admin.angel.progress'))
+                        ->assertOk()
+                        ->assertSeeText('Current history window · SAMPLE · CLI');
+                }
                 if ($this->stopWhileDownloading) {
                     app(AngelDownloadManager::class)->stop();
                 }
@@ -375,12 +382,15 @@ class AngelHistoryTest extends TestCase
             ->assertOk()
             ->assertSeeText('History windows · 0 / 10 complete');
 
+        $this->inspectLiveProgressDuringRequest = true;
         $this->assertSame(1, $history->process(1));
+        $this->inspectLiveProgressDuringRequest = false;
         $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'pending', 'sessions' => 1]);
 
         $this->get(route('admin.angel.progress'))
             ->assertOk()
-            ->assertSeeText('History windows · 1 / 10 complete');
+            ->assertSeeText('History windows · 1 / 10 complete')
+            ->assertDontSeeText('Current history window · SAMPLE · CLI');
     }
 
     public function test_stopping_in_flight_saves_the_current_window_and_skips_the_rest_of_the_batch(): void
