@@ -59,12 +59,17 @@
     @endif
 
     @if($total)
-        <div class="space-y-2" role="status">
+        <div data-live-progress class="space-y-2" role="status">
             <div class="flex flex-wrap items-center justify-between gap-1 text-sm">
                 <span>{{ $market ? 'Downloads' : 'Current queue' }} · <strong class="tabular-nums">{{ number_format($ready) }} / {{ number_format($total) }}</strong> ready</span>
                 <span class="font-bold tabular-nums">{{ (int) floor(100 * $ready / $total) }}%</span>
             </div>
             <progress class="block h-2.5 w-full accent-emerald-600" value="{{ $ready }}" max="{{ $total }}" aria-label="Stocks ready"></progress>
+            <div class="flex flex-wrap items-center justify-between gap-1 text-sm">
+                <span>History windows · <strong class="tabular-nums">{{ number_format($manager['completed_windows']) }} / {{ number_format($manager['total_windows']) }}</strong> complete</span>
+                <span class="font-bold tabular-nums">{{ (int) floor(100 * $manager['completed_windows'] / $manager['total_windows']) }}%</span>
+            </div>
+            <progress class="block h-2.5 w-full accent-indigo-600" value="{{ $manager['completed_windows'] }}" max="{{ $manager['total_windows'] }}" aria-label="History windows completed"></progress>
             <div class="flex flex-wrap justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
                 <span>{{ number_format($counts->get('pending', 0)) }} queued · {{ number_format($counts->get('paused', 0)) }} paused · {{ number_format($failed) }} failed</span>
                 @if($latestPrice)

@@ -365,6 +365,24 @@ class AngelHistoryTest extends TestCase
         $this->get(route('admin.angel.progress', ['filter' => 'failed']))->assertDontSee('id="angel-stock-'.$this->stock->id.'"', false);
     }
 
+    public function test_history_window_progress_updates_before_the_stock_is_ready(): void
+    {
+        $this->fakeBroker();
+        $history = app(AngelHistory::class);
+        $history->request(['SAMPLE'], 20, false);
+
+        $this->get(route('admin.angel.progress'))
+            ->assertOk()
+            ->assertSeeText('History windows · 0 / 10 complete');
+
+        $this->assertSame(1, $history->process(1));
+        $this->assertDatabaseHas(AngelHistory::TABLE, ['status' => 'pending', 'sessions' => 1]);
+
+        $this->get(route('admin.angel.progress'))
+            ->assertOk()
+            ->assertSeeText('History windows · 1 / 10 complete');
+    }
+
     public function test_stopping_in_flight_saves_the_current_window_and_skips_the_rest_of_the_batch(): void
     {
         $this->fakeBroker();

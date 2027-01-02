@@ -106,7 +106,7 @@ class AngelDownloadManager
             fn (array $sample): bool => $sample['time'] >= now()->timestamp - 600));
     }
 
-    /** @return array{mode:string, speed:?float, minutes:?int, remaining:int, external:?int, retrying:int} */
+    /** @return array{mode:string, speed:?float, minutes:?int, remaining:int, completed_windows:int, total_windows:int, external:?int, retrying:int} */
     public function stats(): array
     {
         $samples = $this->samples();
@@ -117,19 +117,32 @@ class AngelDownloadManager
                 $speed = array_sum(array_column(array_slice($samples, 1), 'saved')) * 60 / $elapsed;
             }
         }
-        $pending = DB::table(AngelHistory::TABLE)->where('status', 'pending')
-            ->selectRaw('from_date, next_end, count(*) as stocks, count(retry_at) as retrying, max(retry_at) as last_retry')
-            ->groupBy('from_date', 'next_end')->get();
+        $queues = DB::table(AngelHistory::TABLE)
+            ->selectRaw('status, from_date, to_date, next_end, count(*) as stocks, count(retry_at) as retrying, max(retry_at) as last_retry')
+            ->groupBy('status', 'from_date', 'to_date', 'next_end')->get();
         $remaining = 0;
-        foreach ($pending as $row) {
-            $days = (strtotime($row->next_end.' UTC') - strtotime($row->from_date.' UTC')) / 86400 + 1;
-            // Each request covers 730 days, folding the last 31 days into the previous window.
-            $remaining += $row->stocks * max(1, (int) ceil(($days - 31) / 730));
+        $completedWindows = 0;
+        $totalWindows = 0;
+        $retrying = 0;
+        $lastRetry = null;
+        foreach ($queues as $row) {
+            $stocks = (int) $row->stocks;
+            $totalForStock = $this->windowsInRange($row->from_date, $row->to_date);
+            $remainingForStock = $row->status === 'ready' ? 0 : $this->windowsInRange($row->from_date, $row->next_end);
+            $totalWindows += $stocks * $totalForStock;
+            $completedWindows += $stocks * max(0, $totalForStock - $remainingForStock);
+
+            if ($row->status === 'pending') {
+                $remaining += $stocks * $remainingForStock;
+                $retrying += (int) $row->retrying;
+                if ($row->last_retry !== null && ($lastRetry === null || $row->last_retry > $lastRetry)) {
+                    $lastRetry = $row->last_retry;
+                }
+            }
         }
 
         $minutes = null;
         if ($remaining && $speed) {
-            $lastRetry = $pending->max('last_retry');
             $wait = $lastRetry ? (strtotime($lastRetry) - now()->timestamp) / 60 : 0;
             $minutes = (int) ceil(max($remaining / $speed, $wait));
         }
@@ -139,8 +152,18 @@ class AngelDownloadManager
             'speed' => $remaining ? $speed : null,
             'minutes' => $minutes,
             'remaining' => $remaining,
+            'completed_windows' => $completedWindows,
+            'total_windows' => $totalWindows,
             'external' => Cache::get(self::EXTERNAL),
-            'retrying' => (int) $pending->sum('retrying'),
+            'retrying' => $retrying,
         ];
+    }
+
+    private function windowsInRange(string $from, string $to): int
+    {
+        $days = (strtotime($to.' UTC') - strtotime($from.' UTC')) / 86400 + 1;
+
+        // Each request covers 730 days, folding the last 31 days into the previous window.
+        return max(1, (int) ceil(($days - 31) / 730));
     }
 }

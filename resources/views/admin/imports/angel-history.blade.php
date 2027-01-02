@@ -284,20 +284,32 @@
     }
 
     async function refresh() {
-        if (!document.hidden && canRefresh()) {
+        if (!document.hidden) {
             const timeout = new AbortController();
             const timer = setTimeout(() => timeout.abort(), 10000);
             try {
                 const response = await fetch(panel.dataset.url, {signal: timeout.signal, cache: 'no-store'});
                 if (!response.ok || response.redirected) throw new Error();
                 const html = await response.text();
-                if (!html.includes('data-angel-status')) throw new Error();
+                const template = document.createElement('template');
+                template.innerHTML = html;
+                const refreshedPanel = template.content.querySelector('[data-angel-status]');
+                if (!refreshedPanel) throw new Error();
                 if (canRefresh()) {
                     const focused = panel.contains(document.activeElement) ? document.activeElement.closest('details')?.id : null;
                     const expanded = new Set(Array.from(panel.querySelectorAll('details[open]'), item => item.id));
                     panel.innerHTML = html;
                     panel.querySelectorAll('details').forEach(item => { item.open = expanded.has(item.id); });
                     if (focused) document.getElementById(focused)?.querySelector('summary')?.focus({preventScroll: true});
+                } else {
+                    const currentStatus = panel.querySelector('[data-angel-status]');
+                    const currentProgress = panel.querySelector('[data-live-progress]');
+                    const refreshedProgress = refreshedPanel.querySelector('[data-live-progress]');
+                    if (currentStatus) {
+                        currentStatus.dataset.running = refreshedPanel.dataset.running;
+                        currentStatus.dataset.pending = refreshedPanel.dataset.pending;
+                    }
+                    if (currentProgress && refreshedProgress) currentProgress.replaceWith(refreshedProgress);
                 }
                 if (!panel.querySelector('[data-running="yes"]')) message.textContent = '';
             } catch {
